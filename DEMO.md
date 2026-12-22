@@ -172,7 +172,7 @@ page alone.
 > The Kafka data plane, the constrained agent, the containers and the cluster.
 > `ARCHITECTURE.md` says so in the sections that describe them, rather than
 > leaving you to find out. The migration-regression score — the one genuinely
-> DIRECTV-specific idea in the design — exists as a sentence, not as code.
+> operator-specific idea in the design — exists as a sentence, not as code.
 
 ---
 

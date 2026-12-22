@@ -1,4 +1,4 @@
-# Email draft — to the DIRECTV hiring panel
+# Email draft — to the operator’s hiring panel
 
 **Subject:** MigrationGuard — a working control plane for AI decisions on customer data
 
@@ -13,7 +13,7 @@ conversation whenever it suits you.
 
 ## The problem I set out to fix
 
-DIRECTV's winning move is operational: hold the subscribers you have and move
+The operator's winning move is operational: hold the subscribers you have and move
 them to streaming without losing them in transit. Churn scoring, playback
 anomaly detection and support drafting all now run through an ML or LLM call,
 and every one of those calls touches customer data.
@@ -152,7 +152,7 @@ confidence-labelled in the repository.*
 | Kafka event-streaming data plane, telemetry producer, anomaly consumer | **designed, not built** |
 | The one constrained agent | **designed, not built** |
 | Dockerfiles, Compose file, Kubernetes manifests, admission policy | **not built** — no containers, no cluster |
-| Migration-regression score — a household's streaming experience against its own satellite baseline, the one genuinely DIRECTV-specific idea here | **a sentence, not code** |
+| Migration-regression score — a household's streaming experience against its own satellite baseline, the one genuinely operator-specific idea here | **a sentence, not code** |
 
 `ARCHITECTURE.md` says this in the sections that describe those components, so
 the document can't be read as a claim that they exist.

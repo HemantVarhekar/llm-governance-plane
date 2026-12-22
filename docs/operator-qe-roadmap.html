@@ -252,7 +252,7 @@ figcaption{font-size:13px;color:var(--muted)}
 <header class="hero">
   <div class="eyebrow">Proposal for the CTO · Quality Engineering &amp; MLOps</div>
   <h1>From AI-assisted to agentic quality engineering in 18 months</h1>
-  <p>This plan moves DIRECTV's QA organisation from L1 to L4 across about 60 applications, and to a bounded L5 where the risk is low. At the same time it moves the testing work from IBM to DIRECTV's own team in Pune. We start with the five applications that matter most to revenue, prove the approach there in six months, and then bring the rest across in three waves. Each wave starts only when the one before it has hit its numbers.</p>
+  <p>This plan moves the operator’s QA organisation from L1 to L4 across about 60 applications, and to a bounded L5 where the risk is low. At the same time it moves the testing work from IBM to the operator’s own team in Pune. We start with the five applications that matter most to revenue, prove the approach there in six months, and then bring the rest across in three waves. Each wave starts only when the one before it has hit its numbers.</p>
   <div class="ladder" aria-label="Maturity ladder">
     <div class="rung now"><b>L1</b><span>AI-assisted. <strong>Where we are today</strong>, as discussed in the interview</span></div>
     <div class="rung"><b>L2</b><span>AI-augmented. Tests repair themselves, visual AI checks screens</span></div>
@@ -274,9 +274,9 @@ figcaption{font-size:13px;color:var(--muted)}
     <div class="deck-stage">
 
       <article class="slide" aria-label="Slide 1">
-        <div class="s-eye">DIRECTV · Quality Engineering &amp; MLOps · Proposal</div>
+        <div class="s-eye">The operator · Quality Engineering &amp; MLOps · Proposal</div>
         <h3>From AI-assisted to agentic quality engineering in 18 months</h3>
-        <p>Take QA from L1 to L4 across about 60 applications, and to a bounded L5 where risk is low, while moving the work from IBM to DIRECTV's own team in Pune.</p>
+        <p>Take QA from L1 to L4 across about 60 applications, and to a bounded L5 where risk is low, while moving the work from IBM to the operator’s own team in Pune.</p>
         <div class="s-stats">
           <div class="s-stat"><b>Month 6</b><span>L4 on the top 5 apps</span></div>
           <div class="s-stat"><b>16 / 18</b><span>planned / latest month for all 60 apps and IBM's exit</span></div>
@@ -292,7 +292,7 @@ figcaption{font-size:13px;color:var(--muted)}
         <div class="s-cols">
           <ul>
             <li>About 8.2M subscribers in Q1 2026, with about 222K lost that quarter (analyst estimates).</li>
-            <li>TPG has owned all of DIRECTV since July 2025 and has said it will invest in streaming.</li>
+            <li>TPG has owned all of the operator since July 2025 and has said it will invest in streaming.</li>
             <li>Live sports, and NFL Sunday Ticket for business venues through EverPass, bring hard traffic peaks.</li>
             <li>Streaming and the shared video backend carry the growth. Satellite is large but shrinking.</li>
           </ul>
@@ -302,12 +302,12 @@ figcaption{font-size:13px;color:var(--muted)}
       </article>
 
       <article class="slide" aria-label="Slide 3">
-        <div class="s-eye">What changes for DIRECTV</div>
+        <div class="s-eye">What changes for the operator</div>
         <h3>Today versus month 18</h3>
         <table class="s-ba">
           <thead><tr><th></th><th>Today</th><th>Month 18</th></tr></thead>
           <tbody>
-            <tr><td>People</td><td>About 110, all IBM</td><td>68 DIRECTV staff: 8 in the US, 60 in Pune</td></tr>
+            <tr><td>People</td><td>About 110, all IBM</td><td>68 the operator staff: 8 in the US, 60 in Pune</td></tr>
             <tr><td>AI level</td><td>L1: AI as a coding assistant</td><td>L4, with bounded L5 for low-risk changes</td></tr>
             <tr><td>Writing tests</td><td>People script every test</td><td>Agents draft tests and people review them</td></tr>
             <tr><td>Running tests</td><td>Full regression every time</td><td>Only what each change needs, plus a full nightly run</td></tr>
@@ -335,7 +335,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <article class="slide" aria-label="Slide 5">
         <div class="s-eye">People</div>
         <h3>The team grows during the overlap, then settles at 68</h3>
-        <div class="s-legend" aria-hidden="true"><span><i class="sw2"></i>IBM</span><span><i class="sw1"></i>DIRECTV India (Pune)</span><span><i class="sw3"></i>DIRECTV US</span></div>
+        <div class="s-legend" aria-hidden="true"><span><i class="sw2"></i>IBM</span><span><i class="sw1"></i>Operator India (Pune)</span><span><i class="sw3"></i>Operator US</span></div>
         <div id="hc-chart"></div>
         <p class="s-sm">Both teams overlap while each wave is in shadow. The total settles at 68 from month 18, and at about 55 once L5 is steady. Stages aren't evenly spaced, and exact numbers are in section 3.</p>
         <div class="notes"><ul><li>Address cost directly: the overlap peak is the price of moving without outages.</li><li>68 depends on the month 10 checkpoint. If agents fall short, we hold at about 80.</li></ul></div>
@@ -345,12 +345,12 @@ figcaption{font-size:13px;color:var(--muted)}
         <div class="s-eye">How the AI works</div>
         <h3>Three kinds of AI, and people approve at set checkpoints</h3>
         <div class="s-cards">
-          <div class="s-card"><b>Models we train</b>Ten small models built on DIRECTV's own test, defect and telemetry data. They choose tests, score risk and spot anomalies. They're cheap and explainable.</div>
-          <div class="s-card"><b>Open models we host</b>Open-weight language, embedding and forecasting models inside DIRECTV's cloud, so data never leaves. The month 1 bake-off picks them.</div>
+          <div class="s-card"><b>Models we train</b>Ten small models built on the operator’s own test, defect and telemetry data. They choose tests, score risk and spot anomalies. They're cheap and explainable.</div>
+          <div class="s-card"><b>Open models we host</b>Open-weight language, embedding and forecasting models inside the operator’s cloud, so data never leaves. The month 1 bake-off picks them.</div>
           <div class="s-card"><b>Ten agents</b>Each does one job, such as designing, coding, triaging or building the release evidence, and stops at a named human checkpoint.</div>
         </div>
         <p class="s-sm">The loop: data → models → agents → release → production incidents back into the data as new tests and labels.</p>
-        <div class="notes"><ul><li>Clarify that most of the "AI" is small models we train ourselves. The language models are open-weight and stay in DIRECTV's cloud.</li><li>Mention that there are options for every model, including US and European ones if model origin matters to the CISO.</li></ul></div>
+        <div class="notes"><ul><li>Clarify that most of the "AI" is small models we train ourselves. The language models are open-weight and stay in the operator’s cloud.</li><li>Mention that there are options for every model, including US and European ones if model origin matters to the CISO.</li></ul></div>
       </article>
 
       <article class="slide" aria-label="Slide 7">
@@ -394,7 +394,7 @@ figcaption{font-size:13px;color:var(--muted)}
             <li>Give procurement a mandate for IBM's exit schedule and knowledge transfer.</li>
             <li>Agree the near-zero targets with SRE and engineering.</li>
           </ul>
-          <div class="s-callout">Month 1 delivers the baseline and a costed business case, so every later decision is made on DIRECTV's own numbers.</div>
+          <div class="s-callout">Month 1 delivers the baseline and a costed business case, so every later decision is made on the operator’s own numbers.</div>
         </div>
         <div class="notes"><ul><li>Close by asking for the month 1 decisions, especially the CISO decision on AI models and the Pune requisitions.</li><li>End on the business case: you'll come back with real numbers in 30 days.</li></ul></div>
       </article>
@@ -423,7 +423,7 @@ figcaption{font-size:13px;color:var(--muted)}
         <li>About 60 applications are tested by about 110 QA engineers, all supplied by IBM.</li>
         <li>Automation is quoted at about 90%. I've read that as regression automation and assumed in-sprint automation is nearer 60%.</li>
         <li>AI is used today as a coding assistant (L1). It isn't yet part of how testing decisions are made.</li>
-        <li>The goal is L4 or better within 18 months, while the work moves from IBM to DIRECTV India.</li>
+        <li>The goal is L4 or better within 18 months, while the work moves from IBM to Operator India.</li>
       </ul>
     </div>
     <div class="panel small">
@@ -463,11 +463,11 @@ figcaption{font-size:13px;color:var(--muted)}
       <tr><td>Wave 3 (15 apps) at L3, L4 where the data allows</td><td class="r">12</td><td class="r">14</td><td class="r">14.0</td><td class="r">14.0</td><td class="r">16</td></tr>
       <tr><td>Wave 4 (~25 low-risk apps) at L3</td><td class="r">14</td><td class="r">16</td><td class="r">16.0</td><td class="r">16.0</td><td class="r">18</td></tr>
       <tr><td>Wave 2 apps at bounded L5</td><td class="r">14</td><td class="r">16</td><td class="r">16.0</td><td class="r">16.0</td><td class="r">18</td></tr>
-      <tr class="hl"><td><strong>IBM fully exited</strong>, with DIRECTV India running all 60 apps</td><td class="r">13</td><td class="r">16</td><td class="r">15.7</td><td class="r">15.7</td><td class="r">18</td></tr>
+      <tr class="hl"><td><strong>IBM fully exited</strong>, with Operator India running all 60 apps</td><td class="r">13</td><td class="r">16</td><td class="r">15.7</td><td class="r">15.7</td><td class="r">18</td></tr>
       <tr class="hl"><td><strong>Whole portfolio at target</strong> (L4 on Tier 1–2, L3+ on Tier 3)</td><td class="r">14</td><td class="r">16</td><td class="r">16.0</td><td class="r">16.0</td><td class="r">18</td></tr>
     </tbody>
   </table></div>
-  <p class="small muted">How these were worked out: a three-point estimate (fastest, most likely, latest) treated as a triangular distribution. Mean = (fastest + most likely + latest) ÷ 3. These are planning estimates based on how comparable programmes usually run, not measured DIRECTV data. We re-estimate them after the month 1 baseline.</p>
+  <p class="small muted">How these were worked out: a three-point estimate (fastest, most likely, latest) treated as a triangular distribution. Mean = (fastest + most likely + latest) ÷ 3. These are planning estimates based on how comparable programmes usually run, not measured the operator data. We re-estimate them after the month 1 baseline.</p>
 </section>
 
 <!-- 3 PEOPLE BY STAGE -->
@@ -476,7 +476,7 @@ figcaption{font-size:13px;color:var(--muted)}
   <h2>Headcount through the journey</h2>
   <p>This is the planned path, which lands close to the median dates above. Both teams are paid while a wave is in shadow, so the total rises before it falls. The overlap is what lets us move the work without outages, and it needs to be in the budget from day 1.</p>
   <div class="tbl"><table>
-    <thead><tr><th>Stage</th><th class="r">IBM</th><th class="r">DIRECTV India</th><th class="r">DIRECTV US</th><th class="r">Total</th><th>What's happening</th><th>Who joins in Pune</th></tr></thead>
+    <thead><tr><th>Stage</th><th class="r">IBM</th><th class="r">Operator India</th><th class="r">Operator US</th><th class="r">Total</th><th>What's happening</th><th>Who joins in Pune</th></tr></thead>
     <tbody>
       <tr><td class="n">Month 0</td><td class="r">110</td><td class="r">0</td><td class="r">1</td><td class="r">111</td><td>Programme starts. Pune requisitions open on day 1.</td><td>None yet. Notice periods in India usually run 60–90 days.</td></tr>
       <tr><td class="n">Month 3</td><td class="r">110</td><td class="r">10</td><td class="r">4</td><td class="r">124</td><td>Top 5 reach L3 under IBM. Platform being built.</td><td>Head of QE India, 2 managers, 4 platform engineers, 3 SDET leads for the top 5</td></tr>
@@ -497,7 +497,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <tr><td>Latest (max)</td><td class="r">Month 18</td><td class="r">~136 in months 6–7</td><td class="r">Month 18</td><td class="r">Month 24</td><td>One wave slips and uses the 2-month buffer</td></tr>
     </tbody>
   </table></div>
-  <p class="small muted">Going faster doesn't need more people, because the limit is how fast Pune can hire and absorb knowledge. Its benefit is a shorter overlap: every month IBM leaves earlier saves that month's IBM cost. DIRECTV's IBM rates aren't known to me, so I haven't put a money figure on it.</p>
+  <p class="small muted">Going faster doesn't need more people, because the limit is how fast Pune can hire and absorb knowledge. Its benefit is a shorter overlap: every month IBM leaves earlier saves that month's IBM cost. The operator’s IBM rates aren't known to me, so I haven't put a money figure on it.</p>
 </section>
 
 <!-- 4 FINAL TEAM -->
@@ -549,7 +549,7 @@ figcaption{font-size:13px;color:var(--muted)}
 
 <!-- 5 MOVE -->
 <section id="move">
-  <div class="eyebrow">5 · Moving the work from IBM to DIRECTV India</div>
+  <div class="eyebrow">5 · Moving the work from IBM to Operator India</div>
   <h2>Wave by wave, mapped to the timeline</h2>
   <p>Every wave goes through the same five steps: <strong>plan</strong> the exit with procurement, <strong>capture</strong> what IBM knows in the knowledge base, <strong>shadow</strong> (IBM runs the app and Pune watches, 4–6 weeks), <strong>reverse shadow</strong> (Pune runs it and IBM watches, 4–6 weeks), then <strong>exit</strong> with 30 days of hypercare. One rule protects production: Pune takes over an app only when it isn't in the middle of changing level.</p>
   <figure>
@@ -610,7 +610,7 @@ figcaption{font-size:13px;color:var(--muted)}
           <!-- headcount row -->
           <line class="grid" x1="8" y1="366" x2="980" y2="366"/>
           <text x="8" y="392" style="font-size:13px">Team size</text>
-          <text class="t2" x="8" y="408">IBM + DIRECTV</text>
+          <text class="t2" x="8" y="408">IBM + the operator</text>
           <g class="hc" text-anchor="middle">
             <text class="hc" x="176" y="392">111</text>
             <text class="hc" x="305" y="392">124</text>
@@ -652,7 +652,7 @@ figcaption{font-size:13px;color:var(--muted)}
 <section id="context">
   <div class="eyebrow">6 · What this plan stands on</div>
   <h2>What we know, what we're assuming, and what we still need to find out</h2>
-  <p>Facts about the market come from the public sources in section 22. Facts about DIRECTV's internal set-up come from the interview conversation. Where I didn't have a fact, I've used a reasonable baseline assumption and marked it as one.</p>
+  <p>Facts about the market come from the public sources in section 22. Facts about the operator’s internal set-up come from the interview conversation. Where I didn't have a fact, I've used a reasonable baseline assumption and marked it as one.</p>
   <div class="tbl"><table>
     <thead><tr><th>Item</th><th>Status</th><th>Working basis</th><th>How we confirm it</th></tr></thead>
     <tbody>
@@ -660,15 +660,15 @@ figcaption{font-size:13px;color:var(--muted)}
       <tr><td>QA team</td><td><span class="chip c-high">Stated</span></td><td>About 110, all IBM</td><td>Weeks 1–2: who works on which app, skills, location</td></tr>
       <tr><td>Automation level</td><td><span class="chip c-as">Assumed</span></td><td>90% read as regression automation. In-sprint assumed at about 60%.</td><td>Month 1: measured by journey and risk, not by test count</td></tr>
       <tr><td>AI maturity today</td><td><span class="chip c-high">Stated</span></td><td>L1</td><td>Month 1 assessment per app</td></tr>
-      <tr><td>Names of the 60 applications</td><td><span class="chip c-unk">Not public</span></td><td>Based on DIRECTV's public products, the likely top 5 are listed in section 9</td><td>Confirm or swap in week 1</td></tr>
+      <tr><td>Names of the 60 applications</td><td><span class="chip c-unk">Not public</span></td><td>Based on the operator’s public products, the likely top 5 are listed in section 9</td><td>Confirm or swap in week 1</td></tr>
       <tr><td>Criticality mix</td><td><span class="chip c-as">Assumed</span></td><td>10 Tier 1, 20 Tier 2, 30 Tier 3</td><td>Week 1 tiering. Headcount moves with it.</td></tr>
       <tr><td>IBM people per wave</td><td><span class="chip c-as">Assumed</span></td><td>~32 / ~42 / ~20 / ~16</td><td>IBM allocation data in weeks 1–2</td></tr>
       <tr><td>IBM contract terms</td><td><span class="chip c-unk">Unknown</span></td><td>Assumed to be a multi-year statement of work that can be renegotiated</td><td>Procurement and legal in month 1</td></tr>
       <tr><td>Tool stack</td><td><span class="chip c-med">Partly known</span></td><td>Performance Center is in use (from the job description). Everything else is unknown.</td><td>Month 1 tool inventory</td></tr>
       <tr><td>Incident history and root causes</td><td><span class="chip c-unk">Unknown</span></td><td>None yet</td><td>12 months of RCAs pulled in month 1</td></tr>
-      <tr><td>Peak concurrent streams, active vs. inactive subscribers</td><td><span class="chip c-unk">Not public</span></td><td>DIRECTV doesn't publish these</td><td>From telemetry in month 1</td></tr>
-      <tr><td>Approved AI models and budget</td><td><span class="chip c-unk">Unknown</span></td><td>Working assumption: open-weight models hosted in DIRECTV's own cloud account</td><td>CTO and CISO decision</td></tr>
-      <tr><td>Agent productivity at DIRECTV</td><td><span class="chip c-as">Assumed</span></td><td>At least 50% of agent-drafted tests accepted by month 6</td><td>Measured monthly and re-checked at month 10</td></tr>
+      <tr><td>Peak concurrent streams, active vs. inactive subscribers</td><td><span class="chip c-unk">Not public</span></td><td>The operator doesn't publish these</td><td>From telemetry in month 1</td></tr>
+      <tr><td>Approved AI models and budget</td><td><span class="chip c-unk">Unknown</span></td><td>Working assumption: open-weight models hosted in the operator’s own cloud account</td><td>CTO and CISO decision</td></tr>
+      <tr><td>Agent productivity at the operator</td><td><span class="chip c-as">Assumed</span></td><td>At least 50% of agent-drafted tests accepted by month 6</td><td>Measured monthly and re-checked at month 10</td></tr>
       <tr><td>Programme start</td><td><span class="chip c-as">Assumed</span></td><td>Q1 2027, which sets the sports-calendar overlaps</td><td>Re-plan the freeze windows once the date is fixed</td></tr>
     </tbody>
   </table></div>
@@ -678,19 +678,19 @@ figcaption{font-size:13px;color:var(--muted)}
 <section id="market">
   <div class="eyebrow">7 · The business we're protecting</div>
   <h2>Products, subscribers and direction</h2>
-  <p>DIRECTV is privately owned and stopped regular subscriber reporting after it was spun out from AT&amp;T in 2021. Most recent numbers come from analysts, so each one carries a confidence tag.</p>
+  <p>The operator is privately owned and stopped regular subscriber reporting after it was spun out from AT&amp;T in 2021. Most recent numbers come from analysts, so each one carries a confidence tag.</p>
 
   <h3>Products in the market</h3>
   <div class="tbl"><table>
     <thead><tr><th>Product</th><th>What it is</th><th>Why it matters for QE</th><th>Confidence</th></tr></thead>
     <tbody>
-      <tr><td><strong>DIRECTV via Satellite</strong></td><td>The original direct-to-home service with set-top receivers. Since June 2025, some markets have offered new customers streaming only.</td><td>A large base that's shrinking. Receiver software, guide and DVR need long-running soak tests.</td><td><span class="chip c-high">High</span></td></tr>
-      <tr><td><strong>DIRECTV via Internet / STREAM</strong></td><td>Live TV over the internet, with unlimited cloud DVR on STREAM packages, through the DIRECTV app</td><td>The growth bet. Performance is the product: start time, rebuffering, channel change.</td><td><span class="chip c-high">High</span></td></tr>
-      <tr><td><strong>DIRECTV app</strong></td><td>Runs on Roku, Fire TV, Apple TV, Samsung (2017+), LG (2021+), Android TV, Vizio, Meta Quest, mobile and web. Unlimited streams at home and 3 at once away from home.</td><td>The largest device matrix in the portfolio.</td><td><span class="chip c-high">High</span></td></tr>
-      <tr><td><strong>Gemini / Gemini Air</strong></td><td>DIRECTV's own Android TV devices. Gemini launched in April 2023. Gemini Air is for internet-only customers.</td><td>DIRECTV owns the firmware, so it also owns update failures, memory leaks and boot time.</td><td><span class="chip c-high">High</span></td></tr>
+      <tr><td><strong>The operator via Satellite</strong></td><td>The original direct-to-home service with set-top receivers. Since June 2025, some markets have offered new customers streaming only.</td><td>A large base that's shrinking. Receiver software, guide and DVR need long-running soak tests.</td><td><span class="chip c-high">High</span></td></tr>
+      <tr><td><strong>The operator via Internet / STREAM</strong></td><td>Live TV over the internet, with unlimited cloud DVR on STREAM packages, through the operator app</td><td>The growth bet. Performance is the product: start time, rebuffering, channel change.</td><td><span class="chip c-high">High</span></td></tr>
+      <tr><td><strong>The operator app</strong></td><td>Runs on Roku, Fire TV, Apple TV, Samsung (2017+), LG (2021+), Android TV, Vizio, Meta Quest, mobile and web. Unlimited streams at home and 3 at once away from home.</td><td>The largest device matrix in the portfolio.</td><td><span class="chip c-high">High</span></td></tr>
+      <tr><td><strong>Gemini / Gemini Air</strong></td><td>The operator’s own Android TV devices. Gemini launched in April 2023. Gemini Air is for internet-only customers.</td><td>The operator owns the firmware, so it also owns update failures, memory leaks and boot time.</td><td><span class="chip c-high">High</span></td></tr>
       <tr><td><strong>Genre Packs</strong></td><td>MySports, MyEntertainment, MyKids, MyNews, MiEspañol. Advertised from $20.99.</td><td>More package combinations to test, which suits AI-generated test combinations.</td><td><span class="chip c-high">High</span></td></tr>
-      <tr><td><strong>MyFree DIRECTV</strong></td><td>Free, ad-supported channels. DIRECTV's own pages quote between 95+ and 130+ channels.</td><td>The top of the sign-up funnel. Ad insertion and signed-out users.</td><td><span class="chip c-med">Medium</span></td></tr>
-      <tr><td><strong>DIRECTV FOR BUSINESS</strong></td><td>Bars, restaurants and hotels. A multi-year deal announced in July 2026 makes DIRECTV the commercial partner for NFL Sunday Ticket with EverPass. One source puts the base at 300,000+ venues.</td><td>Revenue is concentrated in the NFL season, and it depends on the EverPass integration.</td><td><span class="chip c-high">High</span> deal · <span class="chip c-med">Medium</span> count</td></tr>
+      <tr><td><strong>MyFree</strong></td><td>Free, ad-supported channels. The operator’s own pages quote between 95+ and 130+ channels.</td><td>The top of the sign-up funnel. Ad insertion and signed-out users.</td><td><span class="chip c-med">Medium</span></td></tr>
+      <tr><td><strong>The operator’s business tier</strong></td><td>Bars, restaurants and hotels. A multi-year deal announced in July 2026 makes the operator the commercial partner for NFL Sunday Ticket with EverPass. One source puts the base at 300,000+ venues.</td><td>Revenue is concentrated in the NFL season, and it depends on the EverPass integration.</td><td><span class="chip c-high">High</span> deal · <span class="chip c-med">Medium</span> count</td></tr>
       <tr><td><strong>Sports rights</strong></td><td>Partners include ESPN, DAZN, MLB, NHL, Apple and EverPass. Local NBA and NHL coverage grew to 9 more teams in October 2026.</td><td>Live sports bring the sharpest traffic spikes and the biggest churn risk.</td><td><span class="chip c-med">Medium</span></td></tr>
     </tbody>
   </table></div>
@@ -700,7 +700,7 @@ figcaption{font-size:13px;color:var(--muted)}
     <thead><tr><th>When</th><th>Figure</th><th>Source</th><th>Confidence</th></tr></thead>
     <tbody>
       <tr><td class="n">End Q2 2021</td><td>~15.4M video subscribers at the spin-out</td><td>AT&amp;T press release</td><td><span class="chip c-high">High</span></td></tr>
-      <tr><td class="n">Spring 2025</td><td>~1.5M DIRECTV STREAM subscribers (estimate)</td><td>nScreenMedia, using RingDigital data</td><td><span class="chip c-low">Low</span></td></tr>
+      <tr><td class="n">Spring 2025</td><td>~1.5M the operator’s STREAM subscribers (estimate)</td><td>nScreenMedia, using RingDigital data</td><td><span class="chip c-low">Low</span></td></tr>
       <tr><td class="n">2025</td><td>~11M total, satellite plus streaming</td><td>Variety</td><td><span class="chip c-med">Medium</span></td></tr>
       <tr><td class="n">End Q2 2025</td><td>~8.8M video subscribers</td><td>Industry forum quoting analysts</td><td><span class="chip c-low">Low</span></td></tr>
       <tr><td class="n">Q3 2025</td><td>~288K lost in the quarter</td><td>MoffettNathanson, via TheStreet</td><td><span class="chip c-med">Medium</span></td></tr>
@@ -718,16 +718,16 @@ figcaption{font-size:13px;color:var(--muted)}
       <h4>The last 3 years, on record</h4>
       <ul>
         <li><strong>2023:</strong> Gemini launched in April. Residential NFL Sunday Ticket moved to YouTube from the 2023 season.</li>
-        <li><strong>Sept–Nov 2024:</strong> DIRECTV agreed to buy Dish and Sling, then called it off on Nov 22, 2024 after Dish bondholders rejected the debt exchange.</li>
+        <li><strong>Sept–Nov 2024:</strong> the operator agreed to buy Dish and Sling, then called it off on Nov 22, 2024 after Dish bondholders rejected the debt exchange.</li>
         <li><strong>June 2025:</strong> streaming-only offer for new customers in some markets.</li>
-        <li><strong>July 2, 2025:</strong> TPG completed its purchase of AT&amp;T's 70% stake and now owns all of DIRECTV. TPG has said it will invest more in streaming.</li>
-        <li><strong>2025 revenue:</strong> about $17.6B, with borrowings above $8B. <span class="chip c-low">Low</span> This is from one secondary source, since DIRECTV doesn't publish accounts.</li>
+        <li><strong>July 2, 2025:</strong> TPG completed its purchase of AT&amp;T's 70% stake and now owns all of the operator. TPG has said it will invest more in streaming.</li>
+        <li><strong>2025 revenue:</strong> about $17.6B, with borrowings above $8B. <span class="chip c-low">Low</span> This is from one secondary source, since the operator doesn't publish accounts.</li>
         <li><strong>March 2026:</strong> EchoStar agreed a Dish debt restructuring, which analysts said could revive a merger. I found no new signed deal. <span class="chip c-med">Medium</span></li>
       </ul>
     </div>
     <div class="panel small">
       <h4>The next 3 years: my scenarios</h4>
-      <p>I couldn't find a published forecast for DIRECTV. Going from 8.8M to 8.2M over three quarters is roughly a 9% decline a year, which gives the trend line below.</p>
+      <p>I couldn't find a published forecast for the operator. Going from 8.8M to 8.2M over three quarters is roughly a 9% decline a year, which gives the trend line below.</p>
       <div class="tbl"><table>
         <thead><tr><th>Scenario</th><th>2027</th><th>2028</th><th>2029</th></tr></thead>
         <tbody>
@@ -762,18 +762,18 @@ figcaption{font-size:13px;color:var(--muted)}
 <section id="top5">
   <div class="eyebrow">9 · Where we start</div>
   <h2>The top 5 applications for months 1–6</h2>
-  <p>DIRECTV's internal application list isn't public. Based on its publicly available products, and on how pay-TV platforms are usually built, these are the five most likely to matter most. We confirm or swap them in week 1. Each is scored 1–5 on six criteria.</p>
+  <p>The operator’s internal application list isn't public. Based on its publicly available products, and on how pay-TV platforms are usually built, these are the five most likely to matter most. We confirm or swap them in week 1. Each is scored 1–5 on six criteria.</p>
   <div class="tbl"><table>
     <thead><tr><th>#</th><th>Application (inferred)</th><th>Revenue</th><th>Customers hit</th><th>Change rate</th><th>Blast radius</th><th>AI readiness</th><th>Peak risk</th><th>Total</th></tr></thead>
     <tbody>
       <tr><td>A3</td><td><strong>Video platform backend</strong>: identity, entitlement, DRM, stream sessions, cloud DVR, guide data</td><td>5</td><td>5</td><td>4</td><td>5</td><td>5</td><td>5</td><td><strong>29</strong></td></tr>
-      <tr><td>A1</td><td><strong>DIRECTV app</strong> on about 10 device platforms</td><td>5</td><td>5</td><td>5</td><td>4</td><td>3</td><td>5</td><td><strong>27</strong></td></tr>
+      <tr><td>A1</td><td><strong>The operator app</strong> on about 10 device platforms</td><td>5</td><td>5</td><td>5</td><td>4</td><td>3</td><td>5</td><td><strong>27</strong></td></tr>
       <tr><td>A4</td><td><strong>Digital commerce &amp; account</strong>: buy flow, packages, payments, self-service</td><td>5</td><td>4</td><td>5</td><td>3</td><td>5</td><td>4</td><td><strong>26</strong></td></tr>
       <tr><td>A2</td><td><strong>Satellite receivers &amp; Gemini</strong>: firmware, on-screen guide, DVR, software updates</td><td>4</td><td>5</td><td>3</td><td>4</td><td>2</td><td>4</td><td><strong>22</strong></td></tr>
-      <tr><td>A5</td><td><strong>DIRECTV FOR BUSINESS</strong>: venue orders, activation, Sunday Ticket via EverPass</td><td>5</td><td>2</td><td>3</td><td>3</td><td>3</td><td>5</td><td><strong>21</strong></td></tr>
+      <tr><td>A5</td><td><strong>The operator’s business tier</strong>: venue orders, activation, Sunday Ticket via EverPass</td><td>5</td><td>2</td><td>3</td><td>3</td><td>3</td><td>5</td><td><strong>21</strong></td></tr>
     </tbody>
   </table></div>
-  <p class="small muted">Likely candidates for wave 2, also inferred: customer care desktop, installation scheduling, billing, search and recommendations, and the ad stack for MyFree DIRECTV.</p>
+  <p class="small muted">Likely candidates for wave 2, also inferred: customer care desktop, installation scheduling, billing, search and recommendations, and the ad stack for MyFree.</p>
   <div class="callout small"><strong>Why start with the most critical apps?</strong> That's where the value shows, and the backend (A3) feeds A1, A2 and A5, so improving it protects three other apps. To keep it safe, AI runs in shadow first. We don't remove any existing test gate until the model has beaten it for a full month.</div>
 </section>
 
@@ -816,7 +816,7 @@ figcaption{font-size:13px;color:var(--muted)}
           <path class="ln" d="M544,200 H576" marker-end="url(#ah)"/><text class="lbl" x="561" y="160" text-anchor="middle">train</text>
           <path class="ln" d="M708,200 H740" marker-end="url(#ah)"/><text class="lbl" x="725" y="160" text-anchor="middle">evaluate</text>
           <path class="ln" d="M872,200 H904" marker-end="url(#ah)"/><text class="lbl" x="889" y="160" text-anchor="middle">promote</text>
-          <text class="t2" x="643" y="128" text-anchor="middle">Models M1–M10: small models trained on DIRECTV's own data</text>
+          <text class="t2" x="643" y="128" text-anchor="middle">Models M1–M10: small models trained on the operator’s own data</text>
           <!-- knowledge base -->
           <rect class="box" x="578" y="285" width="200" height="56" rx="8"/><text x="678" y="308" text-anchor="middle">RAG knowledge base</text><text class="t2" x="678" y="328" text-anchor="middle">test assets, RCAs, runbooks</text>
           <path class="ln" d="M370,230 V313 H576" marker-end="url(#ah)"/><text class="lbl" x="473" y="305" text-anchor="middle">index documents</text>
@@ -840,11 +840,11 @@ figcaption{font-size:13px;color:var(--muted)}
         </svg>
       </div>
     </div>
-    <figcaption>The top row is where models learn from DIRECTV's own data. The bottom row is where agents use those models to test each change. The blue line is the loopback: every production incident or failover becomes a new test and a new training label.</figcaption>
+    <figcaption>The top row is where models learn from the operator’s own data. The bottom row is where agents use those models to test each change. The blue line is the loopback: every production incident or failover becomes a new test and a new training label.</figcaption>
   </figure>
   <div class="grid3">
-    <div class="panel small"><h4>Guardrails</h4><p>AI models run inside DIRECTV's own cloud account. No customer personal data goes into prompts, and test data is synthetic. Every agent action is logged, and agents get only the access they need.</p></div>
-    <div class="panel small"><h4>Build or buy</h4><p>Buy the commodity pieces: self-healing, visual AI, device cloud. Build the models that learn from DIRECTV's own defects, incidents and telemetry, because nobody can sell us those.</p></div>
+    <div class="panel small"><h4>Guardrails</h4><p>AI models run inside the operator’s own cloud account. No customer personal data goes into prompts, and test data is synthetic. Every agent action is logged, and agents get only the access they need.</p></div>
+    <div class="panel small"><h4>Build or buy</h4><p>Buy the commodity pieces: self-healing, visual AI, device cloud. Build the models that learn from the operator’s own defects, incidents and telemetry, because nobody can sell us those.</p></div>
     <div class="panel small"><h4>MLOps standard</h4><p>Every model has a versioned dataset, an evaluation gate, a drift monitor, a retraining trigger and a named owner. QE's own models follow the same rules as the product's.</p></div>
   </div>
 </section>
@@ -855,8 +855,8 @@ figcaption{font-size:13px;color:var(--muted)}
   <h2>What we build, what we use, and where people stay in charge</h2>
   <p>The plan uses three kinds of AI. Mixing them up leads to the wrong cost and risk conversation, so here they are separately.</p>
   <div class="kinds">
-    <div class="kind small"><h4>1. Models we train (M1–M10)</h4><p>Small, focused models trained on DIRECTV's own test, defect and telemetry data, using open-source libraries such as LightGBM and XGBoost. They're cheap to run on ordinary servers, easy to explain, and nobody else has them.</p></div>
-    <div class="kind small"><h4>2. Pre-trained open models we host</h4><p>Large language models, embedding models and time-series models that we use as they are, without training them. We host them in DIRECTV's cloud and give them DIRECTV context through search over our own documents (RAG).</p></div>
+    <div class="kind small"><h4>1. Models we train (M1–M10)</h4><p>Small, focused models trained on the operator’s own test, defect and telemetry data, using open-source libraries such as LightGBM and XGBoost. They're cheap to run on ordinary servers, easy to explain, and nobody else has them.</p></div>
+    <div class="kind small"><h4>2. Pre-trained open models we host</h4><p>Large language models, embedding models and time-series models that we use as they are, without training them. We host them in the operator’s cloud and give them the operator context through search over our own documents (RAG).</p></div>
     <div class="kind small"><h4>3. Agents (AG1–AG10)</h4><p>An LLM connected to tools such as Jira, Git and the test runners, with tightly limited permissions. Each agent does one job and stops at a human checkpoint. Agents use the models from 1 and 2.</p></div>
   </div>
 
@@ -892,15 +892,15 @@ figcaption{font-size:13px;color:var(--muted)}
     <div class="panel small">
       <h4>How we choose</h4>
       <ul>
-        <li>All are open-weight and can run inside DIRECTV's cloud, so code and test data never leave it.</li>
-        <li>We test them on about 200 real DIRECTV tasks in month 1 and choose on measured results. Newer versions replace them as they come out.</li>
-        <li>If the CISO approves, a hosted frontier model from DIRECTV's existing cloud provider can handle the hardest tasks. Which providers DIRECTV already allows is unknown to me.</li>
+        <li>All are open-weight and can run inside the operator’s cloud, so code and test data never leave it.</li>
+        <li>We test them on about 200 real the operator tasks in month 1 and choose on measured results. Newer versions replace them as they come out.</li>
+        <li>If the CISO approves, a hosted frontier model from the operator’s existing cloud provider can handle the hardest tasks. Which providers the operator already allows is unknown to me.</li>
       </ul>
     </div>
   </div>
 
   <h3 id="model-options">Options for each job</h3>
-  <p>The shortlist above is where I'd start, but each job has good alternatives, and the month 1 bake-off decides. Every option here is open-weight and can run on DIRECTV's own servers. Licences are as I understand them and need a legal check.</p>
+  <p>The shortlist above is where I'd start, but each job has good alternatives, and the month 1 bake-off decides. Every option here is open-weight and can run on the operator’s own servers. Licences are as I understand them and need a legal check.</p>
   <div class="tbl"><table>
     <thead><tr><th>Job</th><th>Start with</th><th>Alternatives</th><th>Hardware to start</th><th>How we judge it</th></tr></thead>
     <tbody>
@@ -913,10 +913,10 @@ figcaption{font-size:13px;color:var(--muted)}
       <tr><td><strong>Serving the models</strong></td><td>vLLM <span class="chip c-high">Apache 2.0</span></td><td><ul><li>Hugging Face TGI</li><li>llama.cpp or Ollama (MIT) for laptops and development</li></ul></td><td>n/a</td><td>One gateway, so agents can switch models without code changes</td></tr>
     </tbody>
   </table></div>
-  <div class="callout small"><strong>Model origin:</strong> Qwen and DeepSeek come from Chinese companies. Some US enterprises don't allow models from certain countries, even when they're self-hosted. If that's DIRECTV's policy, every job above still has US or European options: gpt-oss, Llama, Phi, Gemma, Granite and Mistral. The plan works with any of them.</div>
+  <div class="callout small"><strong>Model origin:</strong> Qwen and DeepSeek come from Chinese companies. Some US enterprises don't allow models from certain countries, even when they're self-hosted. If that's the operator’s policy, every job above still has US or European options: gpt-oss, Llama, Phi, Gemma, Granite and Mistral. The plan works with any of them.</div>
   <div class="grid3">
-    <div class="panel small" style="border-color:var(--accent)"><h4>Option A · Self-hosted open-weight (where I'd start)</h4><ul><li>Code and test data never leave DIRECTV's account.</li><li>Predictable, fixed cost.</li><li>The hardest tasks may be slightly weaker than on the best hosted models.</li><li>Needs GPU servers and someone to run them. Roughly 4–8 data-centre GPUs including redundancy (my estimate, sized properly in the bake-off).</li></ul></div>
-    <div class="panel small"><h4>Option B · Hybrid</h4><ul><li>Self-hosted by default, plus a hosted frontier model from DIRECTV's existing cloud provider for the hardest 10–20% of tasks.</li><li>Best quality where it counts.</li><li>Pay-per-use cost, a second set of data rules, and CISO approval needed.</li></ul></div>
+    <div class="panel small" style="border-color:var(--accent)"><h4>Option A · Self-hosted open-weight (where I'd start)</h4><ul><li>Code and test data never leave the operator’s account.</li><li>Predictable, fixed cost.</li><li>The hardest tasks may be slightly weaker than on the best hosted models.</li><li>Needs GPU servers and someone to run them. Roughly 4–8 data-centre GPUs including redundancy (my estimate, sized properly in the bake-off).</li></ul></div>
+    <div class="panel small"><h4>Option B · Hybrid</h4><ul><li>Self-hosted by default, plus a hosted frontier model from the operator’s existing cloud provider for the hardest 10–20% of tasks.</li><li>Best quality where it counts.</li><li>Pay-per-use cost, a second set of data rules, and CISO approval needed.</li></ul></div>
     <div class="panel small"><h4>Option C · Hosted only</h4><ul><li>Fastest start, with no GPUs to run.</li><li>Data goes to a provider under contract.</li><li>Cost grows with usage, and it's harder to switch later.</li></ul></div>
   </div>
   <p class="small muted">Recommendation: start with option A and keep option B ready in case the bake-off shows a quality gap on the hardest tasks.</p>
@@ -976,7 +976,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <div>Performance</div><div>List the Performance Center scripts, baseline p95 and p99 on critical APIs, and build the live-event calendar.</div>
       <div>Security</div><div>Map SAST, SCA, DAST and penetration-test coverage for the top 5. Mark the payment-card (PCI DSS) and personal-data scope in A4.</div>
       <div>Resilience</div><div>Review 12 months of Sev-1 and Sev-2 root causes. List the soak tests for receivers and Gemini.</div>
-      <div class="mdl">Models in use</div><div class="mdl">No AI in the pipeline yet. Bake-off of Qwen3-Coder, gpt-oss-120b and gpt-oss-20b, plus any CISO-approved hosted model, on about 200 real DIRECTV tasks. BGE-M3 indexes test assets and runbooks into the knowledge base.</div>
+      <div class="mdl">Models in use</div><div class="mdl">No AI in the pipeline yet. Bake-off of Qwen3-Coder, gpt-oss-120b and gpt-oss-20b, plus any CISO-approved hosted model, on about 200 real the operator tasks. BGE-M3 indexes test assets and runbooks into the knowledge base.</div>
       <div>People &amp; IBM</div><div>Open the Pune requisitions on day 1. With notice periods, people join in months 3–4, so a small US core and interim specialists cover months 1–3. Start recording IBM walkthroughs. Procurement reviews IBM's exit and knowledge-transfer clauses.</div>
       <div class="gate">Exit gate</div><div class="gate">Baseline report signed off. Data access live for all 5 apps. Top 5 confirmed.</div>
     </div>
@@ -991,7 +991,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <div>Security</div><div>SAST, SCA and secrets scanning in all 5 pipelines. AG9 starts in suggest-only mode.</div>
       <div>Data</div><div>Synthetic subscribers covering base packages, Genre Packs, add-ons and business venue accounts. Entitlement, payments and third-party services recorded and virtualised.</div>
       <div class="mdl">Models in use</div><div class="mdl">M4 flaky classifier (LightGBM). M9 synthetic data (catalogue rules plus a Gaussian copula). AG1 on the reasoning model chosen in the bake-off, in suggest mode on A3 and A4.</div>
-      <div>People &amp; IBM</div><div>Two ML/MLOps engineers and one agent engineer join. A 12-week AI QE academy starts for IBM and DIRECTV engineers on the top 5.</div>
+      <div>People &amp; IBM</div><div>Two ML/MLOps engineers and one agent engineer join. A 12-week AI QE academy starts for IBM and the operator engineers on the top 5.</div>
       <div class="gate">Exit gate</div><div class="gate">Self-healing on all 5 apps. Flaky rate under 5% and falling. Visual AI on the top journeys. Synthetic data on demand.</div>
     </div>
   </article>
@@ -1062,11 +1062,11 @@ figcaption{font-size:13px;color:var(--muted)}
     <div class="dgbox" data-dg>
       <div class="dgbar"><span>How the top 5 connect</span><button type="button" data-z="-" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Reset zoom">100%</button><button type="button" data-z="+" aria-label="Zoom in">+</button><button type="button" data-z="f" aria-label="Full screen">⛶</button></div>
       <div class="dgscroll">
-        <svg class="dg" data-min="760" viewBox="0 0 900 420" role="img" aria-label="A1 DIRECTV app, A2 receivers and Gemini, and A5 DIRECTV FOR BUSINESS all call A3, the video platform backend. A4 commerce writes entitlements into A3. A3 depends on external CDN and DRM licence services, A4 on a payment gateway, and A5 on EverPass.">
+        <svg class="dg" data-min="760" viewBox="0 0 900 420" role="img" aria-label="A1 the operator app, A2 receivers and Gemini, and A5 the operator’s business tier all call A3, the video platform backend. A4 commerce writes entitlements into A3. A3 depends on external CDN and DRM licence services, A4 on a payment gateway, and A5 on EverPass.">
           <defs>
             <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
           </defs>
-          <rect class="box" x="20" y="30" width="210" height="60" rx="8"/><text x="36" y="56">A1 DIRECTV app</text><text class="t2" x="36" y="76">~10 device platforms</text>
+          <rect class="box" x="20" y="30" width="210" height="60" rx="8"/><text x="36" y="56">A1 the operator app</text><text class="t2" x="36" y="76">~10 device platforms</text>
           <rect class="box" x="20" y="150" width="210" height="60" rx="8"/><text x="36" y="176">A2 Receivers &amp; Gemini</text><text class="t2" x="36" y="196">firmware, guide, DVR</text>
           <rect class="box" x="20" y="270" width="210" height="60" rx="8"/><text x="36" y="296">A5 FOR BUSINESS</text><text class="t2" x="36" y="316">venues, Sunday Ticket</text>
           <rect class="box acc" x="345" y="120" width="210" height="120" rx="8"/><text x="361" y="150">A3 Video platform</text><text x="361" y="170">backend</text><text class="t2" x="361" y="196">identity · entitlement</text><text class="t2" x="361" y="214">DRM · sessions · DVR · guide</text>
@@ -1087,12 +1087,12 @@ figcaption{font-size:13px;color:var(--muted)}
         </svg>
       </div>
     </div>
-    <figcaption>A3 is the shared dependency, and the dashed boxes are third parties we virtualise in test and drill for failover. This is inferred from how streaming platforms are usually built. DIRECTV's real architecture is confirmed in month 1.</figcaption>
+    <figcaption>A3 is the shared dependency, and the dashed boxes are third parties we virtualise in test and drill for failover. This is inferred from how streaming platforms are usually built. The operator’s real architecture is confirmed in month 1.</figcaption>
   </figure>
-  <p class="small muted">The NFR targets below are starting proposals. We replace them with DIRECTV's own SLOs after the baseline.</p>
+  <p class="small muted">The NFR targets below are starting proposals. We replace them with the operator’s own SLOs after the baseline.</p>
 
   <details open>
-    <summary>A1 · DIRECTV app (streaming clients)</summary>
+    <summary>A1 · the operator app (streaming clients)</summary>
     <div class="body small">
       <div class="strip">
         <div><b>Today (assumed)</b>The full UI regression runs on every release. People pick which devices to cover and read every failure.</div>
@@ -1103,7 +1103,7 @@ figcaption{font-size:13px;color:var(--muted)}
         <div><h4>What changes</h4><ul><li><strong>Functional:</strong> journeys tagged. Visual AI on the guide, player and Genre Pack screens. Accessibility checks.</li><li><strong>Performance:</strong> start time and channel change measured on real devices in CI.</li><li><strong>Security:</strong> tests for abuse of the 3-stream limit and for token replay.</li><li><strong>Longevity:</strong> 8-hour playback soak on low-end devices to catch memory growth.</li><li><strong>Release:</strong> staged rollout per platform behind feature flags.</li></ul></div>
         <div><h4>Proposed NFRs</h4><ul><li>Video start time p95 under 2.5 s</li><li>Rebuffer ratio under 0.5%</li><li>Channel change p95 under 1.5 s</li><li>Memory growth over 8 hours under 10% on low-end devices</li></ul></div>
       </div>
-      <div class="callout small"><strong>Assumptions and data limits:</strong> the device list comes from DIRECTV's public support page. Device share per platform isn't public, so we assume app telemetry can provide it. App store review times (Roku, Apple, Google) mean a bad release can't be pulled back instantly, so feature flags matter more here than anywhere else. Access to crash data is unknown.</div>
+      <div class="callout small"><strong>Assumptions and data limits:</strong> the device list comes from the operator’s public support page. Device share per platform isn't public, so we assume app telemetry can provide it. App store review times (Roku, Apple, Google) mean a bad release can't be pulled back instantly, so feature flags matter more here than anywhere else. Access to crash data is unknown.</div>
     </div>
   </details>
 
@@ -1151,12 +1151,12 @@ figcaption{font-size:13px;color:var(--muted)}
         <div><h4>What changes</h4><ul><li><strong>Functional:</strong> every package and promotion combination generated from the catalogue rules instead of chosen by hand.</li><li><strong>Data:</strong> synthetic accounts only, with no real customer data in test.</li><li><strong>Performance:</strong> promotion and season-start peaks.</li><li><strong>Security:</strong> PCI DSS scope, masking of personal data, and zero critical findings at release.</li></ul></div>
         <div><h4>Proposed NFRs</h4><ul><li>Checkout p95 under 2 s end to end</li><li>Payment success 99.5%+ (gateway virtualised in test)</li><li>No personal data in lower environments</li><li>Zero critical findings at release</li></ul></div>
       </div>
-      <div class="callout small"><strong>Assumptions and data limits:</strong> the catalogue and rules format is unknown, the PCI scope is unknown, and the promotion calendar is unknown. Prices come from DIRECTV's public pages and change often.</div>
+      <div class="callout small"><strong>Assumptions and data limits:</strong> the catalogue and rules format is unknown, the PCI scope is unknown, and the promotion calendar is unknown. Prices come from the operator’s public pages and change often.</div>
     </div>
   </details>
 
   <details>
-    <summary>A5 · DIRECTV FOR BUSINESS</summary>
+    <summary>A5 · the operator’s business tier</summary>
     <div class="body small">
       <div class="strip">
         <div><b>Today (assumed)</b>A testing push before the NFL season, with the EverPass integration tested end to end alongside the partner.</div>
@@ -1165,7 +1165,7 @@ figcaption{font-size:13px;color:var(--muted)}
       </div>
       <div class="grid2">
         <div><h4>What changes</h4><ul><li><strong>Functional:</strong> venue rights tested by sports package, including the automatic renewal batch.</li><li><strong>Performance:</strong> the season-start activation surge at forecast volume.</li><li><strong>Resilience:</strong> queued activations with a manual fallback if EverPass is down.</li><li><strong>Release:</strong> everything certified before the late-summer activation window.</li></ul></div>
-        <div><h4>Proposed NFRs</h4><ul><li>Venue activation under 5 minutes end to end</li><li>Renewal batch finishes in its window at forecast volume</li><li>DIRECTV and EverPass entitlements always match</li></ul></div>
+        <div><h4>Proposed NFRs</h4><ul><li>Venue activation under 5 minutes end to end</li><li>Renewal batch finishes in its window at forecast volume</li><li>The operator and EverPass entitlements always match</li></ul></div>
       </div>
       <div class="callout small"><strong>Assumptions and data limits:</strong> EverPass interface details aren't public. The venue count (~300K) has medium confidence. The commercial order system is unknown.</div>
     </div>
@@ -1259,7 +1259,7 @@ figcaption{font-size:13px;color:var(--muted)}
     <tbody>
       <tr><td>Knowledge leaves with IBM staff</td><td><span class="chip c-low">High</span></td><td>Knowledge is captured before anyone moves. Each wave exits only after Pune passes reverse shadow.</td></tr>
       <tr><td>Defect and commit data too poorly linked to train the selection and risk models</td><td><span class="chip c-med">Medium</span></td><td>A data audit in month 1. Rule-based selection until the data is good enough.</td></tr>
-      <tr><td>Customer data or DRM secrets reach an AI model</td><td><span class="chip c-med">Medium</span></td><td>Models hosted in DIRECTV's cloud, synthetic data, prompt filtering, CISO sign-off</td></tr>
+      <tr><td>Customer data or DRM secrets reach an AI model</td><td><span class="chip c-med">Medium</span></td><td>Models hosted in the operator’s cloud, synthetic data, prompt filtering, CISO sign-off</td></tr>
       <tr><td>Pune hiring is slower than planned</td><td><span class="chip c-med">Medium</span></td><td>Requisitions open on day 1, interim specialists cover months 1–3, and IBM's exit dates follow readiness, not the calendar</td></tr>
       <tr><td>Clashes with live sports and the NFL season</td><td><span class="chip c-low">High</span></td><td>A freeze calendar in every wave plan. No AI gate changes during event windows.</td></tr>
       <tr><td>Engineers trust AI output too much</td><td><span class="chip c-med">Medium</span></td><td>Accuracy measured per agent, the full nightly run as a safety net, audit sampling</td></tr>
@@ -1283,12 +1283,12 @@ figcaption{font-size:13px;color:var(--muted)}
       <tr><td>4</td><td>Live events can be supported from India</td><td>US prime-time sports fall in the early morning in India.</td><td>An event-day shift with 2 people in the US and 2 in Pune. Event sign-off is finished before the event window.</td></tr>
       <tr><td>5</td><td>Pune can use production-like data</td><td>US personal data and payment-card scope accessed from offshore need controls.</td><td>Synthetic data only, virtual desktops, no production personal data in test, CISO sign-off.</td></tr>
       <tr><td>6</td><td>"90% automated" and "L1" are accurate</td><td>Both were stated in the interview and haven't been measured.</td><td>Re-measured in month 1, with scope and headcount restated at the month 1 gate.</td></tr>
-      <tr><td>7</td><td>Agents deliver the productivity behind 68</td><td>A 50–60% acceptance rate is a target, not yet proven at DIRECTV.</td><td>Headcount is a range (about 80, 68 or 55) and reviewed at month 10 against measured output.</td></tr>
+      <tr><td>7</td><td>Agents deliver the productivity behind 68</td><td>A 50–60% acceptance rate is a target, not yet proven at the operator.</td><td>Headcount is a range (about 80, 68 or 55) and reviewed at month 10 against measured output.</td></tr>
       <tr><td>8</td><td>QE can deliver near-zero production issues</td><td>Not on its own. Many incidents come from config, third parties or infrastructure.</td><td>Near-zero is a set of shared targets with SRE and engineering (section 16).</td></tr>
       <tr><td>9</td><td>The tier mix is 10 / 20 / 30</td><td>Each extra Tier 1 app adds about 1.8 people.</td><td>Tiering in week 1. If it's 15 / 20 / 25, add about 8 people.</td></tr>
       <tr><td>10</td><td>The move saves money from the start</td><td>Shadow periods pay two teams at once, peaking at about 136 people.</td><td>The overlap is in the budget openly. Savings start around month 9 and reach full run rate after month 18.</td></tr>
       <tr><td>11</td><td>IBM supports knowledge transfer fully</td><td>Exit, knowledge-transfer and non-solicit terms are unknown.</td><td>Procurement and legal review in month 1. Knowledge-transfer duties are written into the exit schedule.</td></tr>
-      <tr><td>12</td><td>The new Pune team stays together</td><td>Attrition in a competitive market can drain knowledge again.</td><td>The knowledge base keeps knowledge with DIRECTV. A career ladder, the academy, and budget for 12–15% backfill.</td></tr>
+      <tr><td>12</td><td>The new Pune team stays together</td><td>Attrition in a competitive market can drain knowledge again.</td><td>The knowledge base keeps knowledge with the operator. A career ladder, the academy, and budget for 12–15% backfill.</td></tr>
       <tr><td>13</td><td>18 months is enough for both changes</td><td>It's tight, and wave 4 and IBM's exit land near the end.</td><td>Planned finish is month 16. Months 17–18 are buffer, and an optional IBM surge covers the first NFL season after the exit.</td></tr>
     </tbody>
   </table></div>
@@ -1329,25 +1329,25 @@ figcaption{font-size:13px;color:var(--muted)}
 <section id="sources">
   <div class="eyebrow">22 · Sources</div>
   <h2>Where the public facts come from</h2>
-  <h4>DIRECTV and market</h4>
+  <h4>The operator and market</h4>
   <ul class="small">
-    <li><a href="https://about.att.com/story/2025/directv-transaction-close.html">AT&amp;T: AT&amp;T and TPG close DIRECTV transaction (July 2, 2025)</a></li>
+    <li><a href="https://about.att.com/story/2025/directv-transaction-close.html">AT&amp;T: AT&amp;T and TPG close the operator transaction (July 2, 2025)</a></li>
     <li><a href="https://shareholders.tpg.com/news-releases/news-release-details/tpg-completes-acquisition-atts-70-stake-directv">TPG: completes acquisition of AT&amp;T's 70% stake</a></li>
-    <li><a href="https://about.att.com/story/2021/att_directv.html">AT&amp;T: DIRECTV to own and operate former AT&amp;T video operations (2021, ~15.4M subscribers)</a></li>
-    <li><a href="https://www.axios.com/2024/11/22/directv-to-spike-dish-deal-over-debt-swap-exchange">Axios: DirecTV calls off Dish deal (Nov 2024)</a></li>
-    <li><a href="https://www.lightreading.com/video-streaming/echostar-agreement-with-creditors-might-reignite-a-dish-directv-deal">Light Reading: EchoStar creditor agreement might reignite a Dish–DirecTV deal (2026)</a></li>
-    <li><a href="https://www.thewrap.com/directv-ends-satellite-service-in-some-markets">TheWrap: DirecTV stops offering satellite to new customers in some markets (June 2025)</a></li>
-    <li><a href="https://nscreenmedia.com/q1-2025-traditional-pay-tv-subscribers/">nScreenMedia: Q1 2025 pay-TV subscribers (DIRECTV STREAM estimate)</a></li>
+    <li><a href="https://about.att.com/story/2021/att_directv.html">AT&amp;T: The operator to own and operate former AT&amp;T video operations (2021, ~15.4M subscribers)</a></li>
+    <li><a href="https://www.axios.com/2024/11/22/directv-to-spike-dish-deal-over-debt-swap-exchange">Axios: The operator calls off Dish deal (Nov 2024)</a></li>
+    <li><a href="https://www.lightreading.com/video-streaming/echostar-agreement-with-creditors-might-reignite-a-dish-directv-deal">Light Reading: EchoStar creditor agreement might reignite a Dish–operator deal (2026)</a></li>
+    <li><a href="https://www.thewrap.com/directv-ends-satellite-service-in-some-markets">TheWrap: The operator stops offering satellite to new customers in some markets (June 2025)</a></li>
+    <li><a href="https://www.lightreading.com/video-streaming/us-pay-tv-sheds-2m-subscribers-in-q1">Light Reading: US pay-TV sheds 2M subscribers in Q1 2025</a> — stands in for the original nScreenMedia Q1 2025 article, which is no longer reachable. The ~1.5M STREAM estimate above is still nScreenMedia’s, via RingDigital, and stays marked low confidence.</li>
     <li><a href="https://finance.yahoo.com/markets/stocks/articles/directv-customers-threaten-cancel-latest-150700332.html">Yahoo Finance / TheStreet: MoffettNathanson subscriber losses</a></li>
-    <li><a href="https://365247newsletter.substack.com/p/inside-directvs-sports-strategy-business">365247 Sports: Inside DIRECTV's sports strategy (8.2M, 13.2%, revenue estimate)</a></li>
+    <li><a href="https://365247newsletter.substack.com/p/inside-directvs-sports-strategy-business">365247 Sports: Inside the operator’s sports strategy (8.2M, 13.2%, revenue estimate)</a></li>
     <li><a href="https://www.satelliteguys.us/xen/threads/directvs-subscribers-number.421581/">SatelliteGuys forum: subscriber numbers (low confidence)</a></li>
-    <li><a href="https://9to5google.com/2023/04/06/directv-gemini-free-streaming-device/">9to5Google: DIRECTV Gemini launch (April 2023)</a></li>
-    <li><a href="https://www.directv.com/gemini">DIRECTV: Gemini and Gemini Air</a></li>
-    <li><a href="https://www.directv.com/affiliates/genre-packs">DIRECTV: Genre Packs</a></li>
-    <li><a href="https://www.directv.com/support/article/000066174">DIRECTV: compatible streaming devices and stream limits</a></li>
-    <li><a href="https://everpass.com/nfl-sunday-ticket-available-on-directv-for-business-through-new-agreement-with-everpass/">EverPass: NFL Sunday Ticket on DIRECTV FOR BUSINESS</a></li>
-    <li><a href="https://news.bloomberglaw.com/private-equity/directv-ceo-sees-a-future-beyond-satellites-in-big-pay-tv-merger">Bloomberg: DirecTV CEO sees a future beyond satellites (Oct 2024)</a></li>
-    <li><a href="https://talent500.com/directvindia/">DIRECTV India, Pune (careers page listing Quality Engineering)</a></li>
+    <li><a href="https://9to5google.com/2023/04/06/directv-gemini-free-streaming-device/">9to5Google: Gemini launch (April 2023)</a></li>
+    <li><a href="https://www.directv.com/gemini">The operator: Gemini and Gemini Air</a></li>
+    <li><a href="https://www.directv.com/affiliates/genre-packs">The operator: Genre Packs</a></li>
+    <li><a href="https://www.directv.com/support/article/000066174">The operator: compatible streaming devices and stream limits</a></li>
+    <li><a href="https://everpass.com/nfl-sunday-ticket-available-on-directv-for-business-through-new-agreement-with-everpass/">EverPass: NFL Sunday Ticket on the operator’s business tier</a></li>
+    <li><a href="https://news.bloomberglaw.com/private-equity/directv-ceo-sees-a-future-beyond-satellites-in-big-pay-tv-merger">Bloomberg: The operator’s CEO sees a future beyond satellites (Oct 2024)</a></li>
+    <li><a href="https://talent500.com/directvindia/">Operator India, Pune (careers page listing Quality Engineering)</a></li>
   </ul>
   <h4>Open-source models and tools named in this plan</h4>
   <ul class="small">
@@ -1395,7 +1395,7 @@ figcaption{font-size:13px;color:var(--muted)}
     var data=[['Start',110,0,1],['M3',110,10,4],['M6',104,26,6],['M9',78,44,8],['M13',36,56,8],['M16',20,60,8],['M18',0,60,8],['L5 ~M24',0,47,8]];
     var NS='http://www.w3.org/2000/svg',W=800,H=228,x0=44,x1=790,yb=196,yt=22,mx=150,k=(yb-yt)/mx,band=(x1-x0)/data.length,bw=46;
     function el(n,a,p){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(p)p.appendChild(e);return e;}
-    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,'class':'s-chart',role:'img','aria-label':'Stacked bars of QA headcount by stage: start 111, month 3 124, month 6 136 (peak), month 9 130, month 13 100, month 16 88, month 18 68, L5 steady state 55. IBM falls from 110 to 0, DIRECTV India rises to 60 then 47, DIRECTV US stays at 8.'});
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,'class':'s-chart',role:'img','aria-label':'Stacked bars of QA headcount by stage: start 111, month 3 124, month 6 136 (peak), month 9 130, month 13 100, month 16 88, month 18 68, L5 steady state 55. IBM falls from 110 to 0, Operator India rises to 60 then 47, Operator US stays at 8.'});
     [0,50,100,150].forEach(function(v){var y=yb-v*k;el('line',{x1:x0,x2:x1,y1:y,y2:y,'class':v?'gl':'base'},svg);var t=el('text',{x:x0-8,y:y+4,'text-anchor':'end'},svg);t.textContent=v;});
     data.forEach(function(d,j){
       var cx=x0+band*(j+.5),g=el('g',{'class':'col'},svg),tot=d[1]+d[2]+d[3];
