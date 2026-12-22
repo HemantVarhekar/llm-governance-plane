@@ -310,9 +310,31 @@ async def run_soak(minutes: float, concurrency: int, interval: float):
     return requests, samples
 
 
-def analyse(requests: list, samples: list, minutes: float) -> dict:
+def analyse(requests: list, samples: list, minutes: float,
+            interval: float | None = None) -> dict:
+    # HOW MANY SAMPLES WERE PLANNED, not only how many arrived.
+    #
+    # A sample is one reading of process memory, handles and event-loop
+    # delay, and every trend in this report - the MB/hour slopes above all -
+    # is a regression through those readings. Run 2 planned about 360 and
+    # recorded 335, and nothing anywhere said so: the shortfall was
+    # invisible because only the arrival count was ever written down.
+    #
+    # That matters because the sampler shares the event loop with the
+    # requests. When the loop is blocked the sampler is late, so a large
+    # shortfall is itself a finding - it means the slopes were computed
+    # from a thinner, and unevenly spaced, series than intended.
     out: dict = {"requests": len(requests), "samples": len(samples),
                  "planned_minutes": minutes}
+    if interval:
+        planned = int(minutes * 60.0 / interval)
+        missed = max(0, planned - len(samples))
+        out["sample_interval_s"] = interval
+        out["samples_planned"] = planned
+        out["samples_missed"] = missed
+        out["sample_completeness_pct"] = (
+            round(len(samples) / planned * 100.0, 1) if planned else None
+        )
     if not requests or not samples:
         out["verdict"] = "NO DATA"
         return out
@@ -549,9 +571,26 @@ def report(a: dict) -> None:
     print("\n" + "=" * 74)
     print(f"  SOAK RESULT: {a.get('verdict')}")
     print("=" * 74)
-    print(f"  {a.get('requests')} requests over "
-          f"{a.get('actual_minutes')} minutes, "
-          f"{a.get('samples')} server samples")
+    planned = a.get("samples_planned")
+    if planned:
+        completeness = a.get("sample_completeness_pct")
+        missed = a.get("samples_missed") or 0
+        shortfall = (f", {missed} missed" if missed else "")
+        print(f"  {a.get('requests')} requests over "
+              f"{a.get('actual_minutes')} minutes, "
+              f"{a.get('samples')} of {planned} planned server samples "
+              f"({completeness}%{shortfall})")
+        # A thin series makes every slope in this report less trustworthy,
+        # so it is said plainly rather than left to be worked out.
+        if completeness is not None and completeness < 90:
+            print(f"  SAMPLING GAP: {completeness}% of planned samples "
+                  f"arrived. The sampler shares the event loop with the "
+                  f"requests, so the memory slopes below rest on a thinner "
+                  f"and less evenly spaced series than intended.")
+    else:
+        print(f"  {a.get('requests')} requests over "
+              f"{a.get('actual_minutes')} minutes, "
+              f"{a.get('samples')} server samples")
     c = a.get("corpus") or {}
     if c:
         print(f"  corpus: {c.get('entries')} entries, "
@@ -657,15 +696,22 @@ def main() -> int:
               "numbers is just a long load test")
         return 2
 
+    planned_samples = int(args.minutes * 60.0 / args.sample_interval)
     print(f"\n  SOAK  {args.minutes:g} minutes at concurrency "
           f"{args.concurrency}, sampling every {args.sample_interval:g}s")
+    # Stated up front so the plan is on the record before the run produces
+    # anything, and so "how many samples?" is answered by the log rather
+    # than by reading this file's argument defaults.
+    print(f"  samples planned: {planned_samples} "
+          f"(one reading of memory, handles and loop delay every "
+          f"{args.sample_interval:g}s)")
     print(f"  guards: {guards}")
     print(f"  Nothing else should run on this machine for the duration.\n")
 
     started = datetime.now(timezone.utc)
     requests, samples = asyncio.run(
         run_soak(args.minutes, args.concurrency, args.sample_interval))
-    analysis = analyse(requests, samples, args.minutes)
+    analysis = analyse(requests, samples, args.minutes, args.sample_interval)
     analysis["started_at"] = started.isoformat()
     analysis["concurrency"] = args.concurrency
     report(analysis)

@@ -525,6 +525,10 @@
         "tests": 7
       },
       {
+        "file": "tests/test_soak_sampling.py",
+        "tests": 7
+      },
+      {
         "file": "tests/test_classifiers.py",
         "tests": 6
       },
@@ -537,7 +541,7 @@
         "tests": 5
       }
     ],
-    "total": 249,
+    "total": 256,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [

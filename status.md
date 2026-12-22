@@ -206,9 +206,10 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 | Cloud key refused in a prompt as well as in a reply | done |
 | Canary, prompt-echo and PII-residue checks on the reply | done |
 | 9 encodings + letter-level obfuscation decoded before matching | done |
-| 68 regression tests added; 249 pass; dashboard gate 45/45 | done |
+| 75 regression tests added; **256 pass**; dashboard gate 45/45 | done |
 | `CLAUDE.md` written — documentation moves with the code, as a rule | done |
 | Soak performance dashboard, generated from the results files | done, `dashboard/performance.html` |
+| Soak records its sample plan, not only the arrivals | done, run 2 was 335 of 360 |
 | Branch pushed | done, `docs/plan-and-decisions` |
 | **Soak run 3 started** against the fixed gateway | running |
 | Rename-and-rename-back, to clear the GitHub contributor entry | **failed** — sidebar still returns 2 |
@@ -245,6 +246,19 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 
 A sample is one reading of process memory, handles and event-loop delay — not a
 request. Requests are separate and ran at 484 in run 2.
+
+**The soak now states this itself.** It prints the planned sample count in its
+startup banner, records `samples_planned`, `samples_missed` and
+`sample_completeness_pct` in the results file, and says so in the summary.
+Run 2 took **335 of a planned 360 — 93.1%, 25 missed** — and nothing anywhere
+said so, because only the arrival count was ever written down. The sampler
+shares the event loop with the requests, so a shortfall means every memory
+slope rests on a thinner and less evenly spaced series than intended. Below
+90% the report now says that in as many words.
+
+Run 3 was started before this change, so its results file will not carry the
+planned figure; it will be recomputed from its own `raw_samples` when the run
+finishes, not guessed.
 
 ### Machine state before the run — measured, not assumed
 

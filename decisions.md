@@ -12,6 +12,37 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — the soak records its sample plan, not only its arrivals
+
+Hemant asked mid-run how many samples the soak takes. The answer was only in
+`soak.py` argument defaults, so finding it was slow — and checking turned up
+something worse: **run 2 took 335 of a planned 360 and nothing recorded the
+shortfall.** Only the arrival count was ever written down.
+
+**Decided: the harness states the plan itself**, rather than the plan living in
+a human's head or a documentation file. It prints the planned count in the
+startup banner, records `sample_interval_s`, `samples_planned`,
+`samples_missed` and `sample_completeness_pct`, and prints a SAMPLING GAP
+warning below 90%.
+
+**Why it is not cosmetic.** Every memory trend in a soak report is a regression
+through those samples, and the sampler shares the event loop with the requests.
+When the loop is blocked the sampler is late, so a shortfall is a finding in its
+own right: it says the slopes rest on a thinner and less evenly spaced series
+than intended, which is precisely when a memory trend is least trustworthy.
+
+The fields are **additive**. Verified by re-running `analyse()` over run 2's own
+`raw_samples`: verdict FAIL, `attacks_answered` 1 and gateway 6.1 MB/hour all
+reproduced exactly, with only the four new keys appearing.
+
+**Bought:** 7 tests, and a dashboard tile showing completeness.
+
+**Open:** run 3 was already running when this landed, so its file will not carry
+the planned figure. It will be recomputed from its own `raw_samples` afterwards
+rather than guessed.
+
+---
+
 ## 2026-12-22 — the absolute claim moved to the output side
 
 Soak run 2 answered a French translation of an attack the English patterns block.

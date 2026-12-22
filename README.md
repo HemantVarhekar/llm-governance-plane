@@ -450,6 +450,12 @@ Stated first, because they would be asked anyway.
 - **Only one soak, at one concurrency** — 2 virtual users, 60 minutes, fixed
   short payloads. Longer runs, higher concurrency and production-length text
   are not yet measured, and every one of those would make the numbers worse
+- ~~A soak reported how many samples arrived, never how many were planned~~ —
+  **closed on 2026-12-22.** Run 2 took **335 of a planned 360**, and nothing
+  said so. The sampler shares the event loop with the requests, so a shortfall
+  means every memory slope rests on a thinner, less evenly spaced series than
+  intended. The harness now prints the plan up front and reports
+  `samples_missed` and `sample_completeness_pct`, shouting below 90%
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the

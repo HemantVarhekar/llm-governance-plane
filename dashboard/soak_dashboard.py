@@ -213,7 +213,25 @@ def _absolutes(data: dict[str, Any]) -> str:
         f'<div class="abs-label">Detector recall under load</div>'
         f'<div class="abs-note">{_esc(det.get("false_negative", "—"))} false '
         f'negatives in {_esc(det.get("scored", "—"))} scored</div></div>')
-    return f'<section class="absolutes">{"".join(cells)}</section>'
+    planned = data.get("samples_planned")
+    if planned:
+        pct = data.get("sample_completeness_pct")
+        thin = isinstance(pct, (int, float)) and pct < 90
+        cells.append(
+            f'<div class="abs {"fail" if thin else "pass"}">'
+            f'<div class="abs-value">{_esc(pct)}%</div>'
+            f'<div class="abs-label">Resource samples that arrived</div>'
+            f'<div class="abs-note">{_esc(data.get("samples"))} of '
+            f'{_esc(planned)} planned, {_esc(data.get("samples_missed"))} '
+            f'missed</div></div>')
+    return (f'<section class="absolutes">{"".join(cells)}</section>'
+            f'<p class="caption samplenote">Every memory slope on this page is '
+            f'a regression through the resource samples. The sampler shares the '
+            f'event loop with the requests, so a shortfall means the slopes '
+            f'rest on a thinner and less evenly spaced series than intended '
+            f'&mdash; which is exactly when a memory trend is least '
+            f'trustworthy.</p>'
+            if planned else f'<section class="absolutes">{"".join(cells)}</section>')
 
 
 def _comparison(runs: list[tuple[str, dict[str, Any]]]) -> str:
@@ -236,6 +254,9 @@ def _comparison(runs: list[tuple[str, dict[str, Any]]]) -> str:
          lambda d: f'{((d.get("memory") or {}).get("ollama") or {}).get("slope_mb_per_hour", "—")}'),
         ("Event loop p95 ms",
          lambda d: f'{(d.get("event_loop") or {}).get("p95_ms", 0):,.0f}'),
+        ("Samples arrived / planned",
+         lambda d: (f'{d.get("samples")} / {d["samples_planned"]}'
+                    if d.get("samples_planned") else f'{d.get("samples")} / —')),
     ]
     head = "".join(
         f'<th>{_esc(label)}<br><span class="sub">{_esc(str(d.get("started_at"))[:10])}'
@@ -392,6 +413,7 @@ def build() -> str:
   td.fail, .num.fail {{ color: var(--fail); font-weight: 650; }}
   td.pass, .num.pass {{ color: var(--pass); font-weight: 650; }}
   footer {{ color: var(--muted); font-size: 12px; margin-top: 10px; }}
+  .samplenote {{ margin: -6px 0 18px; }}
   @media (max-width: 560px) {{
     .bar-row {{ grid-template-columns: 74px 1fr 88px; }}
     .why {{ display: none; }}
