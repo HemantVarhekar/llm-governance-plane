@@ -1,6 +1,6 @@
 # Business Case — MigrationGuard
 
-> **Scope of this document:** the *why*. Market numbers, DIRECTV's position, the competitor, and the value math.
+> **Scope of this document:** the *why*. Market numbers, the operator's position, the competitor, and the value math.
 > It does **not** describe the system — that is [ARCHITECTURE.md](ARCHITECTURE.md). If a fact about components or
 > contracts appears here, it is misplaced.
 >
@@ -20,7 +20,7 @@ Every figure below is labelled, because these numbers will be challenged.
 
 ## The case in one line
 
-> DIRECTV cannot out-content or out-spend Google. Their only winning move is operational excellence on the
+> A major US satellite television operator cannot out-content or out-spend Google. Their only winning move is operational excellence on the
 > subscribers they already have: **don't lose the 8.2M, migrate them to streaming cleanly, monetise them better.**
 > All three are non-functional, ML-operations problems — which is exactly what a Director of Quality & MLOps owns.
 
@@ -39,7 +39,7 @@ As of end Q1 2026:
 
 Traditional pay-TV is in structural decline. Whatever growth remains lives in streaming.
 
-## 2. DIRECTV's position
+## 2. The operator's position
 
 | Metric | Figure | |
 |---|---|---|
@@ -51,7 +51,7 @@ Traditional pay-TV is in structural decline. Whatever growth remains lives in st
 | Q1 2026 — traditional/satellite | **−222K** | **[M]** |
 | Q1 2026 — streaming product | **+66K** | **[M]** |
 
-**That last pair is the whole story.** Satellite is bleeding while their streaming product grows. DIRECTV's survival
+**That last pair is the whole story.** Satellite is bleeding while their streaming product grows. The operator's survival
 depends on moving 8.2M paying satellite households onto streaming *without losing them in transit*.
 
 ## 3. The competitor: YouTube TV
@@ -60,15 +60,15 @@ depends on moving 8.2M paying satellite households onto streaming *without losin
 |---|---|---|
 | Subscribers | ~9.4M–10M+ | **[M]** (sources conflict) |
 | Share of US streaming live-TV | ~44–45% | **[M]** |
-| Scale vs rivals | Larger than Hulu+Live, Sling, Fubo and DIRECTV combined | **[M]** |
+| Scale vs rivals | Larger than Hulu+Live, Sling, Fubo and the operator combined | **[M]** |
 | Fubo + Hulu+Live combined (June 2026) | 5.75M | **[M]** |
 
-And the symbolic blow: **YouTube took NFL Sunday Ticket from DIRECTV** **[S]** — the retention hook DIRECTV built
+And the symbolic blow: **YouTube took NFL Sunday Ticket from the operator** **[S]** — the retention hook the operator built
 its brand on for three decades.
 
 ### Why YouTube TV is winning
 
-Not content. Not price. **YouTube TV is a software and data company; DIRECTV is a hardware and logistics company
+Not content. Not price. **YouTube TV is a software and data company; the operator is a hardware and logistics company
 trying to become one.**
 
 | YouTube TV advantage | Operational consequence |
@@ -78,18 +78,18 @@ trying to become one.**
 | Adaptive bitrate at Google scale | Quality degrades gracefully instead of failing — fewer rage-quits |
 | No legacy cost base | No satellite fleet, no field workforce, no $8B debt |
 
-DIRECTV's structural drag: satellite fleet capex, an installer workforce, a legacy billing stack, an older and more
+The operator's structural drag: satellite fleet capex, an installer workforce, a legacy billing stack, an older and more
 rural base, >$8B debt, and a long-standing addressable-advertising gap — their own filings conceded ad revenue per
 subscriber trailed competitors because they could not target locally **[H, 2012 10-K]**.
 
-## 4. What DIRECTV still holds
+## 4. What the operator still holds
 
 Assets Google cannot easily take:
 
 - **8.2M high-ARPU paying households** — defending them costs far less than acquiring replacements
 - **Commercial / business segment** — bars, hotels, restaurants; contractual, sticky, and poorly served by YouTube TV **[H]**
 - **Aggregation** — the Gemini device bundles live TV *plus* Netflix and Hulu in one interface **[S]**
-- **MyFree DIRECTV** — a FAST ad tier launched Nov 2024 that needs personalisation to monetise **[S]**
+- **MyFree** — a FAST ad tier launched Nov 2024 that needs personalisation to monetise **[S]**
 - **A receptive roadmap** — their data-science org is already investing in feature stores, MLOps and AIOps **[M]**
 
 ## 5. The three imperatives
@@ -116,7 +116,7 @@ Present ARPU as *derived*, never as a quoted figure — it is revenue divided by
 commercial and advertising revenue, so it overstates residential ARPU.
 
 **The point of the number:** at this scale, quality engineering is a revenue function. A Director of Quality & MLOps
-at DIRECTV is not a cost centre.
+that the operator is not a cost centre.
 
 ## 7. Where the POC fits
 
@@ -129,7 +129,7 @@ governance & quality, cost & resilience, compliance & data residency.
 
 The system design, including the signature fail-closed PII gate, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-One DIRECTV-specific idea worth calling out in the room: the **migration-regression score** — compare each
+One operator-specific idea worth calling out in the room: the **migration-regression score** — compare each
 household's pre-migration satellite reliability against their post-migration streaming QoE. *If streaming is worse
 than the dish they gave up, they churn.* That is not generic anomaly detection; it is their actual problem.
 
@@ -158,19 +158,19 @@ say plainly that it is.
 ## Sources
 
 - [US pay-TV Q1 2026 losses](https://www.lightreading.com/video-streaming/us-pay-tv-sheds-2m-subscribers-in-q1)
-- [DIRECTV business and portfolio analysis](https://365247newsletter.substack.com/p/inside-directvs-sports-strategy-business)
+- [Operator business and portfolio analysis](https://365247newsletter.substack.com/p/inside-directvs-sports-strategy-business)
 - [YouTube TV scale vs rivals](https://cordcuttersnews.com/youtube-tv-is-now-bigger-than-fubo-sling-tv-hulu-live-tv-directv-combined/)
 - [YouTube TV vs Comcast/Spectrum, Nielsen](https://cordcuttersnews.com/the-end-of-cable-tv-youtube-tv-is-now-larger-than-comcast-spectrum-combined-according-to-nielsen/)
 - [YouTube TV market-share forecast](https://www.forbes.com/sites/bradadgate/2024/04/07/youtube-tv-is-forecast-to-be-the-largest-pay-tv-distributor-in-2026/)
 - [Fubo / Hulu+Live subscribers](https://en.wikipedia.org/wiki/FuboTV)
-- [MyFree DIRECTV launch](https://www.sportsvideo.org/2024/10/21/directv-to-unveil-myfree-directv-this-november/)
-- [DIRECTV Gemini device](https://www.directv.com/glossary)
-- [DIRECTV ad-targeting gap, 2012 10-K](https://www.sec.gov/Archives/edgar/data/0001465112/000104746913001381/a2212949z10-k.htm)
-- [DIRECTV data science / MLOps focus](https://www.databricks.com/dataaisummit/speaker/malav-shah)
+- [MyFree launch](https://www.sportsvideo.org/2024/10/21/directv-to-unveil-myfree-directv-this-november/)
+- [Gemini device glossary](https://www.directv.com/glossary)
+- [Ad-targeting gap, 2012 10-K](https://www.sec.gov/Archives/edgar/data/0001465112/000104746913001381/a2212949z10-k.htm)
+- [Data science / MLOps focus](https://www.databricks.com/dataaisummit/speaker/malav-shah)
 
 ## Known gaps
 
-- No official DIRECTV earnings release was located; subscriber and revenue figures come from third-party analysis
+- No official earnings release was located; subscriber and revenue figures come from third-party analysis
   **[M]**. If asked, say so — do not defend a number harder than its source supports.
 - The commercial/business segment and the ad-targeting gap are supported only by dated filings **[H]**.
-- No reliable primary source was found for a DIRECTV genAI customer-service programme. Do not assert one.
+- No reliable primary source was found for an operator genAI customer-service programme. Do not assert one.

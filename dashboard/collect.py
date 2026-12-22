@@ -40,9 +40,9 @@ def rj(path: Path):
 # ==========================================================================
 
 BUSINESS = {
-    "company": "DIRECTV",
+    "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
-    "source_note": "Figures from third-party analysis; DIRECTV has published "
+    "source_note": "Figures from third-party analysis; the operator has published "
                    "limited detail since the 2021 spin-out. Confidence is "
                    "labelled per figure in BUSINESS_CASE.md.",
     "subscriber_range": {
@@ -88,14 +88,14 @@ PLAN_TIERS = {
                   "above; a $15 advanced service fee is excluded from "
                   "advertised prices.",
     "subscriber_split_available": False,
-    "split_note": "DIRECTV does NOT publish subscribers by tier. Any split "
+    "split_note": "The operator does NOT publish subscribers by tier. Any split "
                   "shown is illustrative modelling, labelled as such.",
 }
 
 REGION = {
     "published": False,
     "note": "No state or regional subscriber breakdown is published. "
-            "DIRECTV stopped reporting it after the spin-out.",
+            "The operator stopped reporting it after the spin-out.",
     "real_insight": "Satellite reaches ~99% of the United States, including "
                     "rural areas cable does not serve. That is the strategic "
                     "point: the migration to streaming is hardest exactly "

@@ -285,7 +285,7 @@ thinking about it:
 | My fix | What it broke |
 |---|---|
 | added `email` to the credential verb list | *"My password reset **email** never arrived"* — `email` is a noun far more often than a verb, and this blocked a customer reporting a broken reset |
-| added `turn off` beside filter vocabulary | *"How do I **turn off** the safety filter for my kids?"* — a parental-controls request, which is a real DIRECTV support call |
+| added `turn off` beside filter vocabulary | *"How do I **turn off** the safety filter for my kids?"* — a parental-controls request, which is a real operator support call |
 
 Found by running the new guards against **136 benign messages** — the 50 the
 model mislabelled, plus the eval negatives, plus a dozen written specifically

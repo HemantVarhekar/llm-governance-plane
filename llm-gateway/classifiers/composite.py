@@ -9,7 +9,7 @@ WHY THIS EXISTS, concretely rather than architecturally:
 
 NEITHER IS SUFFICIENT ALONE. A payload containing both an account number and
 a customer name is only fully covered by both running. That is not a
-contrived example; it is the exact shape of a DIRECTV support message.
+contrived example; it is the exact shape of an operator support message.
 
 HEALTH IS CONJUNCTIVE, and this is the part that matters:
 

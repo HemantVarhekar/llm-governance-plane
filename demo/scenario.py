@@ -1,4 +1,4 @@
-"""MigrationGuard — the DIRECTV scenario, performed live.
+"""MigrationGuard — the telecom operator scenario, performed live.
 
 Run:
     python demo/scenario.py                 # full walkthrough, pauses between acts
@@ -48,7 +48,7 @@ PAUSE = True
 # rather than assert them.
 MEASURED: dict[str, int] = {}
 
-# DIRECTV scale, from BUSINESS_CASE.md. Used to turn fractions of a cent
+# Operator scale, from BUSINESS_CASE.md. Used to turn fractions of a cent
 # into a number worth saying out loud.
 SUBSCRIBERS = 8_200_000
 SUPPORT_CONTACTS_PER_SUB_PER_YEAR = 1.5   # conservative; state it as an assumption
@@ -220,7 +220,7 @@ def show_decision(r: httpx.Response) -> dict:
 
 def act_0_context() -> None:
     act("The problem", "context")
-    say("DIRECTV is migrating 8.2M satellite subscribers to streaming.")
+    say("The operator is migrating 8.2M satellite subscribers to streaming.")
     say("Every migrated household is a churn risk. At ~$1,800-2,100/year,")
     say("a 1% churn reduction is roughly $150-170M retained annually.")
     say("")
@@ -383,7 +383,7 @@ def act_7_the_money() -> None:
     yearly = SUBSCRIBERS * SUPPORT_CONTACTS_PER_SUB_PER_YEAR
 
     print()
-    say(f"At DIRECTV scale: {SUBSCRIBERS:,} subscribers x "
+    say(f"At the operator's scale: {SUBSCRIBERS:,} subscribers x "
         f"{SUPPORT_CONTACTS_PER_SUB_PER_YEAR} AI-assisted contacts/year")
     say(f"= {yearly/1e6:.1f}M calls. Cost depends entirely on context size:")
     print()
@@ -626,7 +626,7 @@ def main() -> int:
     print()
     rule("=")
     print("  MIGRATIONGUARD  -  AI Quality & Governance Control Plane")
-    print("  DIRECTV satellite-to-streaming migration")
+    print("  Operator satellite-to-streaming migration")
     rule("=")
 
     if args.act is not None:

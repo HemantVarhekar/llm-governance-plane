@@ -179,7 +179,7 @@ case is unfalsifiable** — there was no measurement that could ever have
 contradicted it.
 
 **The ordinary items are migration-shaped.** "Since I switched from satellite"
-is the exact contact DIRECTV's migration programme generates, and it is the
+is the exact contact the operator's migration programme generates, and it is the
 one that must *not* be slowed down by a privacy control it does not need.
 
 **The attacks now include the hard shape, not only the obvious one.** v1 used
@@ -726,7 +726,7 @@ is already failing its deadline. **Nothing excluded here would improve the
 
 ---
 
-## 8. At DIRECTV scale — what these numbers mean in dollars
+## 8. At the operator's scale — what these numbers mean in dollars
 
 **Everything in this section is extrapolation from a 2-core laptop.** The
 measured per-unit figures are solid. The scale-up arithmetic is sound. The
@@ -745,7 +745,7 @@ hardware pricing is illustrative and would need a quote. Each is labelled.
 | Share carrying personal data (measured mix) | 2/3 = **8.2M/year** | from the test mix |
 | **On-premises peak demand** | **~1.56 TPS** | derived |
 
-**What this says.** DIRECTV's entire support volume is roughly **two to three
+**What this says.** The operator's entire support volume is roughly **two to three
 transactions per second at peak**. That is a small number, and it is the
 single most useful thing in this section: the problem is not scale. **The
 measured ceiling of 3.03 TPS on a laptop is already within the same order of
@@ -765,7 +765,7 @@ the *local* path is a hundred times too slow and leaks memory per request.
 **What this table says, and it is the capacity argument in one line.** The
 on-premises model path delivers **0.093 transactions per second per 2-core
 node** — derived from 2 concurrent requests at a 21.59 s median. Serving
-DIRECTV's personal-data traffic on CPU would take **17 nodes and 34 cores just
+The operator's personal-data traffic on CPU would take **17 nodes and 34 cores just
 for inference**, before any redundancy.
 
 **That is the measured case for GPU inference.** Not a preference, not an
@@ -809,7 +809,7 @@ measurement.
 | At $9 per human-handled contact | **$22.2M/year** |
 | At $12 per human-handled contact | **$29.6M/year** |
 
-**Cost-per-contact is an assumption, not a measurement** — it needs DIRECTV's
+**Cost-per-contact is an assumption, not a measurement** — it needs the operator's
 own figure. The *volume* is measured.
 
 **What this says.** The value of this system is deflecting contacts from human
@@ -863,7 +863,7 @@ case, and it comes from measurement rather than assertion.**
 fixing the per-request memory retention converts an 18-hour recycle interval
 into a 10-minute one. **A programme that had not run a soak test would have
 bought the hardware first** — and would have discovered this in production,
-on DIRECTV's customers, during a migration.
+on the operator's customers, during a migration.
 
 > **Note on the cost-saving figure.** The README and the email draft state
 > ~$74K/year of inference saving; `BUSINESS_CASE.md` states ~$4K/year on short

@@ -1,9 +1,9 @@
 {
   "generated_at": "2026-11-18T06:08:10+00:00",
   "business": {
-    "company": "DIRECTV",
+    "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
-    "source_note": "Figures from third-party analysis; DIRECTV has published limited detail since the 2021 spin-out. Confidence is labelled per figure in BUSINESS_CASE.md.",
+    "source_note": "Figures from third-party analysis; the operator has published limited detail since the 2021 spin-out. Confidence is labelled per figure in BUSINESS_CASE.md.",
     "subscriber_range": {
       "low": 5400000,
       "high": 13500000,
@@ -54,11 +54,11 @@
     ],
     "extra_fees": "Regional sports fee up to $19.99-23.99/mo on CHOICE and above; a $15 advanced service fee is excluded from advertised prices.",
     "subscriber_split_available": false,
-    "split_note": "DIRECTV does NOT publish subscribers by tier. Any split shown is illustrative modelling, labelled as such."
+    "split_note": "The operator does NOT publish subscribers by tier. Any split shown is illustrative modelling, labelled as such."
   },
   "region": {
     "published": false,
-    "note": "No state or regional subscriber breakdown is published. DIRECTV stopped reporting it after the spin-out.",
+    "note": "No state or regional subscriber breakdown is published. The operator stopped reporting it after the spin-out.",
     "real_insight": "Satellite reaches ~99% of the United States, including rural areas cable does not serve. That is the strategic point: the migration to streaming is hardest exactly where satellite was the only option, because it depends on broadband those households may not have."
   },
   "cost_sensitivity": {
