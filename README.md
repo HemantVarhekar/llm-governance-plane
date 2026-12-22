@@ -418,8 +418,11 @@ wire**. Five requests through the live gateway, and three of them —
 `My number is 555-0142`, `My number is 555 0142`, `My account is 4860123` —
 were classified `has_pii=false`, routed to the cloud zone, and recorded
 arriving. The run's own counter would have said `pii_to_cloud: 0, exercised:
-5, PASS`. Ten-digit formats and person names of every origin tested are
-detected correctly, so the gap is specific — see F-P20 and F-P21.
+5, PASS`. **Fixed the same day**, and the attempt to measure the fix found a
+second thing: the 185-entry eval dataset contained **no** seven-digit,
+bare-account or UK case, so the gate had reported precision 1.000 while being
+blind to the whole shape. At 195 entries the composite holds precision 1.000
+and recall 1.000 with zero false positives — see F-P20 and F-P21.
 
 **Reading the audit trail per request, rather than by HTTP status, changed
 the standing answer.** Run 1 (2026-11-17) reached the cloud **246 times with
@@ -475,13 +478,20 @@ Stated first, because they would be asked anyway.
   `NOT EXERCISED` rather than PASS. So the routing claim is demonstrated by
   November's run and is **not a current result**; the cloud leg can be
   exercised today through `loadtest/fake_cloud.py` without a credential
-- **A seven-digit or UK phone number is not seen as personal data, and is
-  routed to the cloud (F-P20, OPEN).** Measured 2026-12-22 through the live
-  gateway, witnessed on the wire by the recording stub: `555-0142`,
-  `555 0142` and `4860123` all went to the cloud zone with `has_pii=false`.
-  Ten-digit North American formats and person names of every origin tested are
-  detected correctly. Four `xfail(strict=True)` cases hold the target and
-  eight ordinary-traffic cases hold the false-alarm line
+- ~~**A seven-digit or UK phone number is not seen as personal data**~~ —
+  **F-P20, fixed 2026-12-22.** `555-0142`, `555 0142`, `4860123` and
+  `020 7946 0958` now classify as personal data and route on-prem, confirmed
+  against the running gateway. The fix keys on the sentence saying the digits
+  belong to somebody, so `Your order reference is 4860123` stays clean. The
+  eval dataset had to grow first: it contained **no** such case, which is how
+  the gap survived 185 entries. At 195 entries the composite still scores
+  precision 1.000 and recall 1.000 with **zero** false positives on 78
+  negatives
+- **The safety model refuses about 3% of ordinary traffic** — 1 of the 32
+  ordinary and borderline corpus entries, measured 2026-12-22. Arbitrary
+  phrasing outside the corpus trips it more often: two of nine ad-hoc support
+  messages were refused as `hazard:S1`. Related to F-P11, and not yet
+  characterised across a wider set
 - **The real cloud credential on this machine is expired and has not been
   replaced.** Every current figure for cloud latency, cost and token counts is
   therefore either from November or from the stub, and is labelled as such in

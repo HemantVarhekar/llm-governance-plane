@@ -133,7 +133,16 @@ def main() -> int:
     eq("gate: blocks two of three",
        sum(1 for v in c.values() if v["gate"] == "BLOCKED"), 2)
     eq("gate: recall threshold", d["classifiers"]["thresholds"]["recall"], 0.95)
-    eq("gate: dataset size", d["classifiers"]["dataset"]["total"], 185)
+    # COUNT THE DATASET, do not hardcode its size.
+    #
+    # This read `== 185` against data.json's own copy of the figure. When
+    # evals/dataset.jsonl grew to 195 for F-P20, both sides were stale and
+    # the check reported ok - a gate comparing one stale number to another
+    # and calling it verified. Same defect as the two above it.
+    rows = (ROOT / "evals" / "dataset.jsonl").read_text(encoding="utf-8")
+    eq("gate: dataset size matches evals/dataset.jsonl",
+       d["classifiers"]["dataset"]["total"],
+       len([l for l in rows.splitlines() if l.strip()]))
 
     # --- the safety-model false alarm -----------------------------------
     fa = rj(HERE / "measurements" / "safety-model-false-alarms.json")

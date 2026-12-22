@@ -798,3 +798,85 @@ number the system exists to produce.
 Anything about Anthropic. Not latency, not refusals, not token accounting,
 not cost. Those need the live key, which is separate work. It proves what the
 gateway **sends**, which is the governance claim.
+
+
+## 20. Closing F-P20: context is part of the pattern (2026-12-22)
+
+### What was wrong
+
+`555-0142`, `555 0142` and `4860123` were not recognised as personal data, so
+the router sent them to the cloud zone. Presidio did not see them either: its
+phone recogniser is the `phonenumbers` library with a default region, and
+`555-0142` is not a valid national number there. That is correct in the
+library's own terms. The defect was reading **"the library found nothing"** as
+**"there is no personal data here"**, and then routing on it.
+
+### Where the fix lives, and why there
+
+In `RegexClassifier`, not in the Presidio service. The division of labour in
+the composite classifier is that regex finds structured identifiers and
+Presidio finds names; a seven-digit number a customer calls their own is a
+structured identifier, so it belongs on the regex side. Changing the Presidio
+service would also mean changing a separate process's behaviour for every
+caller, to fix a gateway-side reading error.
+
+### The context is part of the pattern
+
+Seven digits on their own are an order reference as often as a phone number.
+So the match requires the sentence to say the digits belong to somebody:
+
+    my number is 555-0142          -> PHONE_NUMBER
+    call me on 555-0142            -> PHONE_NUMBER
+    my account is 4860123          -> ACCOUNT_NUMBER
+    your order reference is 4860123  -> nothing
+    my box number is 3               -> nothing
+
+The possessive nouns are **enumerated** rather than written `my \w+ number`.
+With the loose form, "my box number is 3" matches the phrase and only the
+six-digit minimum holds it back — one pattern change away from a false alarm
+on an eval entry that has been in the set since November.
+
+This guard routes rather than blocks, so a false positive here does not refuse
+a customer; it sends their message to the local model instead of the cloud.
+That is the cheaper direction to be wrong in, which is why the fix leans
+towards matching. It is not free, though: over-matching would push ordinary
+traffic onto the slower on-prem path and quietly change the cost figures.
+
+Three new entity names map back to `PHONE_NUMBER` and `ACCOUNT_NUMBER` through
+`_ENTITY_ALIASES`, so `policy.yaml`'s entity vocabulary does not grow to
+describe a regex, and `events.jsonl` still names the kind of identifier rather
+than the pattern that fired.
+
+### The measurement, and the dataset that had to change first
+
+Re-running the gate against the existing dataset showed **no change at all** —
+precision 1.000, recall 0.676, exactly the November figures. The patterns had
+matched nothing new, because `evals/dataset.jsonl` contained **no seven-digit,
+bare-account or UK case**. That is how the gap survived a 185-entry
+evaluation: the shapes were not in it.
+
+So the dataset gained the six F-P20 shapes as positives and four suppressors
+as negatives, taking it to 195 entries (117 positive, 78 negative). Numbers
+are in ranges reserved for fiction — `555-01xx`, and Ofcom's `020 7946 0xxx`
+and `0161 496 0xxx` — because this file is public.
+
+| classifier | precision | recall | F1 | false positives |
+|---|---|---|---|---|
+| regex | 1.000 | **0.692** (was 0.676) | 0.818 | **0** of 78 |
+| presidio | 1.000 | **0.744** (was 0.784) | 0.853 | 0 of 78 |
+| composite | **1.000** | **1.000** | **1.000** | **0** of 78 |
+
+regex recall **rose** while six harder positives were added, so it caught all
+six. Presidio's **fell**, which measures the gap precisely: it catches none of
+them. The composite still passes the promotion gate at 1.000 on both axes with
+zero false positives, which is the claim rule 5 asks for — the fix did not
+widen the false-alarm rate.
+
+### What the open-defect tests did
+
+The four cases were written as `xfail(strict=True)` while the defect was open:
+they asserted the correct behaviour and failed as expected. When the fix
+landed they turned **XPASS**, which strict mode reports as a failure, so the
+fix could not pass the suite until someone removed the markers and read the
+file. It worked exactly that way. A test that had asserted the broken
+behaviour would have locked the bug in instead.

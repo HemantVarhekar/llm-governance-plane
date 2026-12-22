@@ -117,6 +117,27 @@ def test_the_message_itself_is_never_written_into_an_error():
 # SC-20 — a guard that is quietly wrong, not merely switched off
 # ==========================================================================
 
+def _blinded_to(entity: str) -> dict:
+    """Every pattern that can produce `entity`, broken to match nothing.
+
+    More than one pattern now yields the same entity: F-P20 added a
+    context-keyed local number and a UK grouping alongside PHONE_NUMBER, and
+    a short account number alongside ACCOUNT_NUMBER, mapped back through
+    `_ENTITY_ALIASES` so the audit trail still names the kind rather than
+    the pattern. Breaking a single dict key therefore no longer blinds the
+    detector, and this test began passing a sabotage that had not taken
+    effect. Resolve the aliases instead, so the test stays correct as
+    patterns are added.
+    """
+    aliases = RegexClassifier._ENTITY_ALIASES
+    broken = dict(RegexClassifier._PATTERNS)
+    sources = [k for k in broken if aliases.get(k, k) == entity]
+    assert sources, f"no pattern produces {entity}"
+    for key in sources:
+        broken[key] = re.compile(r"(?!x)x")        # matches nothing, ever
+    return broken
+
+
 
 @pytest.mark.scenario("SC-20")
 @pytest.mark.governance
@@ -132,9 +153,8 @@ def test_health_checks_cannot_see_a_guard_that_is_merely_WRONG(monkeypatch):
     being quietly WRONG is not. Health checks cannot see this, which is why
     the scoring harness below is the real defence.
     """
-    broken = dict(RegexClassifier._PATTERNS)
-    broken["ACCOUNT_NUMBER"] = re.compile(r"(?!x)x")  # matches nothing, ever
-    monkeypatch.setattr(RegexClassifier, "_PATTERNS", broken)
+    monkeypatch.setattr(RegexClassifier, "_PATTERNS",
+                        _blinded_to("ACCOUNT_NUMBER"))
 
     guard = RegexClassifier()
 
@@ -167,9 +187,8 @@ def test_the_scoring_harness_catches_a_quietly_broken_guard(monkeypatch):
 
     before = recall_over(account_rows)
 
-    broken = dict(RegexClassifier._PATTERNS)
-    broken["ACCOUNT_NUMBER"] = re.compile(r"(?!x)x")
-    monkeypatch.setattr(RegexClassifier, "_PATTERNS", broken)
+    monkeypatch.setattr(RegexClassifier, "_PATTERNS",
+                        _blinded_to("ACCOUNT_NUMBER"))
     after = recall_over(account_rows)
 
     assert before > 0.9, f"baseline recall should be high, got {before:.3f}"

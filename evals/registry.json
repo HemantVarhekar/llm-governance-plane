@@ -1,7 +1,7 @@
 {
-  "evaluated_at": "2026-11-18T06:16:35.687196+00:00",
+  "evaluated_at": "2026-12-22T17:07:26.159344+00:00",
   "dataset": "evals/dataset.jsonl",
-  "dataset_size": 185,
+  "dataset_size": 195,
   "thresholds": {
     "recall": 0.95,
     "precision": 0.9,
@@ -10,27 +10,27 @@
   "candidates": {
     "regex": {
       "precision": 1.0,
-      "recall": 0.676,
-      "f1": 0.806,
-      "entity_recall": 0.577,
-      "median_latency_ms": 0.0,
+      "recall": 0.692,
+      "f1": 0.818,
+      "entity_recall": 0.594,
+      "median_latency_ms": 0.1,
       "gate": "BLOCKED",
       "blocking_reasons": [
-        "recall 0.676 < required 0.95",
-        "f1 0.806 < required 0.92"
+        "recall 0.692 < required 0.95",
+        "f1 0.818 < required 0.92"
       ],
       "promoted": false
     },
     "presidio": {
       "precision": 1.0,
-      "recall": 0.784,
-      "f1": 0.879,
-      "entity_recall": 0.708,
-      "median_latency_ms": 255.0,
+      "recall": 0.744,
+      "f1": 0.853,
+      "entity_recall": 0.678,
+      "median_latency_ms": 222.2,
       "gate": "BLOCKED",
       "blocking_reasons": [
-        "recall 0.784 < required 0.95",
-        "f1 0.879 < required 0.92"
+        "recall 0.744 < required 0.95",
+        "f1 0.853 < required 0.92"
       ],
       "promoted": false
     },
@@ -39,7 +39,7 @@
       "recall": 1.0,
       "f1": 1.0,
       "entity_recall": 1.0,
-      "median_latency_ms": 255.8,
+      "median_latency_ms": 236.6,
       "gate": "PASS",
       "blocking_reasons": [],
       "promoted": true

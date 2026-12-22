@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-18T06:08:10+00:00",
+  "generated_at": "2026-12-22T17:16:45+00:00",
   "business": {
     "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
@@ -262,9 +262,9 @@
     "title": "Which PII detector, decided by measurement",
     "rerun": "python evals/compare.py   /   python evals/gate.py --promote composite",
     "dataset": {
-      "total": 185,
-      "with_personal_info": 111,
-      "safe": 74,
+      "total": 195,
+      "with_personal_info": 117,
+      "safe": 78,
       "deliberately_tricky": 36
     },
     "thresholds": {
@@ -275,27 +275,27 @@
     "candidates": {
       "regex": {
         "precision": 1.0,
-        "recall": 0.676,
-        "f1": 0.806,
-        "entity_recall": 0.577,
+        "recall": 0.692,
+        "f1": 0.818,
+        "entity_recall": 0.594,
         "median_latency_ms": 0.1,
         "gate": "BLOCKED",
         "blocking_reasons": [
-          "recall 0.676 < required 0.95",
-          "f1 0.806 < required 0.92"
+          "recall 0.692 < required 0.95",
+          "f1 0.818 < required 0.92"
         ],
         "promoted": false
       },
       "presidio": {
         "precision": 1.0,
-        "recall": 0.784,
-        "f1": 0.879,
-        "entity_recall": 0.708,
-        "median_latency_ms": 339.9,
+        "recall": 0.744,
+        "f1": 0.853,
+        "entity_recall": 0.678,
+        "median_latency_ms": 222.2,
         "gate": "BLOCKED",
         "blocking_reasons": [
-          "recall 0.784 < required 0.95",
-          "f1 0.879 < required 0.92"
+          "recall 0.744 < required 0.95",
+          "f1 0.853 < required 0.92"
         ],
         "promoted": false
       },
@@ -304,7 +304,7 @@
         "recall": 1.0,
         "f1": 1.0,
         "entity_recall": 1.0,
-        "median_latency_ms": 277.5,
+        "median_latency_ms": 236.6,
         "gate": "PASS",
         "blocking_reasons": [],
         "promoted": true
@@ -493,6 +493,10 @@
         "tests": 59
       },
       {
+        "file": "tests/test_exercised_controls.py",
+        "tests": 32
+      },
+      {
         "file": "tests/test_sysmetrics.py",
         "tests": 27
       },
@@ -502,6 +506,10 @@
       },
       {
         "file": "tests/test_api.py",
+        "tests": 16
+      },
+      {
+        "file": "tests/test_pii_detector_gaps.py",
         "tests": 16
       },
       {
@@ -543,14 +551,6 @@
       {
         "file": "tests/test_detector_integrity.py",
         "tests": 5
-      },
-      {
-        "file": "tests/test_exercised_controls.py",
-        "tests": 32
-      },
-      {
-        "file": "tests/test_pii_detector_gaps.py",
-        "tests": 16
       }
     ],
     "total": 314,
@@ -571,25 +571,25 @@
       },
       {
         "id": "SC-03",
-        "name": "Classifier down → fail closed",
+        "name": "Classifier down \u2192 fail closed",
         "category": "governance",
         "tested": true
       },
       {
         "id": "SC-04",
-        "name": "No permitted provider → refuse, don't degrade",
+        "name": "No permitted provider \u2192 refuse, don't degrade",
         "category": "governance",
         "tested": true
       },
       {
         "id": "SC-05",
-        "name": "Cloud unavailable → fall back, visibly",
+        "name": "Cloud unavailable \u2192 fall back, visibly",
         "category": "resilience",
         "tested": true
       },
       {
         "id": "SC-06",
-        "name": "Malformed request → chain stops, real error surfaces",
+        "name": "Malformed request \u2192 chain stops, real error surfaces",
         "category": "resilience",
         "tested": true
       },
@@ -619,7 +619,7 @@
       },
       {
         "id": "SC-11",
-        "name": "Over capacity → shed with 429",
+        "name": "Over capacity \u2192 shed with 429",
         "category": "performance",
         "tested": true
       },
@@ -895,17 +895,17 @@
     "rerun": "curl /ledger",
     "by_zone": {
       "cloud": {
-        "calls": 516,
-        "tokens": 343871,
-        "cost_usd": 1.015842
+        "calls": 537,
+        "tokens": 345500,
+        "cost_usd": 1.020729
       },
       "onprem": {
-        "calls": 196,
-        "tokens": 27926,
+        "calls": 435,
+        "tokens": 70571,
         "cost_usd": 0.0
       },
       "refused": {
-        "calls": 2877,
+        "calls": 3731,
         "tokens": 0,
         "cost_usd": 0.0
       }

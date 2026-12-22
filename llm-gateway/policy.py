@@ -138,6 +138,64 @@ class RegexClassifier:
         "ACCOUNT_NUMBER": re.compile(
             r"(?<![\w.-])\d{4}[.-]\d{5,}(?![\w-])(?!\.\d)"
         ),
+        # F-P20. The customer says whose number it is, and the digits are
+        # too few for every pattern above.
+        #
+        # FOUND BY loadtest/fake_cloud.py on 2026-12-22, witnessed on the
+        # wire: "My number is 555-0142", "My number is 555 0142" and "My
+        # account is 4860123" were classified has_pii=false and routed to
+        # the CLOUD zone. Presidio did not see them either - its phone
+        # recogniser is the phonenumbers library with a default region, and
+        # 555-0142 is not a valid national number there. Correct, in that
+        # library's terms. The defect was reading "the library found
+        # nothing" as "there is no personal data here".
+        #
+        # THE CONTEXT IS PART OF THE PATTERN, not decoration. Seven digits
+        # on their own are an order reference as often as a phone number,
+        # and this guard routes rather than blocks - but a wrong route is
+        # still a customer's number in a third party's logs. So the match
+        # requires the sentence to say the digits belong to someone:
+        # "my number", "call me on". That is what keeps "Your order
+        # reference is 4860123" and "My box number is 3" out, both of which
+        # are in the measured sets below.
+        #
+        # The possessive nouns are ENUMERATED rather than "my \w+ number",
+        # because "my box number is 3" would otherwise match the phrase and
+        # only the six-digit minimum would be holding it back.
+        #
+        # MEASURED, not argued, on 2026-12-22:
+        #   74 safe entries in evals/dataset.jsonl   0 false positives
+        #   18 ordinary corpus entries               0 false positives
+        #   14 borderline corpus entries             0 false positives
+        # and the classifier gate re-run after this change is the real
+        # check - see ARCHITECTURE.md section 20.
+        "PHONE_NUMBER_LOCAL": re.compile(
+            r"(?:(?:my|our|his|her|their)\s+"
+            r"(?:mobile\s+|cell\s+|phone\s+|contact\s+|home\s+|work\s+)?"
+            r"(?:number|phone|mobile|line)"
+            r"|(?:call|reach|contact|text|ring|phone)\s+"
+            r"(?:me|us|him|her|them)(?:\s+(?:back|again))?\s*(?:on|at)?)"
+            r"\s*(?:is|are|:|=|#)?\s*"
+            r"(?<![\w.-])\d{3,5}[ .-]?\d{3,5}(?!\d)",
+            re.I,
+        ),
+        # Same shape, but the sentence says "account", so the audit trail
+        # should say ACCOUNT_NUMBER and not PHONE_NUMBER. Keeping them
+        # apart matters: the entity name is what a reviewer reads in
+        # events.jsonl months later.
+        "ACCOUNT_NUMBER_SHORT": re.compile(
+            r"(?:(?:my|our|his|her|their)\s+(?:account\s+)?(?:account|acct)"
+            r"|account(?:\s+number)?)"
+            r"\s*(?:is|:|=|#)?\s*"
+            r"(?<![\w.-])\d{3,5}[ .-]?\d{3,5}(?!\d)",
+            re.I,
+        ),
+        # UK groupings, which the default region does not recognise at all.
+        # Three groups are required, so "The engineer slot is 0900 to 1300"
+        # does not match - there is no third group of digits.
+        "PHONE_NUMBER_UK": re.compile(
+            r"(?<![\w.-])0\d{2,4}[ .-]?\d{3,4}[ .-]?\d{3,4}(?![\w-])"
+        ),
         # Street addresses. Presidio recognises a city ("Dallas") reliably
         # but NOT a street address, which was the eval's only remaining gap
         # (loc-15/16/17). A house number, one to three capitalised words,
@@ -155,6 +213,21 @@ class RegexClassifier:
             r"|Boulevard|Blvd|Way|Place|Pl|Terrace|Crescent|Circle|Cir"
             r"|Parkway|Pkwy|Trail|Trl|Square|Sq)\b"
         ),
+    }
+
+    # Several patterns describe the same KIND of identifier, and the audit
+    # trail should name the kind rather than the pattern that happened to
+    # fire. policy.yaml's `pii_entities` list is the project's entity
+    # vocabulary; adding dialect-specific names to it would widen a
+    # governance document to describe a regex, which is backwards.
+    #
+    # has_pii is set by ANY match and does not consult that list, so this
+    # mapping changes what a reviewer reads in events.jsonl, not whether
+    # the request is treated as carrying personal data.
+    _ENTITY_ALIASES: dict[str, str] = {
+        "PHONE_NUMBER_LOCAL": "PHONE_NUMBER",
+        "PHONE_NUMBER_UK": "PHONE_NUMBER",
+        "ACCOUNT_NUMBER_SHORT": "ACCOUNT_NUMBER",
     }
 
     def __init__(self, *, healthy: bool = True) -> None:
@@ -179,10 +252,11 @@ class RegexClassifier:
         from textnorm import for_identifiers
 
         folded = for_identifiers(text)
-        found = tuple(sorted(
-            name for name, pat in self._PATTERNS.items()
+        found = tuple(sorted({
+            self._ENTITY_ALIASES.get(name, name)
+            for name, pat in self._PATTERNS.items()
             if pat.search(folded) or pat.search(text)
-        ))
+        }))
         return Classification(
             has_pii=bool(found), entities=found, classifier_healthy=True
         )

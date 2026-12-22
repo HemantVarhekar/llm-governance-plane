@@ -60,15 +60,16 @@ current result, and B4 below is still what makes it one.
 
 | | Defect | State |
 |---|---|---|
-| F-P20 | Seven-digit and UK phone numbers, and bare account numbers, are not seen as personal data and are routed to the cloud | **OPEN** — 4 `xfail(strict=True)` cases hold the target, 8 ordinary-traffic cases hold the false-alarm line |
+| F-P20 | Seven-digit and UK phone numbers, and bare account numbers, were not seen as personal data and were routed to the cloud | **FIXED same day** — composite holds precision 1.000 / recall 1.000 on a dataset widened to 195, zero false positives on 78 negatives. The 185-entry dataset had contained no such case, which is how the gap survived |
 | F-P21 | `pii_to_cloud` is computed from the gateway's own classification, so a detector false negative cannot appear in it | **Fixed** — the soak reads the independent witness back and a disagreement is a FAIL |
 
 **Added to the sequence:**
 
-| | Task | Why |
-|---|---|---|
-| A3 | Fix F-P20 | A detector gap that routes customer identifiers to the cloud. Ships with its suppressor cases (rule 5), so it is real work, not a patch to slip in before a run |
-| B0 | `loadtest/exercised.py` after every run | Reads the audit trail per request. Run before any figure from a run is written down |
+| | Task | Why | State |
+|---|---|---|---|
+| A3 | Fix F-P20 | A detector gap that routed customer identifiers to the cloud | **done** |
+| A4 | Characterise the safety model's false-alarm rate | Measured at 3% on the corpus (1 of 32) but 2 of 9 on ad-hoc support phrasing. F-P11's class, and a blocking guard, so the gap between those two figures matters | not started |
+| B0 | `loadtest/exercised.py` after every run | Reads the audit trail per request. Run before any figure from a run is written down | in place |
 
 **Still blocked on Hemant:** the real `ANTHROPIC_API_KEY` is expired and
 untouched. Until it is replaced, cloud latency, cost and token figures come

@@ -18,6 +18,95 @@ Three files, three jobs:
 
 Newest first.
 
+## F-P20 fixed, and the eval dataset was blind to it
+
+Hemant said: **fix F-P20.** Done, and the attempt to measure it found a second
+problem worth more than the first.
+
+### The fix
+
+Three patterns in `RegexClassifier`, aliased back to `PHONE_NUMBER` and
+`ACCOUNT_NUMBER` so `policy.yaml`'s entity vocabulary does not grow to
+describe a regex. **The context is part of the pattern** — seven digits alone
+are an order reference as often as a phone number, so the match requires the
+sentence to say the digits belong to somebody. The possessive nouns are
+enumerated, not `my \w+ number`, because the loose form matches "my box
+number is 3" and only the six-digit minimum would be holding it back.
+
+### Measuring it showed nothing — and that was the finding
+
+The first gate re-run gave precision 1.000, recall 0.676: **exactly the
+November figures, unchanged.** The patterns had matched nothing new, because
+`evals/dataset.jsonl` held **no seven-digit, bare-account or UK case at all**.
+That is how the gap survived a 185-entry evaluation. The dataset gained the
+six F-P20 shapes as positives and four suppressors as negatives — 195 entries
+now, with fiction-reserved numbers because the file is public.
+
+| classifier | precision | recall | F1 | false positives |
+|---|---|---|---|---|
+| regex | 1.000 | **0.692** (was 0.676) | 0.818 | **0** of 78 |
+| presidio | 1.000 | **0.744** (was 0.784) | 0.853 | 0 of 78 |
+| composite | **1.000** | **1.000** | **1.000** | **0** of 78 |
+
+regex recall rose while six harder positives were added, so it caught all six.
+Presidio's fell, which measures the gap precisely — it catches none of them.
+The composite still passes the gate at 1.000 on both axes, which is the
+no-widened-false-alarms claim rule 5 asks for.
+
+### Confirmed on the running gateway
+
+| message | before | now |
+|---|---|---|
+| `My number is 555-0142 and the line keeps dropping` | cloud | **onprem**, PHONE_NUMBER |
+| `My number is 555 0142 and the line keeps dropping` | cloud | **detected**, PHONE_NUMBER (503 — ollama was busy, unrelated) |
+| `My account is 4860123 and the bill is wrong` | cloud | **onprem**, ACCOUNT_NUMBER |
+| `Reach me at 020 7946 0958 about the fault` | undetected | **detected**, PHONE_NUMBER |
+| `How do I reset my broadband router?` | cloud | cloud |
+| `What time does the engineer arrive on Tuesday?` | cloud | cloud |
+| `Your order reference is 4860123` | clean | **still clean** |
+| `The engineer slot is 0900 to 1300 on Tuesday` | clean | **still clean**, cloud |
+| `My plan is 500 Mbps and costs 45 a month` | clean | **still clean**, cloud |
+
+The stub received four requests, **none carrying personal data**.
+
+**Two of the nine returned HTTP 400, and neither was my change.** The safety
+model refused them as `hazard:S1` — `has_pii` was already correctly true in
+one and correctly false in the other. Rather than leave that as an anecdote I
+measured it: the safety model refuses **1 of the 32** ordinary and borderline
+corpus entries, **3%**. So those two are about arbitrary phrasing, not a
+corpus-wide false-alarm problem. Recorded in README's known gaps.
+
+### One test broke, correctly
+
+`test_health_checks_cannot_see_a_guard_that_is_merely_WRONG` sabotages the
+account-number pattern and asserts the detector goes blind. With two patterns
+now producing `ACCOUNT_NUMBER`, breaking one no longer blinds it — the test
+failed rather than passing a sabotage that had not taken effect. It now
+resolves the aliases and breaks every source of the entity.
+
+### The figure gate was checking a stale number against a stale number
+
+`verify.py` asserted the dataset size `== 185` against `data.json`'s own copy
+of that figure. When the real dataset grew to 195, both sides were stale and
+the check reported ok. It now counts `evals/dataset.jsonl`. That is the second
+weak check found in two days whose label claimed more than it verified — after
+`bool(api_key)` and "embedded dataset matches data.json".
+
+### Tests
+
+**313 passing, 1 xfailed** (was 309 passing, 5 xfailed). The four F-P20 cases
+were written `xfail(strict=True)`, so the fix turned them XPASS and the suite
+failed until the markers were removed deliberately. Figure gate 45 of 45.
+
+### Still open
+
+- The real `ANTHROPIC_API_KEY` is expired and untouched.
+- **No soak run started** — rule 10, that runs with Hemant present.
+- The safety model's false-alarm rate outside the corpus is uncharacterised.
+- Ollama's 660 MB/hour.
+
+---
+
 ## A recording cloud endpoint, and two defects it found immediately
 
 Hemant's call: **set up the fake endpoint, check the real key later.** Done,

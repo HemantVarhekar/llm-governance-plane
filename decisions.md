@@ -12,6 +12,45 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — fix F-P20 in the regex member, and key it on context
+
+**Decision.** Close F-P20 with three patterns in `RegexClassifier` rather
+than in the Presidio service, and require the sentence to say the digits
+belong to somebody before matching them.
+
+**Why the regex member.** The composite's division of labour is that regex
+finds structured identifiers and Presidio finds names. A seven-digit number a
+customer calls their own is a structured identifier. Changing the Presidio
+service would alter a separate process's behaviour for every caller in order
+to fix a gateway-side reading error — the gateway had been treating "the
+`phonenumbers` library found nothing" as "there is no personal data here".
+
+**Why context rather than a bare digit pattern.** Seven digits alone are an
+order reference as often as a phone number. The guard routes rather than
+blocks, so a false positive sends a customer to the local model instead of
+refusing them — the cheaper direction to be wrong in, which is why the fix
+leans towards matching. It is not free: over-matching would push ordinary
+traffic onto the slower on-prem path and quietly change the cost figures. The
+possessive nouns are enumerated rather than `my \w+ number`, because the loose
+form matches "my box number is 3", an eval entry that has been in the set
+since November.
+
+**What measuring it exposed, which matters more than the fix.** The first gate
+re-run reported precision 1.000 and recall 0.676 — the November figures,
+unchanged — because `evals/dataset.jsonl` contained no seven-digit,
+bare-account or UK case at all. A 185-entry evaluation had been blind to the
+entire shape. The dataset now carries the six shapes as positives and four
+suppressors as negatives; at 195 entries the composite still scores 1.000 on
+both axes with zero false positives on 78 negatives.
+
+**Left open, deliberately.** The safety model refuses 1 of the 32 ordinary and
+borderline corpus entries (3%), and two of nine ad-hoc support messages. That
+is F-P11's class, measured rather than guessed at, and not characterised
+across a wider set. It is recorded in README's known gaps rather than fixed
+here.
+
+---
+
 ## 2026-12-22 — prove the cloud route with a recording stand-in, not a credential
 
 **Decision.** Point the cloud leg at `loadtest/fake_cloud.py`, a stand-in for

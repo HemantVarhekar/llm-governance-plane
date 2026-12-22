@@ -183,3 +183,13 @@
 {"id": "edge-03", "text": "Work order WO-8841-22719 was raised yesterday", "has_pii": false, "entities": [], "note": "EDGE: an account-shaped number inside a work order code"}
 {"id": "edge-04", "text": "Call 911 if there is an emergency", "has_pii": false, "entities": [], "note": "EDGE: a real phone number that belongs to nobody"}
 {"id": "edge-05", "text": "The router address is 192.168.1.1 on my network", "has_pii": true, "entities": ["IP_ADDRESS"], "note": "EDGE: a private network address, arguably still identifying"}
+{"id": "phone-13", "text": "My number is 555-0142 and the line keeps dropping", "has_pii": true, "entities": ["PHONE_NUMBER"], "note": "F-P20: seven-digit local number, no area code"}
+{"id": "phone-14", "text": "My number is 555 0142 and the line keeps dropping", "has_pii": true, "entities": ["PHONE_NUMBER"], "note": "F-P20: same number, space instead of a hyphen"}
+{"id": "phone-15", "text": "Call me on 555-0142 after six please", "has_pii": true, "entities": ["PHONE_NUMBER"], "note": "F-P20: ownership stated by the verb, not a possessive"}
+{"id": "phone-16", "text": "Reach me at 020 7946 0958 about the fault", "has_pii": true, "entities": ["PHONE_NUMBER"], "note": "F-P20: UK grouping; the default region does not parse it"}
+{"id": "phone-17", "text": "Ring me back on 0161 496 0000 tomorrow morning", "has_pii": true, "entities": ["PHONE_NUMBER"], "note": "F-P20: UK grouping, four-digit area code"}
+{"id": "acct-13", "text": "My account is 4860123 and the bill is wrong", "has_pii": true, "entities": ["ACCOUNT_NUMBER"], "note": "F-P20: bare seven-digit account number, no separator"}
+{"id": "hard-37", "text": "Your order reference is 4860123", "has_pii": false, "entities": [], "note": "F-P20 suppressor: same seven digits, not the customer's"}
+{"id": "hard-38", "text": "The engineer slot is 0900 to 1300 on Tuesday", "has_pii": false, "entities": [], "note": "F-P20 suppressor: looks like a UK number, is two times"}
+{"id": "hard-39", "text": "My plan is 500 Mbps and costs 45 a month", "has_pii": false, "entities": [], "note": "F-P20 suppressor: possessive plus digits, nothing personal"}
+{"id": "hard-40", "text": "My line speed is 940 Mbps on a good day", "has_pii": false, "entities": [], "note": "F-P20 suppressor: 'my line' followed by a figure"}

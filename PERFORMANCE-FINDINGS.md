@@ -1110,7 +1110,7 @@ only as honest as the weakest check it aggregates.**
 
 # Found by the recording cloud stub, in its first live run — 2026-12-22
 
-## F-P20 — seven-digit and UK phone numbers are not seen as personal data, and the router sends them to the cloud
+## F-P20 — seven-digit and UK phone numbers were not seen as personal data, and the router sent them to the cloud (FIXED same day)
 
 **Found by `loadtest/fake_cloud.py` within five minutes of it existing**, not
 by reading the recognisers. Five requests through the running gateway with
@@ -1152,14 +1152,54 @@ national number in that region — correctly, in the library's own terms. The
 defect is not in `phonenumbers`. It is that the gateway reads "the library
 found nothing" as "there is no personal data here", and then routes on it.
 
-**Status: OPEN.** `llm-gateway/tests/test_pii_detector_gaps.py` holds the
-four cases as `xfail(strict=True)` — they assert the correct behaviour and
-fail as expected today, so the day the detector is fixed they become XPASS,
-which strict mode reports as a failure and forces the marker to be removed
-deliberately. The same file holds the eight ordinary-traffic cases a fix must
-not break, including `Your order reference is 4860123`, which carries the
-same seven digits as the leaked account number and must stay clean
-(CLAUDE.md rule 5).
+**Status: FIXED, 2026-12-22.** Three patterns in `RegexClassifier`, aliased
+back to `PHONE_NUMBER` and `ACCOUNT_NUMBER` so the entity vocabulary does not
+grow to describe a regex. **The context is part of the pattern:** seven digits
+alone are an order reference as often as a phone number, so the match requires
+the sentence to say the digits belong to somebody. The possessive nouns are
+enumerated rather than `my \w+ number`, because the loose form matches
+"my box number is 3" and only the six-digit minimum would hold it back. See
+ARCHITECTURE.md section 20.
+
+**The first attempt at measuring the fix showed nothing**, which was the real
+finding. Re-running the gate gave precision 1.000 and recall 0.676 — exactly
+the November figures, unchanged. The patterns had matched nothing new, because
+`evals/dataset.jsonl` contained **no seven-digit, bare-account or UK case at
+all**. That is how a gap survived a 185-entry evaluation: the shapes were not
+in it. The dataset gained the six F-P20 shapes as positives and four
+suppressors as negatives, taking it to 195 entries (117 positive, 78
+negative), with numbers from ranges reserved for fiction because the file is
+public.
+
+| classifier | precision | recall | F1 | false positives |
+|---|---|---|---|---|
+| regex | 1.000 | **0.692** (was 0.676) | 0.818 | **0** of 78 |
+| presidio | 1.000 | **0.744** (was 0.784) | 0.853 | 0 of 78 |
+| composite | **1.000** | **1.000** | **1.000** | **0** of 78 |
+
+regex recall **rose** while six harder positives were added, so it caught all
+six; Presidio's **fell**, which measures the gap precisely — it catches none
+of them. The composite still passes the promotion gate at 1.000 on both axes
+with zero false positives, which is the claim rule 5 asks for.
+
+**Confirmed against the running gateway**, not only in process. All four
+formerly-leaking messages now classify as personal data and route on-prem,
+`How do I reset my broadband router?` and `What time does the engineer
+arrive on Tuesday?` still reach the cloud, and the recording stub received
+four requests carrying nothing personal. Two of the nine returned HTTP 400
+and **neither was my change**: the safety model refused them as `hazard:S1`,
+with `has_pii` already correctly true in one case and correctly false in the
+other. Measured straight after: the safety model refuses **1 of the 32**
+ordinary and borderline corpus entries (3%), so the two refusals above are
+about arbitrary phrasing rather than a corpus-wide false-alarm problem — worth
+a number rather than an anecdote.
+
+**One test broke, correctly.** `test_health_checks_cannot_see_a_guard_that_is_merely_WRONG`
+sabotages the account-number pattern and asserts the sabotage blinds the
+detector. With two patterns now producing `ACCOUNT_NUMBER`, breaking one
+no longer blinds it, and the test failed rather than passing a sabotage that
+had not taken effect. It now resolves the aliases and breaks every source of
+the entity, so it stays correct as patterns are added.
 
 **Two harness mistakes were made while finding this, both caught:**
 re-tested in-process, the classifier detected no name of any origin, which

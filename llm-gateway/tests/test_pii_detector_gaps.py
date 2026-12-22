@@ -1,4 +1,4 @@
-"""F-P20: phone and account numbers the detector does not see, and sends to cloud.
+"""F-P20, CLOSED: phone and account numbers the detector could not see.
 
 FOUND 2026-12-22 by loadtest/fake_cloud.py in its first live run, not by
 reading the recognisers. Five requests went through the running gateway with
@@ -23,16 +23,42 @@ that region - correctly, in the library's own terms. The defect is not in
 phonenumbers. It is that the gateway treats "the library found nothing" as
 "there is no personal data here" and then routes on that answer.
 
-HOW THESE TESTS ARE WRITTEN. Each asserts the CORRECT behaviour and is marked
-xfail(strict=True). They fail as expected today. On the day the detector is
-fixed they become XPASS, which strict mode reports as a failure, so the fix
-cannot land without someone deleting the marker and reading this file. A test
-that asserted the broken behaviour instead would quietly lock the bug in.
+THE FIX, and what it is keyed on. Three patterns in `RegexClassifier`:
+a local number stated as someone's ("my number is", "call me on"), the same
+shape stated as an account, and UK groupings. **The context is part of the
+pattern.** Seven digits alone are an order reference as often as a phone
+number, so the match requires the sentence to say the digits belong to
+somebody. The possessive nouns are enumerated rather than "my \\w+ number",
+because otherwise "my box number is 3" matches the phrase and only the
+six-digit minimum holds it back.
+
+HOW THESE TESTS WERE WRITTEN, and why that mattered. Each asserted the
+correct behaviour under `xfail(strict=True)` while the defect was open, so
+they failed as expected. When the fix landed they turned XPASS, which strict
+mode reports as a failure — the fix could not land without someone removing
+the markers and reading this file. That is what happened on 2026-12-22, and
+it is why the markers are gone and these are now ordinary assertions. A test
+that had asserted the broken behaviour instead would have locked the bug in.
+
+MEASURED AFTER THE FIX, on `evals/dataset.jsonl` widened to 195 entries
+(117 positive, 78 negative) — the six F-P20 shapes were added as positives
+and four suppressors as negatives, because the dataset contained **no**
+seven-digit, bare-account or UK case at all, which is how the gap survived:
+
+| classifier | precision | recall | F1 | false positives |
+|---|---|---|---|---|
+| regex | 1.000 | 0.692 (was 0.676) | 0.818 | **0** of 78 |
+| presidio | 1.000 | 0.744 (was 0.784) | 0.853 | 0 of 78 |
+| composite | **1.000** | **1.000** | **1.000** | **0** of 78 |
+
+regex recall ROSE while six harder positives were added — it caught all six.
+Presidio's FELL, which measures the gap precisely: it catches none of them.
+The composite still passes the promotion gate at 1.000 on both axes.
 
 A FIX MUST SHIP WITH ITS SUPPRESSOR (CLAUDE.md rule 5). The ordinary-traffic
 cases at the bottom are not decoration: "Your order reference is 4860123"
-holds the same seven digits as the leaked account number and must stay out
-of the onprem-only route, or the fix trades a leak for a refused customer.
+holds the same seven digits as the account number and must stay out of the
+onprem-only route, or the fix trades a leak for a refused customer.
 """
 
 from __future__ import annotations
@@ -101,7 +127,8 @@ def _has_pii(text: str) -> bool:
 
 
 # --------------------------------------------------------------------------
-# The gap. Each of these reached the cloud on 2026-12-22.
+# What the gap was. Each of these reached the cloud zone on 2026-12-22,
+# before the fix, and is now detected.
 # --------------------------------------------------------------------------
 
 LEAKED = [
@@ -116,10 +143,9 @@ LEAKED = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="F-P20, open: measured 2026-12-22")
 @pytest.mark.parametrize("text", LEAKED)
-def test_short_and_non_us_numbers_should_be_personal_data(text: str) -> None:
-    """Open defect. Delete the xfail marker when the detector is fixed."""
+def test_short_and_non_us_numbers_are_personal_data(text: str) -> None:
+    """Was F-P20. These four reached the cloud zone on 2026-12-22."""
     assert _has_pii(text), (
         f"not detected, so the router sends this to the cloud: {text!r}")
 
