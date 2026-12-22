@@ -52,6 +52,37 @@ def _collect_count() -> int | None:
     return int(m.group(1)) if m else None
 
 
+
+def _embedded(html: str) -> dict | None:
+    """The dataset the page was actually built with, or None."""
+    marker = "const D = "
+    if marker not in html:
+        return None
+    start = html.index(marker) + len(marker)
+    depth, i, in_str, esc = 0, start, False, False
+    while i < len(html):
+        ch = html[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(html[start:i + 1])
+                except json.JSONDecodeError:
+                    return None
+        i += 1
+    return None
+
 def main() -> int:
     d = rj(HERE / "data.json")
     if not d:
@@ -198,9 +229,29 @@ def main() -> int:
     if page.is_file():
         txt = page.read_text(encoding="utf-8")
         eq("page: no unreplaced placeholder", "__DATA__" in txt, False)
-        m = re.search(r'"generated_at":"([^"]+)"', txt)
-        eq("page: embedded dataset matches data.json",
-           m.group(1) if m else None, d["generated_at"])
+        # COMPARE THE WHOLE OBJECT, not just the timestamp.
+        #
+        # This check used to match `generated_at` alone and print "embedded
+        # dataset matches data.json". On 2026-12-22 data.json said 314 tests
+        # and the page said 266, and this line reported ok. A check whose
+        # name claims more than it verifies is the same defect as
+        # health() returning bool(api_key) - see F-P19 and CLAUDE.md rule 11.
+        #
+        # The object is extracted by brace matching rather than by regex: it
+        # contains braces and the page carries more JavaScript after it, so
+        # a greedy pattern swallows both and a lazy one stops too early.
+        # Compared key by key. Printing the two objects on a mismatch is
+        # 29 KB of unreadable output that also cannot be written to a
+        # cp1252 console, so the check reports WHICH sections differ.
+        embedded = _embedded(txt)
+        if embedded is None:
+            eq("page: embedded dataset could be read", False, True)
+        else:
+            drifted = sorted(
+                k for k in set(embedded) | set(d)
+                if embedded.get(k) != d.get(k))
+            eq("page: embedded dataset is the same object as data.json",
+               drifted or "identical", "identical")
 
     bad = [(l, g, w) for l, g, w in checks if g != w]
     for label, got, want in checks:

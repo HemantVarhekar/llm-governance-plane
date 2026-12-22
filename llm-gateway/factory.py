@@ -20,7 +20,12 @@ from typing import Any, Callable
 
 import yaml
 
-from providers import AnthropicProvider, ModelProvider, OllamaProvider
+from providers import (
+    ANTHROPIC_DEFAULT_BASE_URL,
+    AnthropicProvider,
+    ModelProvider,
+    OllamaProvider,
+)
 
 ProviderConfig = dict[str, Any]
 Builder = Callable[[str, ProviderConfig], ModelProvider]
@@ -94,6 +99,10 @@ def _build_anthropic(name: str, cfg: ProviderConfig) -> ModelProvider:
         zone=cfg.get("zone", "cloud"),
         cost_per_1k_tokens=float(cfg.get("cost_per_1k", 0.0)),
         timeout_s=float(cfg.get("timeout_s", 120)),
+        # Defaults to api.anthropic.com. Set only to point the cloud leg at
+        # loadtest/fake_cloud.py so the routing can be exercised without a
+        # live credential; /healthz then says so out loud.
+        base_url=str(cfg.get("base_url") or ANTHROPIC_DEFAULT_BASE_URL),
         # api_key deliberately absent: the adapter reads ANTHROPIC_API_KEY.
         # A config file holding a credential is a config file you cannot commit.
     )

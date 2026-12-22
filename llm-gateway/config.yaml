@@ -56,6 +56,13 @@ providers:
   claude:
     type: anthropic
     model: claude-sonnet-5-5
+    # Anthropic itself unless ANTHROPIC_BASE_URL says otherwise. The only
+    # supported override is loadtest/fake_cloud.py, the recording stub that
+    # lets a soak run EXERCISE the cloud route without a live credential:
+    # `pii_to_cloud: 0` means nothing if nothing could reach the cloud at
+    # all (CLAUDE.md rule 11). /healthz names the endpoint and preflight
+    # refuses a stub, so this can never be mistaken for the real thing.
+    base_url: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
     zone: cloud
     cost_per_1k: 0.003        # non-zero is the point: it makes routing a real choice
     max_tokens: 1024

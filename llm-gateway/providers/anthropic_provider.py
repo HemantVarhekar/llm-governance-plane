@@ -28,7 +28,8 @@ from .base import (
     split_system,
 )
 
-API_URL = "https://api.anthropic.com/v1/messages"
+DEFAULT_BASE_URL = "https://api.anthropic.com"
+API_URL = f"{DEFAULT_BASE_URL}/v1/messages"
 API_VERSION = "2023-06-01"
 
 
@@ -45,6 +46,7 @@ class AnthropicProvider(ModelProvider):
         zone: str = "cloud",
         cost_per_1k_tokens: float = 0.003,
         timeout_s: float = 120.0,
+        base_url: str = DEFAULT_BASE_URL,
     ) -> None:
         super().__init__(
             name=name,
@@ -57,6 +59,24 @@ class AnthropicProvider(ModelProvider):
         # Read lazily from env so the gateway can start without a key; the
         # provider then simply reports unhealthy.
         self._api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+        # WHERE the requests go. Configurable for one reason only: so the
+        # cloud leg can be pointed at loadtest/fake_cloud.py, a recording
+        # stub, and the router's cloud path can be EXERCISED without a live
+        # credential or a real request leaving the machine. See
+        # CLAUDE.md rule 11 and ARCHITECTURE.md section 19.
+        #
+        # A non-default endpoint is not a private detail. It is reported by
+        # /healthz and refused by loadtest/preflight.py, because a gateway
+        # answering from a stub while looking healthy is the exact defect
+        # F-P19 was: a check that reports on configuration, not behaviour.
+        self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
+        self.messages_url = f"{self.base_url}/v1/messages"
+        self.models_url = f"{self.base_url}/v1/models"
+
+    @property
+    def is_real_cloud(self) -> bool:
+        """True only when this adapter talks to Anthropic itself."""
+        return self.base_url == DEFAULT_BASE_URL
 
     async def generate(self, messages: list[Message], **opts: Any) -> Completion:
         if not self._api_key:
@@ -107,7 +127,7 @@ class AnthropicProvider(ModelProvider):
                 # header built above - it is never attached to the client, so
                 # it cannot outlive the call or be read off a pooled object.
                 response = await self.client().post(
-                    API_URL, json=payload, headers=headers
+                    self.messages_url, json=payload, headers=headers
                 )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise ProviderUnavailable(
@@ -212,7 +232,7 @@ class AnthropicProvider(ModelProvider):
             return bool(getattr(self, "_auth_ok", True))
         try:
             response = await self.client().get(
-                "https://api.anthropic.com/v1/models",
+                self.models_url,
                 headers={"x-api-key": self._api_key,
                          "anthropic-version": API_VERSION},
                 timeout=10.0,

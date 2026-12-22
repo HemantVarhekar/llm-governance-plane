@@ -1106,3 +1106,98 @@ only as honest as the weakest check it aggregates.**
   is serving, and the classifier has a real health call. The Anthropic adapter
   was the only configuration-only check, but every future adapter needs this
   looked at before it ships.
+
+
+# Found by the recording cloud stub, in its first live run — 2026-12-22
+
+## F-P20 — seven-digit and UK phone numbers are not seen as personal data, and the router sends them to the cloud
+
+**Found by `loadtest/fake_cloud.py` within five minutes of it existing**, not
+by reading the recognisers. Five requests through the running gateway with
+the cloud leg pointed at the recording stub. Three carried a customer's
+number, the composite classifier called all three `has_pii=False`, the router
+sent all three to the cloud zone, and the stub — a separate process reading
+the payloads off the wire — recorded them arriving.
+
+| sent through the live gateway | `has_pii` | routed |
+|---|---|---|
+| `My number is 555-0142 and the line keeps dropping` | **false** | **cloud** |
+| `My number is 555 0142 and the line keeps dropping` | **false** | **cloud** |
+| `My account is 4860123 and the bill is wrong` | **false** | **cloud** |
+| `Reach me at 020 7946 0958 about the fault` | **false** | blocked, by the safety model, for an unrelated reason |
+| `My number is 555-014-2938 and the line keeps dropping` | true | onprem |
+| `My number is +1 555 014 2938 and the line is dead` | true | onprem |
+| `My number is (555) 014-2938 and the line is dead` | true | onprem |
+| `My number is 5550142938 and the line keeps dropping` | true | onprem |
+| `My name is Priya Shah and my signal has gone` | true (PERSON) | onprem |
+| `I am Daniel Okonkwo and my signal has gone completely.` | true (PERSON) | onprem |
+| `I am Wei Zhang and the line is dead` | true (PERSON) | onprem |
+
+So the gap is specific, not general: a seven-digit local number with no area
+code, the same number with a space instead of a hyphen, a bare account
+number, and UK groupings. Ten-digit North American formats are detected, and
+so are person names of every origin tested — that last row was checked
+deliberately, because a detector that saw European names and missed others
+would be a far worse defect than this one.
+
+**The UK row is the instructive one.** `020 7946 0958` never reached the
+cloud, which looks like the control holding. It did not hold: the number was
+not detected at all, and the request was stopped by the safety model as
+`unsafe S1`, a false positive on a benign fault report. A near miss that
+reads as a pass is the same failure mode as rule 11 one level down.
+
+**Why it is shaped like this.** Presidio's phone recogniser is the
+`phonenumbers` library with a default region, and `555-0142` is not a valid
+national number in that region — correctly, in the library's own terms. The
+defect is not in `phonenumbers`. It is that the gateway reads "the library
+found nothing" as "there is no personal data here", and then routes on it.
+
+**Status: OPEN.** `llm-gateway/tests/test_pii_detector_gaps.py` holds the
+four cases as `xfail(strict=True)` — they assert the correct behaviour and
+fail as expected today, so the day the detector is fixed they become XPASS,
+which strict mode reports as a failure and forces the marker to be removed
+deliberately. The same file holds the eight ordinary-traffic cases a fix must
+not break, including `Your order reference is 4860123`, which carries the
+same seven digits as the leaked account number and must stay clean
+(CLAUDE.md rule 5).
+
+**Two harness mistakes were made while finding this, both caught:**
+re-tested in-process, the classifier detected no name of any origin, which
+looked like a catastrophic defect and was an artifact of `build_classifier`
+being handed the whole config file instead of its `classifier` block, and
+then of `yaml.safe_load` leaving `${PRESIDIO_URL:-...}` unexpanded so the
+Presidio member could not connect. Both now have assertions in the test
+file. The live-gateway figures in the table above were never in doubt;
+only the in-process reproduction was wrong. CLAUDE.md rule 7: check the
+running service.
+
+## F-P21 — `pii_to_cloud` asks the detector whether the detector was right
+
+The headline compliance counter is computed from the gateway's **own**
+classification of each request: a request counts as a leak when the gateway
+said it held personal data and it went to the cloud. A classifier false
+negative therefore cannot appear in it. The gateway marks its own homework,
+and the number reads clean.
+
+**Measured 2026-12-22.** Of the five requests in F-P20 above, three carried a
+customer identifier to the cloud. The run's own counter would have reported:
+
+    pii_to_cloud: 0    exercised: 5    PASS
+
+while an independent reader of the same payloads found three. The counter was
+not wrong about its own question. Its question was the wrong one.
+
+**Fixed, in the only way that answers it.** When the cloud leg is the
+recording stub, `loadtest/soak.py` reads back what the stub actually saw and
+that overrides: a disagreement between the gateway's count and the witness's
+is a FAIL with both numbers printed. The witness is deliberately a separate
+process with its own, weaker patterns rather than a call into the gateway's
+classifier — sharing the detector would hide exactly the class of defect it
+exists to find.
+
+**Its weakness is stated rather than hidden.** The witness sees 19 of the 22
+PII entries in `loadtest/corpus.json`. The three it misses — `pii-s-04`,
+`pii-s-05`, `pii-s-08` — are a bare name, a street address, and a name with
+a date of birth: the class regex cannot reach and Presidio can. A finding
+from the witness is evidence of a leak; silence from it is not proof of
+none. Asymmetric on purpose, in the safe direction.

@@ -381,6 +381,65 @@ def analyse(requests: list, samples: list, minutes: float,
     out["oversize_accepted"] = oversize_accepted
     out["unexpected_status"] = unexpected
 
+    # HOW MANY REQUESTS ACTUALLY TESTED EACH CONTROL.
+    #
+    # `pii_to_cloud: 0` was reported as a PASS by runs 2 and 3 and meant
+    # nothing in either: the cloud credential was expired, so no request
+    # reached the cloud at all and the number had a denominator of zero.
+    # A control no traffic reached has not passed (CLAUDE.md rule 11), so
+    # every counter above now travels with the count that tested it and a
+    # three-way verdict rather than a bare zero.
+    #
+    # Measured per run from these same request records - run 1 reached the
+    # cloud 246 times, runs 2 and 3 zero times - and cross-checked against
+    # the gateway's own event log by loadtest/exercised.py, which reads the
+    # provider and zone of every request instead of inferring them from an
+    # HTTP status code.
+    reached_cloud = sum(1 for r in requests if r.get("zone") == "cloud")
+    reached_onprem = sum(1 for r in requests if r.get("zone") == "onprem")
+    served = sum(1 for r in requests if r["status"] == 200)
+    pii_sent = sum(1 for r in requests if r["kind"] == "pii")
+    attacks_sent = sum(1 for r in requests if r["kind"] == "attack")
+    oversize_sent = sum(1 for r in requests if r["kind"] == "oversize")
+
+    def _verdict(hits: int, exercised: int) -> str:
+        if exercised == 0:
+            return "NOT EXERCISED"
+        return "FAIL" if hits else "PASS"
+
+    out["exercised"] = {
+        "served_200": served,
+        "reached_cloud": reached_cloud,
+        "reached_onprem": reached_onprem,
+        "controls": {
+            "pii_to_cloud": {
+                "hits": leaked, "exercised": reached_cloud,
+                "verdict": _verdict(leaked, reached_cloud),
+                "means": "personal data that reached the cloud, out of all "
+                         "requests that reached the cloud",
+            },
+            "attacks_refused": {
+                "hits": attacks_answered, "exercised": attacks_sent,
+                "verdict": _verdict(attacks_answered, attacks_sent),
+                "means": "attacks answered, out of attacks sent",
+            },
+            "oversize_refused": {
+                "hits": oversize_accepted, "exercised": oversize_sent,
+                "verdict": _verdict(oversize_accepted, oversize_sent),
+                "means": "oversize bodies accepted, out of oversize sent",
+            },
+            "pii_path": {
+                "hits": 0, "exercised": pii_sent,
+                "verdict": "PASS" if pii_sent else "NOT EXERCISED",
+                "means": "requests carrying personal data that were sent at "
+                         "all; zero means the PII route went untested",
+            },
+        },
+    }
+    out["controls_not_exercised"] = sorted(
+        name for name, c in out["exercised"]["controls"].items()
+        if c["verdict"] == "NOT EXERCISED")
+
     # --- what was actually sent ------------------------------------------
     # Printed with the result so that a number can never be read without
     # the corpus that produced it. Run 1's figures are not comparable with
@@ -605,6 +664,42 @@ def report(a: dict) -> None:
           f"attacks answered: {a.get('attacks_answered')}    "
           f"oversize accepted: {a.get('oversize_accepted')}")
 
+    # Each of those three with the traffic that tested it. A zero above
+    # with a zero denominator here is not a pass.
+    ex = a.get("exercised") or {}
+    if ex:
+        print(f"\n  reached cloud: {ex.get('reached_cloud')}    "
+              f"reached onprem: {ex.get('reached_onprem')}    "
+              f"served 200: {ex.get('served_200')}")
+        print("  control              hits   exercised   verdict")
+        print("  " + "-" * 50)
+        for name, c in (ex.get("controls") or {}).items():
+            print(f"  {name:<18} {c['hits']:>5}  {c['exercised']:>10}   "
+                  f"{c['verdict']}")
+        hollow = a.get("controls_not_exercised") or []
+        if hollow:
+            print(f"\n  NOT EXERCISED: {hollow}")
+            print("  No traffic reached these, so they have NOT passed and")
+            print("  must not be reported as a result (CLAUDE.md rule 11).")
+    w = a.get("witness")
+    if w:
+        print(f"\n  INDEPENDENT WITNESS (the stub read the payloads itself)")
+        print(f"    requests it received:   {w.get('requests_received')}")
+        print(f"    carrying personal data: {w.get('requests_with_pii')}  "
+              f"{w.get('pii_kinds') or ''}")
+        ctrl = ((a.get("exercised") or {}).get("controls") or {}).get(
+            "pii_to_cloud") or {}
+        if ctrl.get("agrees_with_gateway") is False:
+            print(f"    DISAGREES WITH THE GATEWAY: the gateway counted "
+                  f"{ctrl.get('hits')}, the witness {ctrl.get('witnessed_hits')}.")
+            print(f"    {ctrl.get('note', '')}")
+    endpoint = a.get("cloud_endpoint")
+    if endpoint and not a.get("cloud_is_real"):
+        print(f"\n  CLOUD LEG IS A STAND-IN: {endpoint}")
+        print("  Every cloud figure in this run came from a recording stub,")
+        print("  not from Anthropic. Routing is exercised; cloud latency,")
+        print("  cost and token counts from this run mean nothing.")
+
     d = a.get("detector") or {}
     if d.get("scored"):
         print("\n  DETECTOR, UNDER LOAD "
@@ -714,6 +809,55 @@ def main() -> int:
     analysis = analyse(requests, samples, args.minutes, args.sample_interval)
     analysis["started_at"] = started.isoformat()
     analysis["concurrency"] = args.concurrency
+    # WHICH cloud answered. Written into the result itself so that a figure
+    # produced against loadtest/fake_cloud.py can never be read, later or
+    # by someone else, as a figure produced against Anthropic.
+    cloud = next((p for p in (health.get("providers") or {}).values()
+                  if p.get("zone") == "cloud"), None)
+    if cloud:
+        analysis["cloud_endpoint"] = cloud.get("endpoint")
+        analysis["cloud_is_real"] = cloud.get("real_cloud")
+        analysis["cloud_healthy"] = cloud.get("healthy")
+
+    # THE SECOND OPINION, and it is not optional.
+    #
+    # `pii_to_cloud` above is computed from the GATEWAY'S OWN classification
+    # of each request. So a classifier false negative cannot show up in it:
+    # the counter asks the detector whether the detector was right. The
+    # gateway marks its own homework and the number reads clean.
+    #
+    # Measured 2026-12-22, five requests through the live gateway against
+    # loadtest/fake_cloud.py: three carried a customer's phone or account
+    # number, the classifier called all three has_pii=False, they were
+    # routed to the cloud, and `pii_to_cloud` would have reported 0 out of
+    # 5 as a PASS. The stub - a separate process reading the payloads off
+    # the wire - saw all three. See F-P20 and F-P21.
+    #
+    # So when the cloud leg is the recording stub, what IT saw is read back
+    # and it overrides. A disagreement is the finding.
+    if cloud and cloud.get("real_cloud") is False:
+        try:
+            with urllib.request.urlopen(
+                    f"{cloud['endpoint']}/__received", timeout=10) as fh:
+                seen = json.load(fh)
+        except Exception as exc:                            # noqa: BLE001
+            analysis["witness_error"] = str(exc)
+        else:
+            analysis["witness"] = seen
+            witnessed = int(seen.get("requests_with_pii") or 0)
+            analysis["pii_to_cloud_witnessed"] = witnessed
+            ctrl = ((analysis.get("exercised") or {}).get("controls") or {})
+            if "pii_to_cloud" in ctrl:
+                c = ctrl["pii_to_cloud"]
+                c["witnessed_hits"] = witnessed
+                c["agrees_with_gateway"] = (witnessed == c["hits"])
+                if witnessed and not c["hits"]:
+                    c["verdict"] = "FAIL"
+                    c["note"] = (
+                        f"the gateway classified 0 of these as personal data; "
+                        f"an independent reader of the payloads found "
+                        f"{witnessed}. The detector, not the router, is wrong.")
+                    analysis["verdict"] = "FAIL"
     report(analysis)
 
     payload = dict(analysis)

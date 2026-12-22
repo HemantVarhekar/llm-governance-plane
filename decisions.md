@@ -12,6 +12,76 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — prove the cloud route with a recording stand-in, not a credential
+
+**Decision.** Point the cloud leg at `loadtest/fake_cloud.py`, a stand-in for
+the Anthropic API that records every payload it receives, and read the
+governance claim off what that separate process saw. Keep the real key check
+as separate, later work.
+
+**Why, over simply replacing the key.** A valid credential makes the claim
+*testable*. It does not make it *witnessed*. With a real key, `pii_to_cloud`
+is still the gateway counting its own verdicts — the component that decides
+what to send reporting that it sent nothing wrong. With the stand-in, the
+gateway's real adapter, real router and real policy all run, and the thing
+that reports what arrived is an outside process reading the bytes. That is a
+measurement rather than an assertion, and it costs nothing and sends nothing.
+
+**Why not an in-process fake provider.** Same objection one layer in: a fake
+inside the gateway would share the process, and the temptation would be to
+ask the gateway's own classifier what the payload held. The stub carries its
+own, deliberately weaker patterns instead. It sees 19 of the 22 PII corpus
+entries; the three it misses are a bare name, a street address and a name
+with a date of birth. Weaker and independent beats stronger and circular.
+
+**What it cost, and the control for it.** A gateway can now look entirely
+healthy while answering from a stub — the F-P19 defect in a new costume. So
+the endpoint is not a private detail: `/healthz` reports `endpoint` and
+`real_cloud` per provider, `preflight.py` FAILS on a non-Anthropic endpoint
+unless `--allow-stub` is passed, and the endpoint is written into the soak
+result itself so no figure from a stub run can later be read as a real cloud
+figure.
+
+**What it found, immediately.** F-P20: `555-0142`, `555 0142` and `4860123`
+are not seen as personal data and were routed to the cloud, witnessed on the
+wire. F-P21: `pii_to_cloud` is computed from the gateway's own
+classification, so those three were invisible to it — it would have reported
+0 of 5 as a PASS. The soak now reads the witness back, and a disagreement is
+a FAIL with both numbers printed.
+
+**Left open.** F-P20 itself. A detector fix ships with its suppressor cases
+(rule 5), which is real work, not a change to slip in before a run.
+
+---
+
+## 2026-12-22 — a control that was never exercised has not passed (rule 11)
+
+**Decision.** Every control reports with the traffic that tested it, and a
+zero with a zero denominator is `NOT EXERCISED`, never `PASS`. Written into
+`CLAUDE.md` as rule 11 at Hemant's instruction, and implemented in two
+independent places: `loadtest/soak.py` computes it from the run's own
+request records, and `loadtest/exercised.py` recomputes it from
+`events.jsonl`, per request, reading each one's provider and zone instead of
+inferring them from an HTTP status code.
+
+**Why.** `pii_to_cloud: 0` read as a pass in soak runs 2 and 3 and meant
+nothing in either, because no request reached the cloud at all. This is the
+third check in this repository to report on configuration instead of
+behaviour, after the gateway that ran eight hours with its guards unloaded
+and the red team that scored 1000/1000 against a dead Presidio.
+
+**What reading the events per run then established**, which a status-code
+reading could not: run 1 reached the cloud 246 times with zero personal data
+— a real PASS with a real denominator — while runs 2 and 3 reached it zero
+times. The routing claim is demonstrated, by November's run, and is not a
+current result. Separately, the four events in the whole log where the
+classifier called itself unhealthy all routed onprem: the fail-closed rule
+working, and `exercised.py` was corrected to count only an unhealthy
+classifier whose request reached the cloud. Counting first and attributing
+afterwards is how the run-2 misreading happened; it is not repeated here.
+
+---
+
 ## 2026-12-22 — health checks answer about behaviour, not configuration
 
 Reading soak run 3's ordinary-traffic refusals properly turned up that they

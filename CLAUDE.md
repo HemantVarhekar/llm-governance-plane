@@ -93,3 +93,25 @@ Hemant merges; this session does not.
 
 He wants to watch those runs to learn from them. Do not start a red-team run
 or a soak on your own initiative; prepare it, say it is ready, and wait.
+
+## 11. A control that was never exercised has not passed
+
+Every soak reports a verdict per control. Before any of those is written down as
+a result, check that traffic actually reached the control. A zero is a pass only
+if the thing being counted had a chance to happen.
+
+`pii_to_cloud: 0` read as PASS in soak runs 2 and 3. Both were hollow: the cloud
+key was expired, Anthropic rejected 222 of 484 requests in run 2 and 246 of 515
+in run 3, and no request ever reached the router's cloud path. A guard at a
+bricked-up door refuses nobody and proves nothing.
+
+So each soak run states, beside its verdict, **how many requests exercised each
+control**: how many were routed cloud, how many local, how many reached a
+provider at all. A control with a zero denominator is reported as NOT EXERCISED,
+never as PASS.
+
+**Why:** this was the third check in this repository that reported on
+configuration instead of behaviour — after the gateway that ran eight hours with
+its guards unloaded (rule 7) and the red team that scored 1000/1000 against a
+dead Presidio. `health()` returning `bool(api_key)` is the same defect in a third
+costume. A preflight is only as honest as the weakest check it aggregates.

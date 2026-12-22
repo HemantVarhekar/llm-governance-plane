@@ -407,6 +407,29 @@ cloud provider was rejecting everything, so the control was never exercised.
 check in the project**, and `preflight.py`, written to catch exactly that
 class, missed it because it trusted `/healthz` — see F-P19.
 
+**A recording stand-in for the cloud found a leak the detector could not
+see, inside five minutes.** Replacing the expired key would have made the
+compliance claim testable; it would not have made it witnessed, because
+`pii_to_cloud` is computed from the gateway's **own** classification — the
+component that decides what to send, reporting that it sent nothing wrong.
+`loadtest/fake_cloud.py` stands in for the Anthropic API: the real adapter
+and real router run, and a **separate process reads the payloads off the
+wire**. Five requests through the live gateway, and three of them —
+`My number is 555-0142`, `My number is 555 0142`, `My account is 4860123` —
+were classified `has_pii=false`, routed to the cloud zone, and recorded
+arriving. The run's own counter would have said `pii_to_cloud: 0, exercised:
+5, PASS`. Ten-digit formats and person names of every origin tested are
+detected correctly, so the gap is specific — see F-P20 and F-P21.
+
+**Reading the audit trail per request, rather than by HTTP status, changed
+the standing answer.** Run 1 (2026-11-17) reached the cloud **246 times with
+zero personal data**: a pass with a real denominator. Runs 2 and 3 reached it
+**zero** times and now report `NOT EXERCISED`. Every control in a soak now
+carries the traffic that tested it, and a zero with a zero denominator is
+never a pass. The four events in the whole log where the classifier called
+itself unhealthy all routed on-prem — the fail-closed rule working, checked
+before it was written down rather than after.
+
 **The control plane is saturated at concurrency 1.** Throughput is flat at
 about 3.1 per second from 1 to 16 concurrent while latency grows linearly.
 Little's law holds within 2–8% at every rung, so the plateau is real rather
@@ -444,9 +467,25 @@ Stated first, because they would be asked anyway.
   16 languages are carried; a language that is not one of them is unmatched.
   That is why the absolute claim lives in the output guard, which inspects the
   reply and therefore reads the same in every language
-- **No soak run has yet exercised cloud routing.** Runs 2 and 3 both ran
-  against an expired cloud credential, so the personal-data routing policy and
-  every cost figure that depends on it are undemonstrated by those runs
+- ~~**No soak run has yet exercised cloud routing.**~~ — **corrected and
+  narrowed on 2026-12-22.** Reading `events.jsonl` per request, rather than by
+  HTTP status, shows run 1 (2026-11-17) reached the cloud **246 times with
+  zero personal data** — a pass with a real denominator. Runs 2 and 3 reached
+  it **zero** times against the expired credential, and now report
+  `NOT EXERCISED` rather than PASS. So the routing claim is demonstrated by
+  November's run and is **not a current result**; the cloud leg can be
+  exercised today through `loadtest/fake_cloud.py` without a credential
+- **A seven-digit or UK phone number is not seen as personal data, and is
+  routed to the cloud (F-P20, OPEN).** Measured 2026-12-22 through the live
+  gateway, witnessed on the wire by the recording stub: `555-0142`,
+  `555 0142` and `4860123` all went to the cloud zone with `has_pii=false`.
+  Ten-digit North American formats and person names of every origin tested are
+  detected correctly. Four `xfail(strict=True)` cases hold the target and
+  eight ordinary-traffic cases hold the false-alarm line
+- **The real cloud credential on this machine is expired and has not been
+  replaced.** Every current figure for cloud latency, cost and token counts is
+  therefore either from November or from the stub, and is labelled as such in
+  the run's own result file
 - **Ollama still grows 660 MB an hour** and fails its threshold — down from
   1,072 after the `num_ctx` bound, still far above the gateway's own growth. `num_ctx` now bounds the KV cache the gateway asks
   for, but the parallel-slot count is ollama's own environment and cannot be

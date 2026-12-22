@@ -29,6 +29,53 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## What moved on 2026-12-22, late
+
+**The cloud route can now be exercised without a credential.**
+`loadtest/fake_cloud.py` is a recording stand-in for the Anthropic API: the
+gateway's real adapter and real router run, and a separate process reads the
+payloads off the wire and reports what arrived. Wired in by
+`ANTHROPIC_BASE_URL`, refused by `preflight.py` unless `--allow-stub` is
+given, and written into the run's own result file so a stub figure can never
+be read as a real one. See ARCHITECTURE.md section 19.
+
+**Every control now reports with the traffic that tested it.** CLAUDE.md rule
+11: a zero with a zero denominator is `NOT EXERCISED`, never `PASS`.
+Implemented in `loadtest/soak.py` from the run's own records and independently
+in `loadtest/exercised.py` from `events.jsonl`, per request.
+
+**What reading the events per run then settled**, and it changes the standing
+position for the better:
+
+| run | reached cloud | `pii_to_cloud` |
+|---|---|---|
+| run 1, 2026-11-17 | **246** | **PASS**, with a real denominator |
+| run 2, 2026-12-22 | 0 | NOT EXERCISED |
+| run 3, 2026-12-22 | 0 | NOT EXERCISED |
+
+So the routing claim **is** demonstrated by November's run. It is not a
+current result, and B4 below is still what makes it one.
+
+**Two new open defects**, both found by the stub rather than by reading code:
+
+| | Defect | State |
+|---|---|---|
+| F-P20 | Seven-digit and UK phone numbers, and bare account numbers, are not seen as personal data and are routed to the cloud | **OPEN** — 4 `xfail(strict=True)` cases hold the target, 8 ordinary-traffic cases hold the false-alarm line |
+| F-P21 | `pii_to_cloud` is computed from the gateway's own classification, so a detector false negative cannot appear in it | **Fixed** — the soak reads the independent witness back and a disagreement is a FAIL |
+
+**Added to the sequence:**
+
+| | Task | Why |
+|---|---|---|
+| A3 | Fix F-P20 | A detector gap that routes customer identifiers to the cloud. Ships with its suppressor cases (rule 5), so it is real work, not a patch to slip in before a run |
+| B0 | `loadtest/exercised.py` after every run | Reads the audit trail per request. Run before any figure from a run is written down |
+
+**Still blocked on Hemant:** the real `ANTHROPIC_API_KEY` is expired and
+untouched. Until it is replaced, cloud latency, cost and token figures come
+from November or from the stub, and are labelled as such.
+
+---
+
 ## Decided sequence — agreed 2026-12-22
 
 Do the light work first; hold the heavy infrastructure. Grouped by whether the

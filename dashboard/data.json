@@ -543,9 +543,17 @@
       {
         "file": "tests/test_detector_integrity.py",
         "tests": 5
+      },
+      {
+        "file": "tests/test_exercised_controls.py",
+        "tests": 32
+      },
+      {
+        "file": "tests/test_pii_detector_gaps.py",
+        "tests": 16
       }
     ],
-    "total": 266,
+    "total": 314,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [

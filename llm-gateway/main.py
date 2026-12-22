@@ -704,8 +704,14 @@ async def healthz() -> dict[str, Any]:
         "status": "ok",
         "uptime_s": round(time.time() - app.state.started, 1),
         "providers": {
+            # endpoint is reported because a cloud leg pointed at
+            # loadtest/fake_cloud.py must never be mistakable for the real
+            # thing. A health check that hides WHERE it is talking to is
+            # the F-P19 defect again, one layer up.
             name: {"zone": p.zone, "model": p.model,
-                   "healthy": app.state.health.get(name)}
+                   "healthy": app.state.health.get(name),
+                   "endpoint": getattr(p, "base_url", None),
+                   "real_cloud": getattr(p, "is_real_cloud", None)}
             for name, p in app.state.providers.items()
         },
         "strategy": app.state.strategy_name,

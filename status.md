@@ -18,6 +18,108 @@ Three files, three jobs:
 
 Newest first.
 
+## A recording cloud endpoint, and two defects it found immediately
+
+Hemant's call: **set up the fake endpoint, check the real key later.** Done,
+and it earned its keep inside five minutes.
+
+### What was built
+
+`loadtest/fake_cloud.py` — a stand-in for the Anthropic API that **records
+every payload it receives** and replies in the real response shape. The
+gateway's real cloud adapter runs, the real router decides, and the thing
+that reports what arrived is a **separate process reading the bytes off the
+wire**, so the claim "no personal data reached the cloud" is no longer
+asserted by the component that decides what to send. Binds loopback only;
+nothing leaves the machine.
+
+Wired in by `ANTHROPIC_BASE_URL`, which `config.yaml` reads and which
+defaults to `api.anthropic.com`. **A stub can never pose as the cloud:**
+`/healthz` reports `endpoint` and `real_cloud` per provider, and
+`loadtest/preflight.py` FAILS on a non-Anthropic endpoint unless run with
+`--allow-stub`, which prints that every cloud figure in the run is a stub
+figure.
+
+### Verified live, not from the code
+
+| check | result |
+|---|---|
+| `/healthz` with the stub wired in | `claude zone=cloud healthy=True endpoint=http://127.0.0.1:8002 real_cloud=False` |
+| `preflight.py` (no flag) | **FAIL** — "cloud leg is a stand-in, not Anthropic … Do not demo this gateway" |
+| `preflight.py --allow-stub` | PASS, with the recording-run warning printed |
+| stub auth probe, no key | HTTP 401, as the real API answers |
+| stub auth probe, with key | HTTP 200 |
+| five requests through the live gateway | 5 reached the cloud leg, stub recorded all 5 |
+
+### F-P20 — numbers the detector does not see, routed to the cloud
+
+Three of those five carried a customer's number, the classifier called all
+three `has_pii=False`, and they went to the cloud zone:
+
+- `My number is 555-0142 and the line keeps dropping`
+- `My number is 555 0142 and the line keeps dropping`
+- `My account is 4860123 and the bill is wrong`
+
+Detected correctly: `555-014-2938`, `+1 555 014 2938`, `(555) 014-2938`,
+`5550142938`, and PERSON for Priya Shah, Daniel Okonkwo and Wei Zhang — the
+three names checked deliberately, since name-origin bias would be the worse
+defect. The gap is seven-digit local numbers, bare account numbers and UK
+groupings. **OPEN.** Four `xfail(strict=True)` cases hold the target, eight
+ordinary-traffic cases hold the false-alarm line.
+
+### F-P21 — the compliance counter asked the wrong question
+
+`pii_to_cloud` is computed from the gateway's **own** classification, so a
+false negative cannot appear in it. On those five requests it would have
+reported `pii_to_cloud: 0, exercised: 5, PASS` while an independent reader
+found three. The soak now reads the witness back and a disagreement is a FAIL
+with both numbers printed.
+
+### Rule 11, and the per-run audit
+
+Added to `CLAUDE.md` at Hemant's instruction: **a control that was never
+exercised has not passed.** Every soak now reports each counter with the
+traffic that tested it — PASS, FAIL or **NOT EXERCISED** — and
+`loadtest/exercised.py` recomputes the same verdicts from `events.jsonl`,
+per request, reading the provider and zone rather than inferring them from
+an HTTP status code.
+
+**Run against the real event log, per run.** This is the number that settles
+the earlier misreading:
+
+| run | events | reached cloud | provider refusals | `pii_to_cloud` |
+|---|---|---|---|---|
+| run 1, 2026-11-17 | 491 | **246** | none | **PASS**, out of 246 |
+| run 2, 2026-12-22 | 486 | **0** | 222 × `anthropic 401` | **NOT EXERCISED** |
+| run 3, 2026-12-22 | 522 | **0** | 246 × `anthropic 401` | **NOT EXERCISED** |
+
+So the routing claim **is** demonstrated — by run 1, in November, with a
+denominator of 246. Runs 2 and 3 demonstrated nothing about it. That is a
+better position than yesterday's reading and still not a current result.
+
+Also checked, because a count was not enough: the four events in the whole
+log where the classifier reported itself unhealthy (2026-11-11 and
+2026-11-18) **all routed onprem**. That is the fail-closed rule working, not
+a defect, and `exercised.py` was corrected to count only an unhealthy
+classifier whose request went to the cloud.
+
+### Tests
+
+**309 passing, 5 xfailed** (was 266 passing, 1 xfailed). New: 32 in
+`tests/test_exercised_controls.py`, 12 passing plus 4 open-defect xfails in
+`tests/test_pii_detector_gaps.py`.
+
+### Not done
+
+- **The real key is still expired.** Untouched, by instruction and by
+  choice. Until it is replaced, no run measures the real cloud leg.
+- **No soak run has been started.** Rule 10: the soak runs with Hemant
+  present. It is ready; the settings block goes in before it starts.
+- **F-P20 is open.** The fix needs its suppressor cases, which is real work
+  and not something to slip in before a run.
+
+---
+
 ## CORRECTION — two soak runs were read wrongly, including by me
 
 **The cloud API key on this machine is expired, and nothing noticed.**

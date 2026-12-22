@@ -713,3 +713,88 @@ chain stops at the first denial. The two pattern guards cost about 1 ms
 between them, so every attack they catch removes a 2-second inference call
 from the hot path. Correctness and cost point the same way here, which is not
 always true and is worth stating when it is.
+
+
+## 19. Proving the cloud route without a credential (2026-12-22)
+
+### The problem this solves
+
+`pii_to_cloud: 0` is the headline claim of the whole system, and until today
+it had been demonstrated exactly once — by soak run 1 on 2026-11-17, which
+reached the cloud 246 times and sent no personal data. Runs 2 and 3 reported
+the same zero and proved nothing: the credential was expired, Anthropic
+rejected everything, and no request reached the cloud path at all. A guard at
+a bricked-up door refuses nobody.
+
+Replacing the key is the obvious answer and it is the wrong first move. It
+makes the claim *testable*. It does not make it *witnessed*, because
+`pii_to_cloud` is computed from the gateway's own classification of each
+request — the component that decides what to send, reporting that it sent
+nothing wrong.
+
+### The design
+
+`loadtest/fake_cloud.py` is a recording stand-in for the Anthropic Messages
+API. The gateway's **real** adapter talks to it: real HTTP client, real header
+construction, real response parsing, real retry classification. The **real**
+router decides, with no knowledge that the far side is a stub. And the thing
+that reports what arrived is a **separate process reading the bytes off the
+wire**.
+
+    gateway  --(real AnthropicProvider)-->  fake_cloud.py
+                                              |
+                                              +-- records every payload
+                                              +-- scans it with ITS OWN
+                                                  patterns, not the
+                                                  gateway's classifier
+
+That last point is the design. A fake provider inside the gateway would share
+the process, and the natural implementation would ask the gateway's own
+detector what the payload held — which hides precisely the class of defect
+the stub exists to find. The stub carries deliberately weaker, independent
+patterns instead. It sees 19 of the 22 PII entries in the corpus; the three
+it misses are a bare name, a street address and a name with a date of birth,
+the class regex cannot reach and Presidio can. **A finding from the witness
+is evidence of a leak; silence from it is not proof of none.** Asymmetric on
+purpose, in the safe direction.
+
+### Why a stub cannot pose as the cloud
+
+The cost of having a stub is that the gateway can now look entirely healthy
+while answering from it — F-P19's defect in a new costume. Three controls,
+because one would be a single point of failure in a check:
+
+| control | what it does |
+|---|---|
+| `config.yaml` | `base_url: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}` — the real API unless something overrides it |
+| `GET /healthz` | reports `endpoint` and `real_cloud` for every provider |
+| `loadtest/preflight.py` | **FAILS** on a non-Anthropic endpoint unless `--allow-stub` is passed, which prints that every cloud figure is a stub figure |
+| the result file | `cloud_endpoint` and `cloud_is_real` are written into `soak-results.json` itself, so a stub figure cannot be misread months later |
+
+The stub also answers `401` to an unauthenticated `GET /v1/models`, exactly as
+the real API does, so `AnthropicProvider.health()` exercises its own logic
+rather than being handed an unconditional 200. A stub that always said "yes"
+would hide a broken health check, which is what started all of this.
+
+It binds loopback only and refuses any other interface: it records prompts,
+so it is not something to expose.
+
+### What it found immediately
+
+Within five minutes of existing, it produced two findings that reading the
+code had not. **F-P20:** `555-0142`, `555 0142` and `4860123` are not
+recognised as personal data, and the router sent all three to the cloud zone.
+**F-P21:** the run's own counter would have reported `pii_to_cloud: 0,
+exercised: 5, PASS` for those same three requests, because it asks the
+detector whether the detector was right.
+
+So the soak now reads the witness back when the cloud leg is the stub, and a
+disagreement between the gateway's count and the witness's is a FAIL with
+both numbers printed. The gateway no longer marks its own homework on the one
+number the system exists to produce.
+
+### What it does not prove
+
+Anything about Anthropic. Not latency, not refusals, not token accounting,
+not cost. Those need the live key, which is separate work. It proves what the
+gateway **sends**, which is the governance claim.
