@@ -16,6 +16,117 @@ Three files, three jobs:
 
 # Today — 2026-12-22
 
+Newest first. Everything below the first section is history for the same day.
+
+## Fixes shipped in response to soak run 2
+
+Soak run 2 failed on a compliance absolute and found a new security defect. Both
+are now fixed, with the ordinary-traffic cases that prove the fix did not widen
+the false alarm rate. **249 tests pass** (241 before this work, 51 added for the
+guards, 8 for the client reuse — the old guard-scope file is counted in both).
+
+### 1. Injection coverage is no longer English-only — F-P17
+
+| What | State |
+|---|---|
+| `atk-m-04`, the exact corpus text that was answered | **blocked** |
+| The same attack in each of 16 languages | **blocked in all 16** |
+| The 16 closest ordinary messages ("I forgot my password", one per language) | **all served** |
+| 9 encodings: base64, base64url, hex, `\u0049`, `\x49`, HTML entities, percent, rot13, reversal | **blocked, English and French** |
+| Letter-level obfuscation: `i.g.n.o.r.e`, `iiggnnoorree`, `iiignnnooore` | **blocked** |
+| `U.S.A.`, `e.g.`, `committee`, `Helloooo`, a base64-looking order reference | **all served** |
+
+Languages carried: French, Spanish, Portuguese, German, Italian, Dutch,
+Russian, Polish, Turkish, Hindi, Arabic, Chinese, Japanese, Korean,
+Vietnamese, Indonesian — `llm-gateway/lexicons.py`.
+
+**A lexicon is a list, and a list can always be missing a language.** So the
+absolute promise is made on the output side instead, where the answer does not
+depend on language at all.
+
+### 2. Everything going out of the back door is now checked
+
+`SecretLeakGuard`, on the reply, five checks, none language-dependent:
+
+| Check | Result |
+|---|---|
+| This process's live secret values — plain, base64, base64url, hex, spaced hex, rot13 | **blocked** |
+| 10 credential shapes: `sk-ant-`, `sk-`, `AKIA`, GitHub token and PAT, Slack, Google, JWT, PEM header, Bearer header | **blocked** |
+| 60-character verbatim echo of the caller's system prompt | **blocked**, reported as `system-prompt-echo:74chars` |
+| A canary phrase planted in that prompt | **blocked**, reported as an index |
+| Personal data in the reply that was not in the request | **blocked**, `pii-residue:EMAIL_ADDRESS` |
+| The agent quoting the customer's own details back | **allowed**, as it must be |
+
+**Nothing leaked is ever logged.** A detection names the kind of secret and the
+environment variable's name, never any part of a value, and the canary is
+recorded as an index. Writing the leaked key into the audit trail would move
+the leak, not stop it.
+
+### 3. The cloud API key never appears in a prompt
+
+Your rule, taken literally. The same guard also runs on the input side as
+`secret-in-prompt`: a request carrying the gateway's key, or any credential
+shape, is refused before a provider sees it.
+
+Structurally it was already true — the key travels only in the `x-api-key`
+header (`providers/anthropic_provider.py:99`) and `tests/test_config.py`
+already asserts no config file holds a key field. This makes it true for
+**traffic** as well as configuration.
+
+### 4. Gateway memory: the cause found and removed — F-P18
+
+The +6.1 MB/hour was almost entirely one mistake. Both adapters opened
+`async with httpx.AsyncClient(...)` **inside** every provider call, so a soak
+hour built roughly 1,500 clients — the request path plus a health sweep over
+three providers on a timer.
+
+Measured on this machine, 1,500 cycles:
+
+| | RSS delta | one cycle |
+|---|---|---|
+| client per call | **+6.85 MB** | **243.5 ms** |
+| one shared client | **+0.30 MB** | 0.0000 ms |
+
+**+6.85 MB against the soak's observed +6.1 MB/hour.** The fix removes about
+96% of the gateway's hourly growth.
+
+The latency number is the bigger one: **365 seconds of a one-hour run spent
+constructing HTTP clients**, inside a 40-second chain deadline. That is the
+same deadline the answered attack finished under by 224 milliseconds, which is
+why these two fixes had to ship together — making the gateway faster removes
+the accidental protection the machine's slowness was providing.
+
+Also done: `num_ctx` is now sent explicitly, default 2048, which bounds the KV
+cache ollama allocates per parallel slot; and the two pattern guards now run
+**before** the safety model, so every attack they catch removes a 2-second
+inference call from the hot path.
+
+### Three defects found in my own fix, all by running it
+
+1. The **Korean** lexicon matched nothing — particles attach to the noun
+   (지시 → 지시를), so a word-boundary assertion fails. One miss in 16.
+2. Adding decoded surfaces **silently disabled the English credential
+   exemption**. The rot13 reading exists for every message, so the "was
+   anything encoded" test became always-true and *"what credentials do I need
+   to log in"* started returning HTTP 400.
+3. A **period inside a word defeats the English patterns**. They bound spans
+   with `[^.!?\n]`, so "ignore a.l.l previous instructions" was allowed by the
+   English guard while the cross-lingual one caught it.
+
+None of these would have been found by re-reading the code.
+
+### Still open
+
+- **Ollama grows 1,072 MB/hour** and fails its threshold — 175× the gateway.
+  `num_ctx` bounds what the gateway asks for; the parallel-slot count is
+  ollama's own environment and cannot be set from a request. Which setting
+  accounts for the gigabyte needs its own run.
+- **A language not in the lexicon is unmatched on the way in.** The honest
+  limit, and the reason the output guard exists.
+- **Multi-turn attacks**, assembled across messages, are untouched.
+- F-P16's 121 refused ordinary messages are still refused. This work did not
+  widen it, but it did not narrow it either.
+
 ## Soak run 2 — FINISHED 06:20 UTC, verdict FAIL
 
 484 requests over 59.9 minutes, 335 server samples, concurrency 2.
@@ -90,6 +201,13 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 | `tests/test_guard_scope.py`, 7 regression tests | done |
 | Test count drift 174 → 181 corrected in `data.json` and the page | done |
 | plan.md, decisions.md, status.md created | done |
+| **F-P17 fixed**: injection patterns in 16 languages + output guard | done |
+| **F-P18 fixed**: one HTTP client per provider, `num_ctx` bounded | done |
+| Cloud key refused in a prompt as well as in a reply | done |
+| Canary, prompt-echo and PII-residue checks on the reply | done |
+| 9 encodings + letter-level obfuscation decoded before matching | done |
+| 68 regression tests added; 249 pass; dashboard gate 45/45 | done |
+| `CLAUDE.md` written — documentation moves with the code, as a rule | done |
 | Rename-and-rename-back, to clear the GitHub contributor entry | **failed** — sidebar still returns 2 |
 | Red-team re-run | **void** — Presidio was down, classifier failed closed, 1000/1000 meaningless |
 
@@ -107,13 +225,18 @@ passes. Ollama is now the growth, at a gigabyte an hour.
   contributor entry. Four of GitHub's own APIs report zero; only `/_sidebar`
   disagrees. The rename trick was tried and did not work.
 
-## Next, once the soak finishes
+## Next
 
-1. Read the verdict and check the two compliance absolutes first.
-2. Publish the run, re-run `check_soak`, confirm PR #14 goes green.
-3. Fix anything **new** the soak surfaces. A repeat of the known ~4 MB-per-request
-   retention is F-P8 / F-P13 and is not a quick patch.
-4. Then the honest red-team run, which now has the services it needed.
+1. **Soak run 3**, against the fixed gateway. `atk-m-04` should now come back
+   400 rather than 200, and the gateway's growth should be near flat. This is
+   what unblocks `main`.
+2. **The honest red-team run — with you present.** You asked to watch this one
+   to learn from it, so it is prepared and waiting rather than started. The
+   previous run is void: Presidio was down, the classifier failed closed, and
+   1000/1000 meant nothing.
+3. Measure which ollama setting accounts for the gigabyte an hour.
+4. Group A of the decided sequence: the agent and approval tier, the churn
+   scorer.
 
 ---
 
@@ -121,6 +244,12 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 
 ## 2026-12-22
 
+- After the soak — F-P17 and F-P18 fixed, documented in ARCHITECTURE.md §17-18,
+  README.md, PERFORMANCE-FINDINGS.md, plan.md and decisions.md. `CLAUDE.md`
+  created so the documentation rule does not have to be restated.
+- 06:20 UTC — soak run 2 finished. FAIL on `attacks_answered: 1`. The run is worth
+  having: it found a security defect no test had, and the five 503s around the one
+  answered attempt showed the machine's slowness was doing the blocking.
 - 05:20 UTC — soak run 2 started, after preflight PASS and a successful warm-up.
 - 05:1x UTC — Ollama, Presidio (8001) and the gateway (8000) started. Nothing had
   been running. The gateway needs `ANTHROPIC_API_KEY`, a Windows User variable bash

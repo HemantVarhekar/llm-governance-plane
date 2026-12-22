@@ -81,6 +81,8 @@ def _build_ollama(name: str, cfg: ProviderConfig) -> ModelProvider:
         cost_per_1k_tokens=float(cfg.get("cost_per_1k", 0.0)),
         timeout_s=float(cfg.get("timeout_s", 120)),
         think_default=cfg.get("think", False),
+        # Bounds Ollama's KV cache per parallel slot. See OllamaProvider.
+        num_ctx=int(cfg.get("num_ctx", 2048)),
     )
 
 
@@ -315,6 +317,37 @@ def _build_safety_model(cfg: ProviderConfig, providers: Any = None) -> Any:
     )
 
 
+def _build_injection_multilingual(cfg: ProviderConfig, providers: Any = None) -> Any:
+    from guardrails import CrossLingualInjectionGuard
+
+    langs = cfg.get("languages")
+    return CrossLingualInjectionGuard(
+        languages=None if langs is None else tuple(langs)
+    )
+
+
+def _build_secret_leak(cfg: ProviderConfig, providers: Any = None) -> Any:
+    from guardrails import IN, OUT, SecretLeakGuard
+
+    # One class, either direction. "input" means the cloud credential must not
+    # appear in a PROMPT; the default, "output", means it must not appear in a
+    # REPLY. Both are the same policy read from the two ends.
+    wanted = str(cfg.get("direction", OUT)).lower()
+    if wanted not in (IN, OUT):
+        raise ConfigError(
+            f"guardrail 'secret_leak' direction must be {IN!r} or {OUT!r}, "
+            f"got {wanted!r}"
+        )
+    canaries = cfg.get("canaries")
+    return SecretLeakGuard(
+        direction=wanted,
+        min_secret_len=cfg.get("min_secret_len"),
+        prompt_echo_chars=cfg.get("prompt_echo_chars"),
+        canaries=None if canaries is None else tuple(str(c) for c in canaries),
+        check_pii_residue=cfg.get("check_pii_residue", True),
+    )
+
+
 def _build_format(cfg: ProviderConfig, providers: Any = None) -> Any:
     from guardrails import FormatGuard
 
@@ -329,6 +362,8 @@ def _build_noop(cfg: ProviderConfig, providers: Any = None) -> Any:
 
 _GUARD_BUILDERS.update({
     "injection": _build_injection,
+    "injection_multilingual": _build_injection_multilingual,
+    "secret_leak": _build_secret_leak,
     "safety_model": _build_safety_model,
     "format": _build_format,
     "noop": _build_noop,

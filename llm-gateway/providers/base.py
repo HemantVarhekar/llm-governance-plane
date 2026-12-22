@@ -123,6 +123,71 @@ class ModelProvider(ABC):
         self.zone = zone
         self.cost_per_1k_tokens = cost_per_1k_tokens
         self.timeout_s = timeout_s
+        # One HTTP client per provider, created on first use. See client().
+        self._client: Any = None
+        self._client_lock: Any = None
+
+    # ----------------------------------------------------------------------
+    # HTTP client
+    # ----------------------------------------------------------------------
+    #
+    # MEASURED REASON THIS IS SHARED. Both adapters opened
+    # `async with httpx.AsyncClient(...)` inside generate(), so every provider
+    # call built a client, a connection pool and a TLS context and threw them
+    # away. Soak run 2 made 484 requests, each costing one to three provider
+    # calls, so roughly 1,500 clients were constructed and destroyed in an
+    # hour - and the gateway grew 6.1 MB in that hour.
+    #
+    # Two costs, not one:
+    #
+    #   memory   constructing and discarding 1,500 pools leaves the
+    #            allocator holding arenas it cannot return to the OS.
+    #   latency  a fresh client cannot reuse a keep-alive connection, so
+    #            every call pays a new TCP handshake to Ollama.
+    #
+    # A single client per provider fixes both and is what httpx documents as
+    # the intended use. The connection limits are deliberate rather than
+    # default: MAX_INFLIGHT is 8, so a pool larger than that can never be
+    # used, and an unbounded pool is how a client leaks under load.
+
+    # Bounded by MAX_INFLIGHT (8). A pool that cannot be saturated is a pool
+    # whose size is a guess, and an unbounded pool is how a long-lived client
+    # leaks under load. Named here rather than inline so a test can assert the
+    # DECISION instead of reaching into httpx's internals for it.
+    POOL_MAX_CONNECTIONS = 16
+    POOL_MAX_KEEPALIVE = 8
+    POOL_KEEPALIVE_EXPIRY_S = 30.0
+
+    def client(self, *, timeout_s: float | None = None) -> Any:
+        """The provider's own long-lived HTTP client."""
+        import httpx
+
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout_s if timeout_s is None else timeout_s,
+                limits=httpx.Limits(
+                    max_connections=self.POOL_MAX_CONNECTIONS,
+                    max_keepalive_connections=self.POOL_MAX_KEEPALIVE,
+                    keepalive_expiry=self.POOL_KEEPALIVE_EXPIRY_S,
+                ),
+            )
+        return self._client
+
+    async def aclose(self) -> None:
+        """Release the client. Called from the app's shutdown path.
+
+        Safe to call twice, and safe to call on a provider that never made a
+        request - a provider the policy excluded for the whole run has no
+        client to close.
+        """
+        client = self._client
+        self._client = None
+        if client is not None and not client.is_closed:
+            try:
+                await client.aclose()
+            except Exception:
+                # Shutdown must not fail because a socket was already gone.
+                pass
 
     @abstractmethod
     async def generate(self, messages: list[Message], **opts: Any) -> Completion:

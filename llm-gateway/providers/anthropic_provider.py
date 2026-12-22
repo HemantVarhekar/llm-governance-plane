@@ -103,10 +103,12 @@ class AnthropicProvider(ModelProvider):
 
         try:
             with _Timer() as timer:
-                async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-                    response = await client.post(
-                        API_URL, json=payload, headers=headers
-                    )
+                # Shared client. The key still travels only in the per-request
+                # header built above - it is never attached to the client, so
+                # it cannot outlive the call or be read off a pooled object.
+                response = await self.client().post(
+                    API_URL, json=payload, headers=headers
+                )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise ProviderUnavailable(
                 f"anthropic unreachable: {exc}", provider=self.name

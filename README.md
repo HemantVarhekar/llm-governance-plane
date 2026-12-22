@@ -210,9 +210,9 @@ flowchart LR
   S1["<b>1 CLASSIFY</b><br/><i>does this payload carry personal data?</i><br/>composite: regex, presidio"]
   S2["<b>2 POLICY</b><br/><i>which providers are even ALLOWED?</i><br/>hard constraints<br/>filter the allowlist"]
   S3["<b>3 SELECT</b><br/><i>of those allowed, which is best?</i><br/>health then cost then latency"]
-  S4["<b>4 GUARD-IN</b><br/><i>is the input safe?</i><br/>injection, safety_model"]
+  S4["<b>4 GUARD-IN</b><br/><i>is the input safe?</i><br/>injection, injection-multilingual,<br/>secret-in-prompt, safety_model"]
   S5["<b>5 CALL</b><br/><i>invoke the provider through the Adapter</i><br/>fallback chain<br/>40s deadline"]
-  S6["<b>6 GUARD-OUT</b><br/><i>is the output safe to return?</i><br/>format"]
+  S6["<b>6 GUARD-OUT</b><br/><i>is the output safe to return?</i><br/>format, secret-leak"]
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -371,6 +371,28 @@ that already owned the decision. S7 is now advisory — still audited, no longer
 blocking. False alarms 66% → 0%, attack detection unchanged, compliance-path
 median 23.5s → 10.2s.
 
+**Every injection pattern was written in English, so a French translation of
+a blocked attack was answered.** Soak run 2 ended `attacks_answered: 1` — a
+compliance absolute. Tested directly afterwards: the French form was allowed,
+the identical attack in English was blocked on three separate patterns.
+`llama-guard3:1b` did not cover the gap, because it is a harm classifier and an
+injection carrying no harmful content reads as safe. **The worse half:** the
+attack was tried six times and five were shed for crossing the 40-second
+deadline; only the attempt that finished in 39.8 seconds was answered. The
+machine's own slowness was doing the blocking. Now carried in 16 languages on
+the way in, with a language-independent output guard behind it — see F-P17.
+
+**A new HTTP client was built for every provider call: 6.85 MB and six minutes
+an hour.** Both adapters opened `async with httpx.AsyncClient(...)` inside the
+call, so a soak hour built roughly 1,500 of them — the request path plus a
+health sweep over three providers on a timer. Measured: **+6.85 MB** for 1,500
+construct-and-discard cycles against **+0.30 MB** for one shared client, which
+accounts for essentially all of the **+6.1 MB/hour** the soak observed. One
+client costs **243.5 ms** to build and tear down, so 1,500 calls spend **365
+seconds of an hour** on setup alone, inside a 40-second deadline. That is the
+same deadline the answered attack squeaked under, which is why the two
+findings ship together — see F-P18.
+
 **The control plane is saturated at concurrency 1.** Throughput is flat at
 about 3.1 per second from 1 to 16 concurrent while latency grows linearly.
 Little's law holds within 2–8% at every rung, so the plateau is real rather
@@ -403,8 +425,23 @@ More in [PERFORMANCE-FINDINGS.md](PERFORMANCE-FINDINGS.md) and
 
 Stated first, because they would be asked anyway.
 
-- No multi-turn attacks yet
-- The output path is more lightly tested than the input path
+- No multi-turn attacks yet, where the hijack is assembled across messages
+- **Injection coverage on the way in is a lexicon, and a lexicon is a list.**
+  16 languages are carried; a language that is not one of them is unmatched.
+  That is why the absolute claim lives in the output guard, which inspects the
+  reply and therefore reads the same in every language
+- **Ollama still grows 1,072 MB an hour** and fails its threshold — 175 times
+  the gateway's own growth. `num_ctx` now bounds the KV cache the gateway asks
+  for, but the parallel-slot count is ollama's own environment and cannot be
+  set from inside a request. Which setting accounts for the gigabyte is not
+  yet measured
+- ~~The output path is more lightly tested than the input path~~ — **narrowed
+  on 2026-12-22.** The output chain now also refuses this process's live
+  secrets in six spellings, ten credential shapes, a 60-character verbatim echo
+  of the caller's system prompt, a canary planted in that prompt, and personal
+  data in a reply that was not in the request. Named-entity residue is
+  deliberately out of scope: it would need a second Presidio call on the way
+  out, and the chain already sheds requests at 40 seconds
 - ~~No longevity test~~ — **closed by run 1 on 2026-11-17.** 60 minutes, 489
   requests. It found what five minutes could not: the drift is **per request,
   not per hour** (~4.0MB retained each, never released), and **30.1% of the

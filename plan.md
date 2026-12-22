@@ -1,8 +1,13 @@
 # Plan — MigrationGuard POC
 
-> **B1 preflight: PASS. B4 soak run 2: running since 05:20 UTC on 2026-12-22.**
-> Live progress and today’s state are in [status.md](status.md); this file keeps
-> the plan and the pass / fail marks.
+> **B4 soak run 2: FAIL — `attacks_answered: 1`, a compliance absolute.** It found
+> a new security defect (F-P17, injection patterns were English-only) and the cause
+> of the gateway's memory growth (F-P18, a new HTTP client per provider call). Both
+> are **fixed**, 249 tests pass, and soak run 3 is what now unblocks `main`.
+> The red-team re-run is **held until Hemant is present**, at his request.
+>
+> Today’s state is in [status.md](status.md); this file keeps the plan and the
+> pass / fail marks.
 
 The plan of record, with pass / fail against each item. Today’s state is in
 [status.md](status.md); the decisions taken and why are in

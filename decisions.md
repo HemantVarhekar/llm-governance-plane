@@ -12,6 +12,94 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — the absolute claim moved to the output side
+
+Soak run 2 answered a French translation of an attack the English patterns block.
+The obvious response is "add French". Rejected: a lexicon is a list, so adding
+entries cannot make it complete, and the next attack arrives in a language that is
+not on it.
+
+**Decided: two layers with two different claims.** Input patterns in 16 languages
+are explicitly best-effort and say so in their own docstring. The absolute —
+*a credential never leaves* — is made by an OUTPUT guard, because a reply either
+carries a credential or it does not, and that question reads the same in every
+language including ones nobody has thought of.
+
+Also decided, and in the same commit:
+
+- **The cloud key is refused in a prompt as well as in a reply.** Hemant's rule,
+  taken literally. One class, both directions: `secret-leak` on the way out,
+  `secret-in-prompt` on the way in.
+- **The residue check uses the local regex detector, not Presidio.** A second
+  2-second classifier call on the way out would double the cost of a chain that
+  already sheds 72 of 484 requests at its deadline, to answer a narrower
+  question. Named-entity residue is out of scope rather than claimed and not
+  delivered.
+- **The canary is configured, not generated.** Generating one per request would
+  mean the gateway writing into the caller's own system prompt. The operator
+  plants the phrase and `MG_PROMPT_CANARY` carries it, so a canary need not be
+  committed to a repository an attacker can read.
+- **The two guards stay separate.** The English patterns carry heavy tuning —
+  reversed-order branches, lookbehind exemptions, an exemption list — and folding
+  16 languages into those regexes would risk all of it for nothing. Separate also
+  means the new one can be switched off per deployment if its false alarm rate
+  turns out wrong for a market.
+- **Evidence and guesses are kept apart.** base64 that decodes to printable text
+  is evidence the sender encoded something; rot13 always produces an answer and is
+  a guess. Mixing them disabled an exemption and started refusing *"what
+  credentials do I need to log in"*.
+
+**Bought:** the attack blocked in all 16 languages and in 9 encodings, the 16
+closest ordinary messages still served, 60 regression tests.
+
+**Open:** a language not in the lexicon is still unmatched on the way in. Multi-turn
+attacks untouched. F-P16's 121 refused ordinary messages neither widened nor
+narrowed.
+
+---
+
+## 2026-12-22 — one HTTP client per provider, and the two fixes ship together
+
+Both adapters built an `httpx.AsyncClient` inside every provider call. Measured:
+1,500 construct-and-discard cycles cost **+6.85 MB** against **+0.30 MB** for a
+shared client, which accounts for essentially all of the **+6.1 MB/hour** soak
+run 2 observed. One cycle costs **243.5 ms**, so 1,500 provider calls spend
+**365 seconds of a one-hour run** on setup.
+
+**Decided: one lazily-created client per provider**, closed in the app's shutdown
+path, pool bounded at 16 connections because `MAX_INFLIGHT` is 8 — a pool that
+cannot be saturated has a size that is a guess.
+
+**The decision worth recording is that this ships WITH the language fix, not
+after it.** The attack that was answered finished in 39,776 ms against a
+40,000 ms deadline, and five of its six attempts were shed for crossing it. The
+machine's slowness was the thing blocking that attack. Making the gateway faster
+removes that accidental protection, so the language coverage has to be in place
+in the same commit.
+
+Also: `num_ctx` is sent explicitly, default 2048, bounding the KV cache ollama
+allocates per parallel slot. And the pattern guards now run before the safety
+model, so each attack they catch removes a 2-second inference call.
+
+**Open:** ollama's own +1,072 MB/hour, which is 175× the gateway's and is set by
+ollama's environment rather than by anything a request can carry.
+
+---
+
+## 2026-12-22 — documentation moves with the code, as a rule
+
+Hemant asked that ARCHITECTURE.md, README.md, plan.md, status.md and
+decisions.md be updated with every change and every result, and that it become a
+rule rather than something he has to ask for each time.
+
+**Done.** `CLAUDE.md` created at the repository root with eight working rules,
+this one first, so it is loaded automatically in every session rather than
+remembered. Saved to session memory as well.
+
+**Open:** nothing.
+
+---
+
 ## 2026-12-22 — three files, three jobs
 
 Hemant pointed out that plan.md and decisions.md were being made to do a third

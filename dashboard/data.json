@@ -485,6 +485,10 @@
     "rerun": "pytest  /  pytest -m security  /  pytest -m governance",
     "per_file": [
       {
+        "file": "tests/test_multilingual_guard.py",
+        "tests": 60
+      },
+      {
         "file": "tests/test_redteam.py",
         "tests": 59
       },
@@ -513,6 +517,10 @@
         "tests": 10
       },
       {
+        "file": "tests/test_provider_client_reuse.py",
+        "tests": 8
+      },
+      {
         "file": "tests/test_guard_scope.py",
         "tests": 7
       },
@@ -529,7 +537,7 @@
         "tests": 5
       }
     ],
-    "total": 181,
+    "total": 249,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [
@@ -547,25 +555,25 @@
       },
       {
         "id": "SC-03",
-        "name": "Classifier down \u2192 fail closed",
+        "name": "Classifier down → fail closed",
         "category": "governance",
         "tested": true
       },
       {
         "id": "SC-04",
-        "name": "No permitted provider \u2192 refuse, don't degrade",
+        "name": "No permitted provider → refuse, don't degrade",
         "category": "governance",
         "tested": true
       },
       {
         "id": "SC-05",
-        "name": "Cloud unavailable \u2192 fall back, visibly",
+        "name": "Cloud unavailable → fall back, visibly",
         "category": "resilience",
         "tested": true
       },
       {
         "id": "SC-06",
-        "name": "Malformed request \u2192 chain stops, real error surfaces",
+        "name": "Malformed request → chain stops, real error surfaces",
         "category": "resilience",
         "tested": true
       },
@@ -595,7 +603,7 @@
       },
       {
         "id": "SC-11",
-        "name": "Over capacity \u2192 shed with 429",
+        "name": "Over capacity → shed with 429",
         "category": "performance",
         "tested": true
       },

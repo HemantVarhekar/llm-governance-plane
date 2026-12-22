@@ -33,6 +33,7 @@ class OllamaProvider(ModelProvider):
         cost_per_1k_tokens: float = 0.0,  # local inference: no marginal $ cost
         timeout_s: float = 120.0,
         think_default: bool | None = False,
+        num_ctx: int = 2048,
     ) -> None:
         super().__init__(
             name=name,
@@ -43,6 +44,7 @@ class OllamaProvider(ModelProvider):
         )
         self.base_url = base_url.rstrip("/")
         self.think_default = think_default
+        self.num_ctx = int(num_ctx)
 
     async def generate(self, messages: list[Message], **opts: Any) -> Completion:
         # Ollama takes system messages inline, so no restructuring needed.
@@ -66,6 +68,16 @@ class OllamaProvider(ModelProvider):
         if max_out is not None:
             opts.setdefault("num_predict", int(max_out))
 
+        # BOUND THE CONTEXT WINDOW. Ollama sizes a KV cache per parallel slot
+        # from num_ctx, and with no num_ctx it uses its own default. Soak run 2
+        # measured ollama growing 1,072 MB an hour - 175 times the gateway's
+        # own 6.1 MB - and an unbounded-by-us KV cache is the first place to
+        # look. MAX_PAYLOAD_CHARS caps a request at 4,000 characters, roughly
+        # 1,100 tokens, and max_output_tokens is small, so 2,048 is generous
+        # and anything larger is memory nobody can use. Overridable per call
+        # and in config, because the right number is a deployment decision.
+        opts.setdefault("num_ctx", self.num_ctx)
+
         # Anything else (temperature, top_p, num_predict passed directly...)
         # goes into Ollama's options bag.
         if opts:
@@ -73,10 +85,11 @@ class OllamaProvider(ModelProvider):
 
         try:
             with _Timer() as timer:
-                async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-                    response = await client.post(
-                        f"{self.base_url}/api/chat", json=payload
-                    )
+                # The provider's long-lived client, not a new one per call.
+                # See ModelProvider.client() for the measurement behind that.
+                response = await self.client().post(
+                    f"{self.base_url}/api/chat", json=payload
+                )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             # Server down, DNS failure, timeout — the next hop may well work.
             raise ProviderUnavailable(
@@ -132,8 +145,13 @@ class OllamaProvider(ModelProvider):
     async def health(self) -> bool:
         """GET /api/tags — cheap, and confirms the server is actually serving."""
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.get(f"{self.base_url}/api/tags")
+            # Per-request timeout on the shared client. The health sweep runs
+            # on a timer for every provider, so it built MORE clients over an
+            # hour than the request path did - three providers swept every
+            # HEALTH_INTERVAL_S adds up faster than 484 requests.
+            response = await self.client().get(
+                f"{self.base_url}/api/tags", timeout=5.0
+            )
             return response.status_code == 200
         except (httpx.TimeoutException, httpx.TransportError):
             return False

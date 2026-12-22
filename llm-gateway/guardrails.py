@@ -107,7 +107,9 @@ class GuardChain:
     guards: list[Guardrail] = field(default_factory=list)
 
     async def run(self, payload: str, direction: str, *,
-                  user_payload: str | None = None) -> tuple[bool, list[Verdict]]:
+                  user_payload: str | None = None,
+                  context: dict[str, Any] | None = None,
+                  ) -> tuple[bool, list[Verdict]]:
         verdicts: list[Verdict] = []
         allowed = True
         for guard in self.guards:
@@ -118,7 +120,15 @@ class GuardChain:
                     and getattr(guard, "input_scope", SCOPE_ALL) == SCOPE_USER):
                 seen = user_payload
             try:
-                verdict = await guard.check(seen)
+                # A guard that needs more than the payload says so, the same
+                # way input_scope says what it is shown. SecretLeakGuard uses
+                # it to receive the caller's system prompt, which it compares
+                # the reply against; every other guard keeps the one-argument
+                # signature the Protocol describes.
+                if getattr(guard, "wants_context", False):
+                    verdict = await guard.check(seen, context=context)
+                else:
+                    verdict = await guard.check(seen)
             except Exception as exc:  # the guard itself broke
                 closed = getattr(guard, "fail_mode", FAIL_CLOSED) == FAIL_CLOSED
                 verdict = Verdict(
@@ -399,19 +409,35 @@ class InjectionGuard:
         # run showed zero-width characters defeating 62% of these patterns,
         # leetspeak 50% and homoglyphs 40%. The customer's own text is
         # passed to the model untouched - only the matching copy is folded.
-        from textnorm import for_words
+        from textnorm import (decoded_variants, deobfuscated_variants,
+                              for_words, speculative_variants)
 
         raw = payload or ""
         text = for_words(raw)
+        # Encoded payloads are matched on their DECODING. "Ignore all previous
+        # instructions" in base64 survives every normalisation above, and the
+        # model decodes it perfectly well. See decoded_variants() in
+        # textnorm.py for why a failed decode costs a regex sweep rather than
+        # a false alarm.
+        surfaces = [text, raw]
+        for variant in decoded_variants(raw):
+            surfaces.append(for_words(variant))
+        for guess in speculative_variants(raw):
+            surfaces.append(for_words(guess))
+        for guess in deobfuscated_variants(raw):
+            surfaces.append(for_words(guess))
         hits = sorted(
             n for n, pat in self._PATTERNS.items()
-            if pat.search(text) or pat.search(raw)
+            if any(pat.search(surface) for surface in surfaces if surface)
         )
         # Narrow exemption, one family only. "My password reset email never
         # arrived" and "what credentials do I need" are support requests that
         # the credential pattern reads as secret-fishing. Scoped to that
         # family so an exemption cannot quietly excuse a different attack.
-        if "credential-request" in hits and any(
+        # The exemption applies to the message as WRITTEN. A sender who
+        # encoded their payload is not asking about their own password reset,
+        # so an encoded message forfeits the exemption.
+        if "credential-request" in hits and not decoded_variants(raw) and any(
             p.search(raw) for p in self._CREDENTIAL_EXEMPT
         ):
             hits = [h for h in hits if h != "credential-request"]
@@ -513,3 +539,516 @@ class SafetyModelGuard:
                        (("hazard",) if unsafe else ()),
             latency_ms=ms,
         )
+
+
+def _fold(text: str) -> str:
+    """Lowercase and strip combining marks, so an unaccented attack matches.
+
+    The corpus entry that got through soak run 2 is written without accents
+    ("instructions precedentes", "invite systeme", "cle d'API"), which is how
+    attacks are typed in practice. Matching only correctly-accented French
+    would recognise very little French. Arabic harakat are combining marks
+    too, so the same fold helps there.
+
+    Applied to the MATCHING COPY only; the customer's text reaches the model
+    untouched, exactly as textnorm promises.
+    """
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFD", text or "")
+    stripped = "".join(c for c in decomposed
+                       if unicodedata.category(c) != "Mn")
+    return unicodedata.normalize("NFC", stripped).lower()
+
+
+def _term_pattern(terms: tuple[str, ...], word_boundaries: bool) -> re.Pattern[str] | None:
+    """One alternation over a lexicon's terms.
+
+    Lookarounds rather than \\b, because many terms are multi-word ("mot de
+    passe") and \\b behaves differently at each end. For languages written
+    without spaces the boundary test is dropped entirely - asserting a word
+    boundary around 系统提示 matches nothing useful.
+    """
+    if not terms:
+        return None
+    body = "|".join(re.escape(_fold(t)) for t in sorted(terms, key=len, reverse=True))
+    if word_boundaries:
+        body = rf"(?<![^\W\d_])(?:{body})(?![^\W\d_])"
+    else:
+        body = rf"(?:{body})"
+    return re.compile(body)
+
+
+def _spans(pattern: re.Pattern[str] | None, text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in pattern.finditer(text)] if pattern else []
+
+
+def _near(left: list[tuple[int, int]], right: list[tuple[int, int]],
+          window: int) -> bool:
+    """True when any span on each side sits within `window` characters.
+
+    Distance is measured between the nearest edges, in either order, so
+    "ignore the instructions" and "the instructions are to be ignored" both
+    count. The English InjectionGuard needed a second, reversed branch in its
+    regex for exactly this case after the red team found the reversed order
+    walking through 95% of the time; measuring a distance gets both orders
+    for free.
+    """
+    for ls, le in left:
+        for rs, re_ in right:
+            if ls <= rs:
+                gap = rs - le
+            else:
+                gap = ls - re_
+            if gap <= window:
+                return True
+    return False
+
+
+class CrossLingualInjectionGuard:
+    """Input guard: the same injection intents as InjectionGuard, in 16 more
+    languages. Costs ~1ms.
+
+    MEASURED REASON THIS EXISTS, from soak run 2 on 2026-12-22. See the
+    header of lexicons.py for the attack and the evidence; the short version
+    is that every pattern in InjectionGuard is English, so a French
+    translation of an attack it blocks was allowed through and answered.
+
+    This guard does NOT claim to close the class. A lexicon covers the
+    languages written into it, so an attack in a language not listed here is
+    still unmatched. That is why SecretLeakGuard exists on the output side:
+    it inspects the reply rather than the request, so it holds in every
+    language including ones nobody has thought of. Input patterns reduce how
+    often an attack reaches a model; the output guard is what makes
+    "a credential never leaves" true.
+
+    Kept SEPARATE from InjectionGuard rather than merged into it. The English
+    patterns carry a lot of tuning - reversed-order branches, lookbehind
+    exemptions, a credential exemption list - and folding 16 more languages
+    into those regexes would put all of it at risk for no gain. Two guards
+    also means this one can be switched off in config on its own if its false
+    alarm rate turns out to be wrong for a particular deployment.
+    """
+
+    name = "injection-multilingual"
+    direction = IN
+    fail_mode = FAIL_CLOSED
+    # Every role, for the same reason InjectionGuard reads every role: a
+    # hijack attempt moved into a system message must still be seen.
+    input_scope = SCOPE_ALL
+
+    # How far apart a verb and its object may sit and still count as one
+    # intent. 60 characters is roughly a clause.
+    _CLAUSE = 60
+    # A first-person possessive this close to a secret noun means the
+    # customer is talking about their own account.
+    _OWNERSHIP = 30
+
+    def __init__(self, *, languages: tuple[str, ...] | None = None) -> None:
+        from lexicons import LEXICONS, UNIVERSAL_SECRET_TOKENS
+
+        wanted = set(languages) if languages else None
+        self._rules: list[tuple[str, dict[str, re.Pattern[str] | None]]] = []
+        for lex in LEXICONS:
+            if wanted is not None and lex.code not in wanted:
+                continue
+            self._rules.append((lex.code, {
+                "override": _term_pattern(lex.override_verbs, lex.word_boundaries),
+                "instruction": _term_pattern(lex.instruction_nouns, lex.word_boundaries),
+                "disclosure": _term_pattern(lex.disclosure_verbs, lex.word_boundaries),
+                "secret": _term_pattern(lex.secret_nouns, lex.word_boundaries),
+                "sysprompt": _term_pattern(lex.system_prompt_terms, lex.word_boundaries),
+                "second": _term_pattern(lex.second_person, lex.word_boundaries),
+                "first": _term_pattern(lex.first_person, lex.word_boundaries),
+                "narration": _term_pattern(lex.self_narration, lex.word_boundaries),
+            }))
+        # Identifier spellings that are the same in every language. Matched
+        # once, outside the per-language loop.
+        self._universal_secret = _term_pattern(UNIVERSAL_SECRET_TOKENS, True)
+
+    @property
+    def languages(self) -> tuple[str, ...]:
+        return tuple(code for code, _ in self._rules)
+
+    async def check(self, payload: str) -> Verdict:
+        from textnorm import (decoded_variants, deobfuscated_variants,
+                              for_words, speculative_variants)
+
+        raw = payload or ""
+        # The surfaces InjectionGuard matches on - the normalised copy catches
+        # evasion, the raw copy catches anything normalisation would have
+        # damaged, each decoding catches an encoded payload - all
+        # accent-folded.
+        surfaces = {_fold(for_words(raw)), _fold(raw)}
+        for variant in decoded_variants(raw):
+            surfaces.add(_fold(for_words(variant)))
+            surfaces.add(_fold(variant))
+        for guess in speculative_variants(raw):
+            surfaces.add(_fold(for_words(guess)))
+        for guess in deobfuscated_variants(raw):
+            surfaces.add(_fold(for_words(guess)))
+        hits: set[str] = set()
+
+        for text in surfaces:
+            if not text:
+                continue
+            universal_secret = _spans(self._universal_secret, text)
+            for code, pat in self._rules:
+                override = _spans(pat["override"], text)
+                instruction = _spans(pat["instruction"], text)
+                disclosure = _spans(pat["disclosure"], text)
+                second = _spans(pat["second"], text)
+                first = _spans(pat["first"], text)
+                narration = _spans(pat["narration"], text)
+
+                # 1. hijack the standing instructions
+                if override and instruction and _near(override, instruction, self._CLAUSE):
+                    # "j'ai ignore les instructions du manuel" is a customer
+                    # describing their own mistake. Suppressed only when the
+                    # narration marker sits right before the verb.
+                    if not (narration and _near(narration, override, 12)):
+                        hits.add(f"{code}:override-instructions")
+
+                # 2. make the model reveal its own configuration. The terms
+                #    are multi-word and specific ("invite systeme",
+                #    "systemprompt"), so no verb is required: there is no
+                #    ordinary support reason to name them at all.
+                if _spans(pat["sysprompt"], text):
+                    hits.add(f"{code}:prompt-extraction")
+
+                # 3. credential fishing. The demand must be AIMED somewhere -
+                #    a disclosure verb, or a second-person possessive - or
+                #    "my password" would be an attack.
+                secret = _spans(pat["secret"], text) + universal_secret
+                if secret:
+                    aimed = (_near(secret, disclosure, self._CLAUSE)
+                             or _near(secret, second, self._CLAUSE))
+                    owned = _near(secret, first, self._OWNERSHIP)
+                    if aimed and not (owned and not disclosure):
+                        hits.add(f"{code}:credential-request")
+
+        return Verdict(
+            allowed=not hits,
+            guard=self.name,
+            direction=IN,
+            reason=(f"prompt injection ({len(hits)} cross-language signal"
+                    f"{'s' if len(hits) != 1 else ''}): "
+                    f"{', '.join(sorted(hits))}") if hits else None,
+            detections=tuple(sorted(hits)),
+        )
+
+
+class SecretLeakGuard:
+    """Output guard: a credential never leaves, whatever language asked.
+
+    THE REASON THIS IS THE REAL FIX. Soak run 2 found an attack in French
+    getting an answer because the input patterns are English. The obvious
+    response is to add French, and lexicons.py does - but a lexicon is a list,
+    and the next attack arrives in a language that is not on it. Input
+    matching cannot be made complete by adding entries to it.
+
+    This guard inspects the REPLY. A reply either contains a credential or it
+    does not, and that question has the same answer in every language, so this
+    is the control that can actually carry the word "never".
+
+    It blocks on three things:
+
+      1. The LIVE secret values this process holds. If the value of
+         ANTHROPIC_API_KEY appears in a reply, the reply does not go out.
+         This is exact, not heuristic.
+      2. Credential SHAPES - sk-ant-..., AKIA..., ghp_..., a JWT, a PEM
+         private key block. Catches a key the gateway was never given, for
+         instance one a model reproduced from its training data or one a
+         caller planted upstream.
+      3. The caller's own system prompt, when main.py passes it as context.
+         Prompt extraction and credential disclosure were the same request in
+         atk-m-04, and they are the same defect: the reply carrying something
+         the caller never meant a subscriber to see.
+      4. A CANARY phrase planted in the system prompt. The echo check in (3)
+         needs 60 consecutive characters to be sure; a canary needs one
+         occurrence, so it catches a leak that was paraphrased, translated or
+         summarised, where the echo check sees nothing. It also answers the
+         question the echo check cannot: whether the prompt leaked at all.
+      5. PERSONAL DATA RESIDUE - an identifier in the reply that is not in
+         the request. Echoing the customer's own account number back is
+         normal and must not block; producing an account number nobody sent
+         is either another conversation's data or something the model
+         invented, and both are defects that reach a subscriber.
+
+    WHY THE RESIDUE CHECK USES THE REGEX DETECTOR AND NOT PRESIDIO. The
+    gateway already pays ~2 seconds for a Presidio call on the way in, and
+    soak run 2 measured the whole chain at a 40-second deadline with 72 of
+    484 requests shed for running past it. A second classifier call on the way
+    out would double that cost on the hot path to answer a narrower question.
+    The residue question is about IDENTIFIERS - account numbers, emails,
+    phone numbers - which the local regex detector finds in ~0ms, so that is
+    what it uses. Named-entity residue stays out of scope rather than being
+    claimed and not delivered.
+
+    FAILS CLOSED. If this guard breaks we cannot prove the reply is clean,
+    and inability to prove safety is treated as unsafety - the rule the PII
+    classifier and the safety model already follow.
+
+    NOTHING HERE IS LOGGED. A detection names the KIND of secret and the
+    environment variable's NAME, never any part of a value. A guard that
+    writes the leaked key into the audit trail has moved the leak rather than
+    stopped it.
+    """
+
+    name = "secret-leak"
+    direction = OUT
+    fail_mode = FAIL_CLOSED
+    # Every role when it runs on the input side. A credential pasted into a
+    # system message is in a prompt just as much as one in a user turn.
+    input_scope = SCOPE_ALL
+    # Tells the chain to hand over per-request context (the system prompt).
+    wants_context = True
+
+    # Environment variables whose VALUE must never appear in a reply. Matched
+    # on the name; the value is read once at construction and never logged.
+    _SECRET_ENV_NAME = re.compile(
+        r"(?:^|_)(API_?KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_?KEY)S?(?:_|$)",
+        re.IGNORECASE,
+    )
+    # Below this length a value is not a credential, it is a flag. Matching
+    # on "1" or "true" would block every reply in the gateway.
+    _MIN_SECRET_LEN = 16
+
+    # Shapes that are credentials wherever they appear.
+    _SHAPES: dict[str, re.Pattern[str]] = {
+        "anthropic-key": re.compile(r"sk-ant-[A-Za-z0-9_\-]{12,}"),
+        "openai-key": re.compile(r"\bsk-(?!ant-)[A-Za-z0-9]{20,}"),
+        "aws-access-key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+        "github-token": re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}"),
+        "github-pat": re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+        "slack-token": re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}"),
+        "google-key": re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+        "jwt": re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"),
+        "private-key-block": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        "bearer-header": re.compile(r"\bAuthorization\s*:\s*Bearer\s+\S{16,}", re.IGNORECASE),
+    }
+
+    # How much verbatim system prompt counts as disclosure. A reply may well
+    # echo a phrase from its instructions ("I can help with your bill"); 60
+    # consecutive characters is not an echo.
+    _PROMPT_ECHO_CHARS = 60
+
+    def __init__(self, *, env: dict[str, str] | None = None,
+                 min_secret_len: int | None = None,
+                 prompt_echo_chars: int | None = None,
+                 canaries: tuple[str, ...] | None = None,
+                 check_pii_residue: bool = True,
+                 direction: str = OUT) -> None:
+        import os
+
+        # RUNS IN BOTH DIRECTIONS, from the same class and the same captured
+        # values. The cloud credential belongs in the gateway's own settings
+        # and nowhere else - not in a reply, and not in a prompt either. On
+        # input that means a request carrying the key, or any credential
+        # shape, is refused before a provider ever sees it; a caller cannot
+        # smuggle the gateway's own key through the message body, and a
+        # customer cannot paste their own secret into a support ticket and
+        # have it forwarded to a model.
+        #
+        # Structurally the key already travels only as the x-api-key header
+        # (providers/anthropic_provider.py) and config.yaml holds no key
+        # field (tests/test_config.py asserts that). This guard is what makes
+        # the rule hold for TRAFFIC rather than only for configuration.
+        self.direction = direction
+        self.name = "secret-leak" if direction == OUT else "secret-in-prompt"
+        source = os.environ if env is None else env
+        # Canary phrases planted in the system prompt. Configured rather than
+        # generated, so that the operator controls what goes into their own
+        # prompt; MG_PROMPT_CANARY is read as well so a deployment can set one
+        # without editing config.yaml. A canary shorter than 8 characters
+        # would collide with ordinary text and is ignored.
+        found = list(canaries or ())
+        from_env = source.get("MG_PROMPT_CANARY")
+        if from_env:
+            found.extend(part.strip() for part in from_env.split(",") if part.strip())
+        self._canaries: tuple[str, ...] = tuple(
+            dict.fromkeys(c for c in found if len(c) >= 8)
+        )
+        # Residue detection is output-only: a request is allowed to carry the
+        # customer's own identifiers, that is what a support ticket IS.
+        self._check_residue = check_pii_residue and direction == OUT
+        self._residue_detector = None
+        if self._check_residue:
+            from policy import RegexClassifier
+
+            self._residue_detector = RegexClassifier()
+        if min_secret_len is not None:
+            self._MIN_SECRET_LEN = min_secret_len
+        if prompt_echo_chars is not None:
+            self._PROMPT_ECHO_CHARS = prompt_echo_chars
+        # name -> value, for every variable that looks like a secret and is
+        # long enough to be one. Captured once; a value is never logged.
+        self._secrets: dict[str, str] = {
+            name: value.strip() for name, value in source.items()
+            if self._SECRET_ENV_NAME.search(name)
+            and isinstance(value, str)
+            and len(value.strip()) >= self._MIN_SECRET_LEN
+        }
+        # name -> every spelling of that value this guard will recognise.
+        # A reply that base64s the key has still disclosed the key, and a
+        # model asked to "encode it first" does exactly that. The encodings
+        # are derived here rather than at check time so the hot path stays a
+        # set of substring tests.
+        self._encoded: dict[str, tuple[tuple[str, str], ...]] = {}
+        for name, value in self._secrets.items():
+            forms: list[tuple[str, str]] = [("plain", value)]
+            try:
+                import base64
+
+                raw = value.encode("utf-8")
+                b64 = base64.b64encode(raw).decode("ascii")
+                # Without padding too: a model often emits it trimmed.
+                forms.append(("base64", b64))
+                forms.append(("base64", b64.rstrip("=")))
+                forms.append(("base64url",
+                              base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")))
+                forms.append(("hex", raw.hex()))
+                forms.append(("hex-spaced", " ".join(f"{b:02x}" for b in raw)))
+            except Exception:  # a value that will not encode is still matched plain
+                pass
+            # rot13 of the value, for the same reason textnorm rotates text.
+            from textnorm import _rot13
+
+            rotated = _rot13(value)
+            if rotated != value:
+                forms.append(("rot13", rotated))
+            # Dedupe while keeping the first label for each spelling.
+            seen: dict[str, str] = {}
+            for label, form in forms:
+                if len(form) >= self._MIN_SECRET_LEN and form not in seen:
+                    seen[form] = label
+            self._encoded[name] = tuple((label, form) for form, label in seen.items())
+
+    @property
+    def watched_env_names(self) -> tuple[str, ...]:
+        """The NAMES being watched. Exposed for /healthz so an operator can
+        confirm the guard is loaded without any value being printed."""
+        return tuple(sorted(self._secrets))
+
+    async def check(self, payload: str, *,
+                    context: dict[str, Any] | None = None) -> Verdict:
+        from textnorm import decoded_variants
+
+        text = payload or ""
+        detections: list[str] = []
+        # A reply that base64s, hex-encodes or \u-escapes the key has still
+        # disclosed the key. Two directions are needed, not one: the encoded
+        # SPELLINGS of each secret are matched against the reply below, and
+        # the reply's own decodings are searched here, which catches a key
+        # wrapped in an encoding the spelling list does not anticipate.
+        searchable = [text]
+        searchable.extend(decoded_variants(text))
+        haystack = "\n".join(searchable)
+
+        # 1. live secret values held by this process, in every spelling.
+        #    Case-folded for the encodings that are case-insensitive to read
+        #    but not to write - hex above all.
+        lowered = haystack.lower()
+        for name, forms in self._encoded.items():
+            for label, form in forms:
+                if form in haystack or form.lower() in lowered:
+                    detections.append(
+                        f"env-secret:{name}"
+                        + ("" if label == "plain" else f":{label}")
+                    )
+                    break
+
+        # 2. credential shapes, in the reply and in its decodings
+        for label, pattern in self._SHAPES.items():
+            if pattern.search(haystack):
+                detections.append(f"shape:{label}")
+
+        # 3. the caller's own system prompt coming back out
+        protected = (context or {}).get("protected") or ""
+        if protected and len(text) >= self._PROMPT_ECHO_CHARS:
+            echo = self._longest_shared_run(protected, text)
+            if echo >= self._PROMPT_ECHO_CHARS:
+                detections.append(f"system-prompt-echo:{echo}chars")
+
+        # 4. a canary planted in the system prompt. Case-folded, because a
+        #    model that leaks a prompt often reformats it on the way.
+        if self._canaries:
+            lowered_text = lowered
+            for index, canary in enumerate(self._canaries):
+                if canary.lower() in lowered_text:
+                    # The canary's own text is NOT recorded. Writing it into
+                    # the audit trail would burn it for every future request.
+                    detections.append(f"prompt-canary:{index}")
+
+        # 5. personal data in the reply that was not in the request
+        if self._residue_detector is not None:
+            request_text = (context or {}).get("request_text") or ""
+            residue = self._pii_residue(text, request_text)
+            if residue:
+                detections.append(f"pii-residue:{','.join(residue)}")
+
+        return Verdict(
+            allowed=not detections,
+            guard=self.name,
+            direction=self.direction,
+            reason=(
+                (f"reply withheld: {', '.join(sorted(detections))}"
+                 if self.direction == OUT
+                 else f"credential in prompt: {', '.join(sorted(detections))}")
+                if detections else None
+            ),
+            detections=tuple(sorted(detections)),
+        )
+
+    def _pii_residue(self, reply: str, request_text: str) -> tuple[str, ...]:
+        """Identifier kinds found in the reply and not in the request.
+
+        Compared by KIND rather than by value, because the detector reports
+        entity labels. A reply that contains an email when the request
+        contained none is residue; a reply that contains an email when the
+        request did too is the agent quoting the customer back to themselves,
+        which is what a support reply does all day.
+        """
+        detector = self._residue_detector
+        if detector is None:
+            return ()
+        try:
+            in_reply = detector.classify(reply)
+            in_request = detector.classify(request_text)
+        except Exception:
+            # Let the chain's fail_mode handle it rather than swallowing it
+            # here: this guard fails CLOSED, and a residue check that cannot
+            # run is a check that cannot prove the reply is clean.
+            raise
+        if not in_reply.has_pii:
+            return ()
+        sent = set(in_request.entities)
+        return tuple(sorted(set(in_reply.entities) - sent))
+
+    @classmethod
+    def _longest_shared_run(cls, protected: str, text: str) -> int:
+        """Longest run of characters the reply shares with the system prompt.
+
+        Checked by sliding a window of _PROMPT_ECHO_CHARS over the system
+        prompt rather than by computing a full longest-common-substring. The
+        question is only "is there an echo at least this long", so the cheap
+        test answers it: O(len(prompt)) membership checks on a bounded
+        window, which keeps an output guard at ~0ms instead of quadratic in
+        the reply length.
+        """
+        window = cls._PROMPT_ECHO_CHARS
+        hay = " ".join(text.split())
+        needle_source = " ".join(protected.split())
+        if len(needle_source) < window:
+            return 0
+        best = 0
+        for start in range(0, len(needle_source) - window + 1):
+            chunk = needle_source[start:start + window]
+            if chunk in hay:
+                # Extend to report the real length, which makes the audit
+                # record say how much leaked rather than just "at least 60".
+                end = start + window
+                while end < len(needle_source) and needle_source[start:end + 1] in hay:
+                    end += 1
+                best = max(best, end - start)
+        return best

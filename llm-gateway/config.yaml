@@ -102,7 +102,22 @@ classifier:
 # --------------------------------------------------------------------------
 guardrails:
   input:
+    # Order is cost order, and the chain stops at the first denial. The two
+    # pattern guards cost ~1ms between them and catch most of what the
+    # safety model would be asked about, so putting them first removes
+    # 2-second inference calls from the hot path as well as being correct.
     - type: injection
+    # Soak run 2 answered a French translation of an attack the English
+    # patterns block. See lexicons.py for the measurement. Omit `languages`
+    # for every lexicon; narrow it per deployment if the false alarm rate in
+    # one language turns out to be wrong for that market.
+    - type: injection_multilingual
+    # The cloud credential belongs in this file's own environment and nowhere
+    # else - not in a reply, and not in a prompt either. The input instance
+    # refuses a request that carries the key or any other credential shape
+    # before a provider sees it.
+    - type: secret_leak
+      direction: input
     - type: safety_model
       provider: guard
       enabled: true
@@ -126,6 +141,31 @@ guardrails:
   output:
     - type: format
       max_sentences: 4
+    # The language-independent half of the injection fix. Input patterns are a
+    # list of languages and can always be missing one; a reply either carries
+    # a credential or it does not, and that question reads the same in every
+    # language. This is the guard that makes "a credential never leaves" true
+    # rather than "a credential in one of 17 languages never leaves".
+    - type: secret_leak
+      direction: output
+      # Verbatim run of the caller's own system prompt that counts as
+      # disclosure. A reply may echo a phrase from its instructions; 60
+      # consecutive characters is not an echo.
+      prompt_echo_chars: 60
+      # Canary phrases planted in the system prompt. The echo check above
+      # needs 60 consecutive characters to be certain; a canary needs one
+      # occurrence, so it still fires when the prompt comes back paraphrased,
+      # translated or summarised. Put the same phrase in the system prompt
+      # the caller sends, or set MG_PROMPT_CANARY instead of listing it here
+      # - a canary written into a file that ships with the repository is a
+      # canary an attacker can read.
+      canaries: []
+      # Identifiers in the reply that were not in the request: another
+      # conversation's data, or something the model invented. Either way it
+      # reaches a subscriber. Uses the local regex detector, not Presidio -
+      # see SecretLeakGuard for why a second 2-second call on the way out was
+      # the wrong trade.
+      check_pii_residue: true
 
 # Where the gateway writes its inference events.
 # One record per call: who answered, which zone, which rules fired, which

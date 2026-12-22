@@ -1,0 +1,74 @@
+# Working rules for this repository
+
+Hemant's standing instructions. They apply to every change without being
+restated, and they override any default behaviour.
+
+## 1. Documentation moves with the code, every time
+
+**Every change updates all six of these in the same commit as the change
+itself.** Not as a follow-up, not when asked, not "later".
+
+| file | what goes in it |
+|---|---|
+| `ARCHITECTURE.md` | the design decision and the reasoning behind it |
+| `README.md` | what the repo now does, and the measured result |
+| `PERFORMANCE-FINDINGS.md` | a new defect, with the measurement that found it |
+| `plan.md` | the plan, and what moved in it |
+| `status.md` | **today's status at the top**, dated log beneath |
+| `decisions.md` | the decision and why, newest first |
+
+"Change" includes **results**, not only code: a soak verdict, a red-team
+figure, a new defect found. Those are the things that get asked about.
+
+**Why:** the question "where are we" is answered by reading these files, never
+by searching the repository. If the files do not answer it, they are wrong.
+
+## 2. Say what was measured, and what was not
+
+Every claim in a document is either a measurement, with the number and the date
+beside it, or it is marked as an estimate. A guard's reason for existing is the
+probe that found the gap, not an argument that it sounds sensible.
+
+A known gap is stated **before** it is asked about. `README.md` has a "Known
+gaps" section for exactly this; a new limitation goes in it in the same commit
+that creates the limitation.
+
+## 3. Commits carry Hemant's name alone
+
+No `Co-Authored-By: Claude` trailer, no "Generated with Claude Code" line, in
+any commit message or pull request body. `user.email` for this repository is
+the GitHub no-reply address, never the personal one.
+
+## 4. Never rewrite published history
+
+Not to tidy a trailer, not to remove an author, not for anything. The
+`claude` entry in GitHub's contributor sidebar is stale metadata behind
+retained `refs/pull/*/head` refs — see `github-contributor-sidebar-pr-refs`
+in memory. It is not worth a rewrite and the attempt has already failed once.
+
+## 5. A guard that blocks can refuse a paying customer
+
+F-P16 measured 121 ordinary messages and 85 borderline ones refused in one
+soak hour. So every blocking rule ships with its suppressor, and every fix
+ships with the ordinary-traffic cases that prove it did not widen the false
+alarm rate. **A fix that blocks the attack and also blocks the customer is not
+a fix.**
+
+## 6. Measure before claiming, and test rather than re-read
+
+Three defects in the 2026-12-22 guard work were found by running the code and
+none by reading it: the Korean lexicon matched nothing, adding decoded
+surfaces silently disabled an exemption, and a period inside a word defeated
+the English patterns. Re-reading a regex does not find these.
+
+## 7. Nothing is "done" because the code is right
+
+The deployed gateway once ran for eight hours with its guards unloaded while
+every in-process test passed. Before reporting a fix as working, check the
+**running** service: `loadtest/preflight.py` compares it against its
+configuration and sends a canary through the real HTTP path.
+
+## 8. The red team and the soak run with Hemant present
+
+He wants to watch those runs to learn from them. Do not start a red-team run
+or a soak on your own initiative; prepare it, say it is ready, and wait.

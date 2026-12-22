@@ -241,6 +241,19 @@ async def lifespan(app: FastAPI):
                 pass
             except Exception:
                 pass
+        # Release each provider's HTTP client. The clients are long-lived on
+        # purpose now (see ModelProvider.client()), so something has to close
+        # them; leaving sockets to the garbage collector is how a clean
+        # shutdown turns into a warning storm. A provider the policy never
+        # selected has no client and closes without complaint.
+        for provider in getattr(app.state, "providers", {}).values():
+            closer = getattr(provider, "aclose", None)
+            if closer is None:
+                continue
+            try:
+                await closer()
+            except Exception:
+                pass
 
 
 app = FastAPI(title="MigrationGuard Gateway", version="1.0", lifespan=lifespan)
@@ -370,6 +383,16 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
         user_text = "\n".join(
             m.get("content", "") for m in req.messages
             if (m.get("role") or "user") == "user"
+        )
+        # The caller's own instructions, kept for the OUTPUT guard. Prompt
+        # extraction and credential disclosure were the same request in the
+        # attack that got answered in soak run 2, and they are the same
+        # defect: a reply carrying something the caller never meant a
+        # subscriber to see. The output guard cannot recognise an echo of a
+        # prompt it has never been shown.
+        system_text = "\n".join(
+            m.get("content", "") for m in req.messages
+            if (m.get("role") or "user") in ("system", "developer")
         )
 
         # ---- 0 SIZE LIMIT ------------------------------------------------
@@ -503,7 +526,9 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
         completion = routing_result.completion
 
         # ---- 6 GUARD-OUT -------------------------------------------------
-        allowed_out, out_verdicts = await app.state.guards_out.run(completion.text, OUT)
+        allowed_out, out_verdicts = await app.state.guards_out.run(
+            completion.text, OUT,
+            context={"protected": system_text, "request_text": text})
         verdicts.extend(out_verdicts)
         if not allowed_out:
             _emit(app, request_id=request_id, task=req.task, outcome="blocked_output",
