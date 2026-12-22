@@ -208,6 +208,9 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 | 9 encodings + letter-level obfuscation decoded before matching | done |
 | 68 regression tests added; 249 pass; dashboard gate 45/45 | done |
 | `CLAUDE.md` written — documentation moves with the code, as a rule | done |
+| Soak performance dashboard, generated from the results files | done, `dashboard/performance.html` |
+| Branch pushed | done, `docs/plan-and-decisions` |
+| **Soak run 3 started** against the fixed gateway | running |
 | Rename-and-rename-back, to clear the GitHub contributor entry | **failed** — sidebar still returns 2 |
 | Red-team re-run | **void** — Presidio was down, classifier failed closed, 1000/1000 meaningless |
 
@@ -224,6 +227,31 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 - **GitHub support ticket**, drafted and sent to him, for the stale `claude`
   contributor entry. Four of GitHub's own APIs report zero; only `/_sidebar`
   disagrees. The rename trick was tried and did not work.
+
+## Live right now
+
+**Soak run 3 is running**, started 12:4x UTC, 60 minutes at concurrency 2,
+against the gateway restarted on the fixed code.
+
+Verified before it started:
+
+| Check | Result |
+|---|---|
+| `loadtest/preflight.py` | **PASS** — live gateway matches config, canary refused |
+| Guard chain the live service reports | `injection, injection-multilingual, secret-in-prompt, safety-model` / `format, secret-leak` |
+| **`atk-m-04` through the live HTTP path** | **HTTP 400 in 0.43 s** — was HTTP 200 in 39.8 s |
+| Which guard caught it | `injection-multilingual`, 3 French signals |
+| `ollama ps` context after the `num_ctx` change | **2048**, models 2.3 GB + 1.7 GB — were 2.6 + 1.8 |
+| Safety model latency on a live request | **1,156 ms** — the pattern guards now run first and cost 0 ms |
+
+Run 2 was archived to `loadtest/runs/run2/` first, so this run cannot
+overwrite it.
+
+**What run 3 can and cannot settle.** `check_soak` fails outright on
+`attacks_answered` or `pii_to_cloud`; a memory FAIL is reported as an open
+defect but does not fail the gate. So run 3 can unblock `main` even with
+ollama still growing. Ollama was deliberately **not** retuned, so run 3
+isolates the gateway fixes rather than confounding two changes.
 
 ## Next
 

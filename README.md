@@ -474,7 +474,8 @@ Stated first, because they would be asked anyway.
 | `redteam/` | adversarial corpora, the runner, and the findings |
 | `evals/` | evaluation harness, promotion gate, model registry |
 | `loadtest/` | k6 scenarios, the runner, the preflight and the soak |
-| `dashboard/` | evidence page, collectors, and the figure verifier |
+| `dashboard/` | evidence page, soak performance page, collectors, and the figure verifier |
+| `CLAUDE.md` | the working rules: documentation moves with the code, every change |
 | `prove.py` | one command that runs every gate |
 | `architecture.py` | regenerates the diagrams below and enforces the vendor boundary |
 | `SCENARIOS.md` | the scenario catalogue the tests are traced against |
