@@ -12,6 +12,24 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — three files, three jobs
+
+Hemant pointed out that plan.md and decisions.md were being made to do a third
+job they are not shaped for. His split: plan.md holds the plan and marks each item
+passed or failed; decisions.md logs the decisions taken; a third file carries daily
+status.
+
+He first asked for a new status file per day. Raised the obvious problem with that:
+answering "where are we" would then mean reading every daily file, which is the
+search he is trying to avoid. He agreed to a single `status.md` with today at the
+top and a dated log beneath.
+
+**Done.** `status.md` created. The live soak detail moved out of plan.md into it,
+and plan.md now points at it rather than carrying a progress block of its own.
+
+**Open:** nothing.
+
+---
 ## 2026-12-22 — soak run 2 started
 
 Hemant asked to be present for this one and to keep the scope to the soak alone.

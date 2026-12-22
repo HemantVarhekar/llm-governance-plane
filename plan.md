@@ -1,41 +1,13 @@
 # Plan — MigrationGuard POC
 
-> ## IN PROGRESS — soak run 2, started 2026-12-22
->
-> Scope for this session is the soak alone. Not the red team, not k6, not the
-> agent or the churn scorer.
->
-> | Step | State |
-> |---|---|
-> | Ollama, Presidio (8001), gateway (8000) started | **up** — all three report healthy |
-> | Models pre-warmed | **done** — HTTP 200 in 43.7 s, both resident (2.6 GB + 1.8 GB, 100% CPU) |
-> | B1 `loadtest/preflight.py` | **PASS** — live gateway matches config, canary refused HTTP 400 by the injection guard |
-> | B4 soak run 2, 60 minutes | **running** |
-> | Publish the result, re-check `check_soak` | queued |
->
-> Gateway self-report at start: `local` llama3.2:3b, `guard` llama-guard3:1b and
-> `claude` cloud all healthy; classifier `composite` healthy with `regex` and
-> `presidio`; input guards `injection` and `safety-model`; `max_inflight` 8;
-> `chain_deadline_s` 40.0.
->
-> Anything the soak surfaces gets fixed after it finishes, not during — changing
-> the system mid-run would invalidate the measurement.
->
-> Expect roughly 70–75 minutes door to door: Presidio cold-loads in 139 s and
-> the two models in 145 s and 107 s, then 60 minutes of measuring, of which the
-> first 3 are excluded from the trend.
->
-> **What success means here.** Not a passing soak. `check_soak` fails on age
-> (34 days against a 30-day limit) and on the two compliance absolutes
-> (`pii_to_cloud`, `attacks_answered`). A verdict of FAIL still passes the gate,
-> loudly, because the claim is "a current longevity result is published", not
-> "the system has no memory defect". Run 1's verdict was FAIL and that was never
-> the blocker.
+> **B1 preflight: PASS. B4 soak run 2: running since 05:20 UTC on 2026-12-22.**
+> Live progress and today’s state are in [status.md](status.md); this file keeps
+> the plan and the pass / fail marks.
 
-The plan of record. Status lives in the right-hand column; what changed and when
-lives in [decisions.md](decisions.md). Check this file before starting work and
-update it when a checkpoint changes state, so that answering "where are we" never
-means searching the repository again.
+The plan of record, with pass / fail against each item. Today’s state is in
+[status.md](status.md); the decisions taken and why are in
+[decisions.md](decisions.md). Read status.md first when the question is
+"where are we".
 
 Two edits were made to the text as supplied: the company name in checkpoint 1 now
 reads "the operator", for the same reason as PR #14, and "dclepth" in checkpoint 7
