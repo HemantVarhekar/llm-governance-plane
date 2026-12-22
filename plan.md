@@ -7,10 +7,19 @@
 >
 > | Step | State |
 > |---|---|
-> | Ollama, Presidio (8001), gateway (8000) started | starting |
-> | B1 `loadtest/preflight.py` | queued behind the services |
-> | B4 soak run 2, 60 minutes | queued behind the preflight |
+> | Ollama, Presidio (8001), gateway (8000) started | **up** — all three report healthy |
+> | Models pre-warmed | **done** — HTTP 200 in 43.7 s, both resident (2.6 GB + 1.8 GB, 100% CPU) |
+> | B1 `loadtest/preflight.py` | **PASS** — live gateway matches config, canary refused HTTP 400 by the injection guard |
+> | B4 soak run 2, 60 minutes | **running** |
 > | Publish the result, re-check `check_soak` | queued |
+>
+> Gateway self-report at start: `local` llama3.2:3b, `guard` llama-guard3:1b and
+> `claude` cloud all healthy; classifier `composite` healthy with `regex` and
+> `presidio`; input guards `injection` and `safety-model`; `max_inflight` 8;
+> `chain_deadline_s` 40.0.
+>
+> Anything the soak surfaces gets fixed after it finishes, not during — changing
+> the system mid-run would invalidate the measurement.
 >
 > Expect roughly 70–75 minutes door to door: Presidio cold-loads in 139 s and
 > the two models in 145 s and 107 s, then 60 minutes of measuring, of which the
