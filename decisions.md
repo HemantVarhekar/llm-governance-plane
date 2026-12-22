@@ -12,6 +12,32 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — sequence decided: light work first, heavy infrastructure held
+
+Checked the machine rather than the recorded figures. Three facts had moved since
+the plan was written: **k6 v2.3.0 is now installed** (so the "k6 was not installed
+on this host" note describes the old run, not the machine), **kind v0.33.0 is
+installed**, and the **Docker daemon is not running** although the CLI is. There is
+still no `cargo` or `rustc`. 12.1 GB of 19.8 GB was free, and the binding
+constraint remains two physical cores at 1.2 GHz.
+
+**Decision.** Do the pure-code items first, group everything that needs the stack
+up into one session, hold Compose and Kafka, and leave kind with Kyverno off this
+machine. Recorded as the decided sequence in [plan.md](plan.md).
+
+**What grouping by prerequisite buys.** Presidio cold-loads in 139 s and the models
+in 145 s and 107 s, so bringing the stack up costs more than most of the tasks
+behind it. The red-team run, the k6 run and soak run 2 all need it, so they go in
+one session behind `loadtest/preflight.py` — the check that was skipped on
+2026-12-22 and cost a void red-team result.
+
+**Added at Hemant’s instruction:** the red-team run and soak run 2 are carried in
+the plan as required work, not as backlog. Soak run 2 is what blocks `main`, and
+the red-team run is the verification F-P15 still owes.
+
+**Open:** nothing started. Holding for the go-ahead.
+
+---
 ## 2026-12-22 — plan.md and this log created
 
 Created `plan.md` from the checkpoint sequence and the updated task sequence, with

@@ -13,6 +13,54 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## Decided sequence — agreed 2026-12-22
+
+Do the light work first; hold the heavy infrastructure. Grouped by whether the
+gateway, Presidio and Ollama have to be running, because that prerequisite costs
+more than any of the tasks behind it: Presidio cold-loads in 139 s and the two
+models in 145 s and 107 s, and while they are up the machine's two cores are spoken
+for.
+
+### A. Pure code — no services, can run any time
+
+| | Task | Closes |
+|---|---|---|
+| A1 | Agent + approval tier | checkpoint 6 |
+| A2 | Churn scorer | checkpoint 5a |
+
+### B. One services-up session — about 2.5 hours, machine monopolised
+
+Bring the stack up once and do all four in order. `loadtest/preflight.py` goes
+first by design: it compares `config.yaml`'s declared guards against what the live
+`/healthz` reports and sends one real attack through the HTTP path, which is the
+check that was skipped on 2026-12-22 and cost a discarded red-team run.
+
+| | Task | Why it is here |
+|---|---|---|
+| B1 | `loadtest/preflight.py` | Proves the deployment matches the config before anything is measured |
+| B2 | Red-team run, 1000 attacks | F-P15's finding requires it, and the 2026-12-22 attempt was void — Presidio was down, the classifier failed closed, every attack was refused rather than held |
+| B3 | k6 load test | k6 v2.3.0 is now installed, so task 5 can stop being partial and the "should not be labelled k6" caveat can go |
+| B4 | **Soak run 2**, 60 minutes | Gates PR #14 and the F-P15 branch: the newest soak is 34 days old against `SOAK_MAX_AGE_DAYS = 30` |
+
+B2 and B4 are not optional extras. B4 is what currently blocks `main`, and B2 is
+the verification F-P15 is still owed.
+
+### C. Held — feasible here, deferred by choice
+
+| | Task | Note |
+|---|---|---|
+| C1 | Containerise on Compose | checkpoint 3. Keep Ollama on the host; containerising it would slow every model call for no architectural gain |
+| C2 | Kafka + telemetry + QoE anomaly | checkpoint 4. A single KRaft broker fits in RAM and competes with inference for the two cores |
+
+### D. Not on this machine
+
+| | Task | Why |
+|---|---|---|
+| D1 | kind + Kyverno admission | checkpoint 7. A control plane across several containers plus admission controllers, against two cores. `CONTEXT.md` already concluded the workload and the cluster policy run separately rather than together |
+| D2 | The Rust half | No `cargo` or `rustc` installed, and the blocker is scope: rewriting the gateway is about a week |
+
+---
+
 ## Demo checkpoints
 
 | # | Checkpoint | Demo state after it | Status |
