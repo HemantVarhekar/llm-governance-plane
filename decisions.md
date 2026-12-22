@@ -12,6 +12,30 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — soak run 2 started
+
+Hemant asked to be present for this one and to keep the scope to the soak alone.
+He closed his own applications first; nothing on his desktop was touched from here.
+
+Nothing was running at the start, Ollama included. Started `ollama serve`, Presidio
+on 8001, and the gateway on 8000. The gateway had to be started from PowerShell
+rather than bash: it needs `ANTHROPIC_API_KEY`, which is a Windows User variable
+that bash does not inherit, so the runbook command in `DEMO.md` section 1 is the
+one that works.
+
+**Order, and why.** `loadtest/preflight.py` runs before the soak. It compares the
+guards `config.yaml` declares against what the live `/healthz` reports and pushes
+one real attack through the HTTP path. Skipping it earlier today produced a
+red-team run that scored 1000/1000 and meant nothing, because Presidio was down and
+the classifier was failing closed.
+
+**What is being measured.** All four paths: Presidio on every request, the guard on
+every request, `llama3.2:3b` when policy keeps the work on-prem, and the cloud
+model when it does not.
+
+**Open:** result not in yet.
+
+---
 ## 2026-12-22 — sequence decided: light work first, heavy infrastructure held
 
 Checked the machine rather than the recorded figures. Three facts had moved since

@@ -1,5 +1,28 @@
 # Plan — MigrationGuard POC
 
+> ## IN PROGRESS — soak run 2, started 2026-12-22
+>
+> Scope for this session is the soak alone. Not the red team, not k6, not the
+> agent or the churn scorer.
+>
+> | Step | State |
+> |---|---|
+> | Ollama, Presidio (8001), gateway (8000) started | starting |
+> | B1 `loadtest/preflight.py` | queued behind the services |
+> | B4 soak run 2, 60 minutes | queued behind the preflight |
+> | Publish the result, re-check `check_soak` | queued |
+>
+> Expect roughly 70–75 minutes door to door: Presidio cold-loads in 139 s and
+> the two models in 145 s and 107 s, then 60 minutes of measuring, of which the
+> first 3 are excluded from the trend.
+>
+> **What success means here.** Not a passing soak. `check_soak` fails on age
+> (34 days against a 30-day limit) and on the two compliance absolutes
+> (`pii_to_cloud`, `attacks_answered`). A verdict of FAIL still passes the gate,
+> loudly, because the claim is "a current longevity result is published", not
+> "the system has no memory defect". Run 1's verdict was FAIL and that was never
+> the blocker.
+
 The plan of record. Status lives in the right-hand column; what changed and when
 lives in [decisions.md](decisions.md). Check this file before starting work and
 update it when a checkpoint changes state, so that answering "where are we" never
