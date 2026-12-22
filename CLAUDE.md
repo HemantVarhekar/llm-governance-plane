@@ -68,7 +68,22 @@ every in-process test passed. Before reporting a fix as working, check the
 **running** service: `loadtest/preflight.py` compares it against its
 configuration and sends a canary through the real HTTP path.
 
-## 8. The red team and the soak run with Hemant present
+## 8. Write a run's settings down when the run starts
+
+Duration, concurrency, sample interval, samples expected, corpus, what is being
+measured — at the top of `status.md`, as part of starting the run, before it
+produces anything. These are the questions asked mid-run, and digging them out
+of `soak.py` argument defaults while someone waits is too slow. Rewrite the
+block at the start of every run: an old number is worse than no number.
+
+## 9. `main` merges only after a fresh soak has passed
+
+Push the branch the same day the work is done — that needs no asking. But
+`main` takes a merge only once a soak run finished **after** those fixes
+reports PASS. Merging earlier skips the check the gate exists to apply.
+Hemant merges; this session does not.
+
+## 10. The red team and the soak run with Hemant present
 
 He wants to watch those runs to learn from them. Do not start a red-team run
 or a soak on your own initiative; prepare it, say it is ready, and wait.

@@ -228,10 +228,51 @@ passes. Ollama is now the growth, at a gigabyte an hour.
   contributor entry. Four of GitHub's own APIs report zero; only `/_sidebar`
   disagrees. The rename trick was tried and did not work.
 
-## Live right now
+## Live right now — soak run 3
 
-**Soak run 3 is running**, started 12:4x UTC, 60 minutes at concurrency 2,
-against the gateway restarted on the fixed code.
+### Run settings, written at the start of the run
+
+| Setting | Value |
+|---|---|
+| Duration | 60 minutes |
+| Concurrency | 2 — this measures duration, not pressure |
+| Sample interval | 10.0 s |
+| **Resource samples expected** | **~360** (run 2 recorded 335; sampling slips under load) |
+| Warm-up excluded from trends | 3.0 min |
+| Corpus | `loadtest/corpus.json`, 69 entries: 22 pii, 18 ordinary, 14 borderline, 13 attack, 2 oversize |
+| Gateway | restarted on the fixed code, `num_ctx` 2048, both models pre-warmed |
+| Archived first | run 2 → `loadtest/runs/run2/` |
+
+A sample is one reading of process memory, handles and event-loop delay — not a
+request. Requests are separate and ran at 484 in run 2.
+
+### Machine state before the run — measured, not assumed
+
+Asked to clear the machine first. Measured instead of closing things blindly:
+
+| | Reading |
+|---|---|
+| RAM | **8.3 GB free of 19.8 GB** |
+| Logical cores | 4 (2 physical) |
+| `llama-server` (guard model) | **58.3% CPU** — the run itself |
+| gateway python | 8.9% CPU |
+| Everything else not part of the run | **about 2% CPU combined** |
+
+**Nothing was worth closing.** The largest closable process was 245 MB against
+8.3 GB already free, and non-run CPU was about 2%. The constraint on this
+machine is two physical cores, and the soak is what is using them. Killing
+applications would have risked unsaved work for no measurable gain, so none
+were closed.
+
+### Early readings, 9 minutes in
+
+| | Run 2 | Run 3 so far |
+|---|---|---|
+| Gateway RSS | 75 → 86 MB over the hour | **77-79 MB, flat** |
+| Median latency | — | ~7,900 ms |
+
+The flat gateway RSS is the F-P18 fix showing in a live run rather than a
+bench.
 
 Verified before it started:
 
