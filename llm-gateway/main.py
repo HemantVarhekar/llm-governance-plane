@@ -362,6 +362,15 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
 
     try:
         text = "\n".join(m.get("content", "") for m in req.messages)
+        # The safety model gets user turns only. The size limit, the personal
+        # data classifier, the routing policy and the injection guard all keep
+        # seeing every role: personal data can appear in any of them, and an
+        # injection attempt moved into a system message must still be caught.
+        # See F-P15 in PERFORMANCE-FINDINGS.md and SCOPE_USER in guardrails.py.
+        user_text = "\n".join(
+            m.get("content", "") for m in req.messages
+            if (m.get("role") or "user") == "user"
+        )
 
         # ---- 0 SIZE LIMIT ------------------------------------------------
         # Before ANY work. Checking after classification would mean paying
@@ -419,7 +428,8 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
             order = narrowed or order
 
         # ---- 4 GUARD-IN --------------------------------------------------
-        allowed_in, in_verdicts = await app.state.guards_in.run(text, IN)
+        allowed_in, in_verdicts = await app.state.guards_in.run(
+            text, IN, user_payload=user_text)
         verdicts.extend(in_verdicts)
         if not allowed_in:
             # A guard that DENIED is the caller's problem (400). A guard that

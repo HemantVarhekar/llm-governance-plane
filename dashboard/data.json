@@ -513,6 +513,10 @@
         "tests": 10
       },
       {
+        "file": "tests/test_guard_scope.py",
+        "tests": 7
+      },
+      {
         "file": "tests/test_classifiers.py",
         "tests": 6
       },
@@ -525,7 +529,7 @@
         "tests": 5
       }
     ],
-    "total": 174,
+    "total": 181,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [

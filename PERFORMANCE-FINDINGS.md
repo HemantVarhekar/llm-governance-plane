@@ -618,11 +618,27 @@ The system prompt is the application speaking to itself. Treating it as
 customer content means the application's own words can change whether a
 customer is served, which is both wrong and an attack surface.
 
-**What was changed, and what was not.** The demo helper stopped sending a
-system message (`demo/scenario.py`), because a real support path would carry
-a style instruction in its own task template rather than accept it from the
-caller and forward it to a safety classifier. **The gateway is unchanged and
-the defect is still present** for any caller that sends a system message.
+**What was changed first.** The demo helper stopped sending a system
+message (`demo/scenario.py`), because a real support path would carry a style
+instruction in its own task template rather than accept it from the caller and
+forward it to a safety classifier. That stopped the demo failing. It did
+nothing for any other caller, and the gateway carried the defect for another
+month.
+
+**Fixed in the gateway on 2026-12-22.** Guards now declare what they are
+allowed to see. `guardrails.py` gained `SCOPE_USER` and `SCOPE_ALL`;
+`SafetyModelGuard` takes `SCOPE_USER` and `InjectionGuard` keeps `SCOPE_ALL`.
+`main.py` builds a second string from user-role messages only and passes it as
+`user_payload`, so the safety model is asked about the complaint alone while
+the size limit, the personal-data classifier, the routing policy and the
+pattern guard all keep seeing every role. A guard that declares no scope
+defaults to `SCOPE_ALL`: narrowing is opt-in, never implicit.
+
+The trap below was the reason to be careful, so it is pinned by a test rather
+than by intention. `tests/test_guard_scope.py` asserts that the safety-scope
+guard never receives the system prompt, that the pattern guard still receives
+every role, and that an injection placed in a system message with an ordinary
+complaint in the user turn is still blocked. 179 tests pass, none regressed.
 
 **The fix, and the trap in it.** Build the safety model's payload from
 user-role content only — but keep the pattern-matching injection guard

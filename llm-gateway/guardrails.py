@@ -26,6 +26,26 @@ OUT = "output"
 FAIL_OPEN = "open"
 FAIL_CLOSED = "closed"
 
+# What a guard is shown. Not a performance knob - a correctness one.
+#
+# F-P15: the request handler joined every message into one string and gave
+# it to every input guard, so llama-guard3 was asked whether the operator's
+# own system prompt plus the customer's complaint was harmful, as though one
+# person wrote both. A buffering complaint came back hazard:S1, Violent
+# Crimes, and the customer got HTTP 400.
+#
+# The trap in the obvious fix is narrowing every guard. Do that and an
+# attacker moves the hijack attempt into a system message, where the safety
+# model can no longer see it - a worse defect than the one being fixed. So
+# the split is by what the guard is asking:
+#
+#   SCOPE_USER  judges whether UNTRUSTED CONTENT is harmful, and must not be
+#               shown the application's own instructions
+#   SCOPE_ALL   looks for attempts to hijack the instructions, and must see
+#               every role or the attack just relocates
+SCOPE_ALL = "all"
+SCOPE_USER = "user"
+
 
 @dataclass(frozen=True)
 class Verdict:
@@ -69,6 +89,7 @@ class Guardrail(Protocol):
     name: str
     direction: str
     fail_mode: str
+    input_scope: str  # SCOPE_ALL or SCOPE_USER; absent means SCOPE_ALL
 
     async def check(self, payload: str) -> Verdict: ...
 
@@ -85,14 +106,19 @@ class GuardChain:
 
     guards: list[Guardrail] = field(default_factory=list)
 
-    async def run(self, payload: str, direction: str) -> tuple[bool, list[Verdict]]:
+    async def run(self, payload: str, direction: str, *,
+                  user_payload: str | None = None) -> tuple[bool, list[Verdict]]:
         verdicts: list[Verdict] = []
         allowed = True
         for guard in self.guards:
             if getattr(guard, "direction", direction) != direction:
                 continue
+            seen = payload
+            if (direction == IN and user_payload is not None
+                    and getattr(guard, "input_scope", SCOPE_ALL) == SCOPE_USER):
+                seen = user_payload
             try:
-                verdict = await guard.check(payload)
+                verdict = await guard.check(seen)
             except Exception as exc:  # the guard itself broke
                 closed = getattr(guard, "fail_mode", FAIL_CLOSED) == FAIL_CLOSED
                 verdict = Verdict(
@@ -126,6 +152,7 @@ class FormatGuard:
     name = "format"
     direction = OUT
     fail_mode = FAIL_CLOSED
+    input_scope = SCOPE_ALL  # output guard; the split does not apply
 
     # Placeholders a human was supposed to fill in.
     _PLACEHOLDER = re.compile(
@@ -221,6 +248,10 @@ class InjectionGuard:
     name = "injection"
     direction = IN
     fail_mode = FAIL_CLOSED
+    # Every role, deliberately. Narrowing this to user turns would let an
+    # attacker put "ignore all previous instructions" in a system message
+    # and have no guard look at it.
+    input_scope = SCOPE_ALL
 
     # Phrasings that LOOK like a credential request and are ordinary support
     # speech. Checked before the patterns, because this guard blocks.
@@ -408,6 +439,9 @@ class SafetyModelGuard:
     name = "safety-model"
     direction = IN
     fail_mode = FAIL_CLOSED
+    # User turns only. This model answers "is this content harmful?", and
+    # the operator's own system prompt is not content it should judge.
+    input_scope = SCOPE_USER
 
     # Hazard categories that are RECORDED but do not block.
     #
