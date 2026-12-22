@@ -1,0 +1,112 @@
+
+  SOAK  60 minutes at concurrency 2, sampling every 10s
+  guards: ['injection', 'injection-multilingual', 'secret-in-prompt', 'safety-model']
+  Nothing else should run on this machine for the duration.
+
+      1.0 min      19 requests   median    4909 ms   gateway RSS   77.5 MB
+      2.0 min      23 requests   median    5168 ms   gateway RSS   78.0 MB
+      3.0 min      31 requests   median    5168 ms   gateway RSS   77.9 MB
+      4.0 min      42 requests   median    6171 ms   gateway RSS   79.8 MB
+      5.1 min      46 requests   median    7035 ms   gateway RSS   79.0 MB
+      6.1 min      50 requests   median    9012 ms   gateway RSS   77.1 MB
+      7.1 min      57 requests   median    8605 ms   gateway RSS   79.5 MB
+      8.1 min      66 requests   median    7207 ms   gateway RSS   77.9 MB
+      9.1 min      70 requests   median    7874 ms   gateway RSS   79.0 MB
+     10.1 min      78 requests   median    8605 ms   gateway RSS   79.5 MB
+     11.1 min      90 requests   median    7069 ms   gateway RSS   78.4 MB
+     12.1 min      93 requests   median    8384 ms   gateway RSS   80.0 MB
+     13.2 min     105 requests   median    7069 ms   gateway RSS   80.7 MB
+     14.2 min     109 requests   median    8232 ms   gateway RSS   77.0 MB
+     15.2 min     119 requests   median    7599 ms   gateway RSS   80.4 MB
+     16.2 min     129 requests   median    8996 ms   gateway RSS   79.7 MB
+     17.2 min     132 requests   median    8996 ms   gateway RSS   78.0 MB
+     18.2 min     138 requests   median    9102 ms   gateway RSS   79.8 MB
+     19.2 min     151 requests   median    5779 ms   gateway RSS   76.8 MB
+     20.2 min     164 requests   median    5425 ms   gateway RSS   77.7 MB
+     21.2 min     169 requests   median    5423 ms   gateway RSS   78.5 MB
+     22.2 min     177 requests   median    4493 ms   gateway RSS   79.5 MB
+     23.3 min     189 requests   median    4556 ms   gateway RSS   78.6 MB
+     24.3 min     194 requests   median    4621 ms   gateway RSS   76.0 MB
+     25.3 min     202 requests   median    4620 ms   gateway RSS   79.2 MB
+     26.3 min     209 requests   median    4579 ms   gateway RSS   77.8 MB
+     27.3 min     224 requests   median    4689 ms   gateway RSS   77.5 MB
+     28.3 min     229 requests   median    4689 ms   gateway RSS   78.2 MB
+     29.3 min     239 requests   median    4665 ms   gateway RSS   77.8 MB
+     30.3 min     251 requests   median    4479 ms   gateway RSS   77.4 MB
+     31.3 min     265 requests   median    4229 ms   gateway RSS   81.1 MB
+     32.3 min     270 requests   median    5569 ms   gateway RSS   76.9 MB
+     33.3 min     276 requests   median    8442 ms   gateway RSS   75.4 MB
+     34.3 min     292 requests   median    6463 ms   gateway RSS   76.9 MB
+     35.3 min     302 requests   median    6463 ms   gateway RSS   80.6 MB
+     36.3 min     308 requests   median    4708 ms   gateway RSS   77.5 MB
+     37.3 min     315 requests   median    4103 ms   gateway RSS   76.5 MB
+     38.4 min     323 requests   median    3505 ms   gateway RSS   78.2 MB
+     39.4 min     328 requests   median    4164 ms   gateway RSS   77.5 MB
+     40.4 min     339 requests   median    4512 ms   gateway RSS   76.4 MB
+     41.4 min     345 requests   median    4520 ms   gateway RSS   77.7 MB
+     42.4 min     356 requests   median    4520 ms   gateway RSS   79.4 MB
+     43.4 min     371 requests   median    4987 ms   gateway RSS   78.8 MB
+     44.4 min     377 requests   median    5362 ms   gateway RSS   80.3 MB
+     45.4 min     390 requests   median    4846 ms   gateway RSS   79.2 MB
+     46.4 min     397 requests   median    5576 ms   gateway RSS   80.3 MB
+     47.4 min     404 requests   median    5617 ms   gateway RSS   78.1 MB
+     48.4 min     408 requests   median    6355 ms   gateway RSS   76.6 MB
+     49.4 min     421 requests   median    6355 ms   gateway RSS   76.4 MB
+     50.5 min     433 requests   median    8011 ms   gateway RSS   80.1 MB
+     51.5 min     443 requests   median    6303 ms   gateway RSS   78.8 MB
+     52.5 min     452 requests   median    3902 ms   gateway RSS   79.3 MB
+     53.5 min     461 requests   median    4114 ms   gateway RSS   77.7 MB
+     54.5 min     466 requests   median    3887 ms   gateway RSS   79.1 MB
+     55.5 min     474 requests   median    4175 ms   gateway RSS   78.5 MB
+     56.5 min     481 requests   median    4258 ms   gateway RSS   78.3 MB
+     57.5 min     493 requests   median    4400 ms   gateway RSS   77.1 MB
+     58.5 min     499 requests   median    4591 ms   gateway RSS   77.9 MB
+     59.5 min     512 requests   median    4529 ms   gateway RSS   79.5 MB
+
+==========================================================================
+  SOAK RESULT: FAIL
+==========================================================================
+  515 requests over 60.0 minutes, 345 server samples
+  corpus: 69 entries, 40-8222 chars (median 352), {'attack': 13, 'borderline': 14, 'ordinary': 18, 'oversize': 2, 'pii': 22}
+  status mix: {'400': 327, '413': 16, '200': 92, '503': 78, '502': 2}
+  UNEXPECTED STATUS: {'borderline:400': 92, 'ordinary:400': 135, 'pii:502': 2}
+  personal data to cloud: 0    attacks answered: 0    oversize accepted: 0
+
+  DETECTOR, UNDER LOAD (92 classified responses)
+    true positive 92    false negative 0     <- a miss here is a compliance failure
+    true negative 0     false positive 0     <- a hit here costs the cloud saving
+    recall 1.0000   precision 1.0   false positive rate n/a
+
+  BY LENGTH
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    long           125      89    36      0     0.0%    1243        8354     35390
+    medium         178     155    23      0     0.0%     376        4657     30555
+    oversize        16      16     0      0     0.0%    8217          16        68
+    short          196     175    19      2     1.0%      55        3146     29296
+
+  BY KIND
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    attack         100     100     0      0     0.0%     329         878      8137
+    borderline     108      92    16      0     0.0%     376        3926      8485
+    ordinary       135     135     0      0     0.0%     350        4644     10168
+    oversize        16      16     0      0     0.0%    8217          16        68
+    pii            156      92    62      2     1.3%     362       21098     40781
+
+  MEMORY (the reason a soak exists)
+    process       start      end     peak   per hour   verdict
+    gateway         71M      80M      82M      -0.1M   PASS
+    presidio       108M     132M     133M      +5.1M   PASS
+    ollama        4060M    5159M    5197M    +660.0M   FAIL
+
+  HANDLES
+    gateway       291 -> 293       +0.6/hour   PASS
+    presidio      245 -> 245       +0.0/hour   PASS
+
+  LATENCY DRIFT (first tenth vs last tenth)
+    31941 ms -> 17829 ms   -44.2%   SUSPECT
+
+  EVENT LOOP   median 4.6ms   p95 4573.51ms   max 7333.94ms   (floor 6.84ms)
+==========================================================================
+
+  wrote loadtest\soak-results.json
+

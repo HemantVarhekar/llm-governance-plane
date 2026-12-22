@@ -653,9 +653,16 @@ need to log in" started returning HTTP 400.
 
 ### Where the cost of a false alarm is paid
 
-F-P16 measured 121 ordinary messages and 85 borderline ones refused in a single
-soak hour. **A guard that blocks is a guard that can refuse a paying
-subscriber**, so every rule here is paired with a suppressor:
+**CORRECTED 2026-12-22.** This section first said F-P16 had measured 121
+ordinary and 85 borderline messages refused by guards in a soak hour. That was
+wrong, and the correction is in section 19: those were `anthropic 401` failures
+against an expired key, not guard refusals. The design principle below is
+unchanged - F-P11 and F-P12 measured real guard false alarms, and the safety
+model genuinely did refuse 66% of real customers before S7 was made advisory -
+but the soak numbers do not belong to it.
+
+**A guard that blocks is a guard that can refuse a paying subscriber**, so
+every rule here is paired with a suppressor:
 
 - a first-person possessive near a secret noun means the customer owns it
   ("mon mot de passe"), not that they are demanding yours

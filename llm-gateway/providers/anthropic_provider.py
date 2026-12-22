@@ -165,10 +165,64 @@ class AnthropicProvider(ModelProvider):
             tokens_out=int(usage.get("output_tokens") or 0),
         )
 
-    async def health(self) -> bool:
-        """No free health endpoint, so report on configuration only.
+    # How long a successful auth check is trusted before it is made again.
+    # The question "is this credential still valid" changes rarely - a key is
+    # revoked or it expires - so a sweep every few seconds asking it again is
+    # waste. Long enough to cost nothing, short enough that a key revoked
+    # mid-run is noticed inside the same run.
+    _AUTH_CACHE_S = 300.0
 
-        A real outage surfaces as ProviderUnavailable during generate(), which
-        the fallback chain already handles.
+    async def health(self) -> bool:
+        """Does the credential actually WORK, not merely exist.
+
+        FOUND BY SOAK RUNS 2 AND 3, and it is the whole "correct code, stale
+        deployment" class again. This used to be:
+
+            return bool(self._api_key)
+
+        which reports healthy whenever a key is SET. The key in this machine's
+        environment was expired, so /healthz said claude was healthy,
+        loadtest/preflight.py said all providers healthy, and the gateway then
+        failed 222 of 484 requests in run 2 and 246 of 515 in run 3 with
+        `anthropic 401: invalid x-api-key`. Both runs were read as guards
+        refusing ordinary customers. They were not; they were authentication
+        failures, and the health check was the thing that should have said so.
+
+        It also quietly hollowed out the headline compliance number. Nothing
+        reached the cloud model in either run - but not because the policy
+        held it back. The provider was rejecting everything, so
+        `pii_to_cloud: 0` was true for a reason that has nothing to do with
+        governance, and the routing story those runs appear to prove was never
+        actually exercised.
+
+        GET /v1/models is the cheap check: it authenticates, it bills nothing,
+        and it answers the question the old version only assumed. A failure to
+        REACH the API is a transport problem rather than a credential one and
+        is not treated as unhealthy - the fallback chain already handles an
+        outage during generate(), and marking the provider down on a flaky
+        network would take the cloud path away for no reason.
         """
-        return bool(self._api_key)
+        import time
+
+        if not self._api_key:
+            return False
+        now = time.monotonic()
+        cached = getattr(self, "_auth_checked_at", None)
+        if cached is not None and (now - cached) < self._AUTH_CACHE_S:
+            return bool(getattr(self, "_auth_ok", True))
+        try:
+            response = await self.client().get(
+                "https://api.anthropic.com/v1/models",
+                headers={"x-api-key": self._api_key,
+                         "anthropic-version": API_VERSION},
+                timeout=10.0,
+            )
+        except (httpx.TimeoutException, httpx.TransportError):
+            # Could not ask. Not evidence the credential is bad.
+            return bool(getattr(self, "_auth_ok", True))
+        # 401 and 403 are the credential answering for itself. Anything else,
+        # including a 500 from the API, says nothing about the key.
+        ok = response.status_code not in (401, 403)
+        self._auth_ok = ok
+        self._auth_checked_at = now
+        return ok

@@ -12,6 +12,37 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-22 — health checks answer about behaviour, not configuration
+
+Reading soak run 3's ordinary-traffic refusals properly turned up that they
+were not refusals at all: `anthropic 401: invalid x-api-key`, 246 of 515, and
+222 of 484 in run 2. The cloud key is expired. `AnthropicProvider.health()`
+was `return bool(self._api_key)`, so `/healthz` and `preflight.py` reported
+every provider healthy throughout.
+
+**Decided: a health check that cannot fail is not a health check.** `health()`
+now calls `GET /v1/models` — it authenticates, bills nothing, and is cached for
+300 seconds because a credential is revoked or expires rather than flickering.
+
+**Decided: only the credential's own answer marks it unhealthy.** 401 and 403
+do; a 500, a timeout or an unreachable host do not. Those are outages, the
+fallback chain already handles them during `generate()`, and marking the
+provider down on a flaky network would remove the cloud path for no reason.
+
+**Two earlier readings were withdrawn rather than quietly amended.** Run 2's
+"121 ordinary messages refused by guards" was my own write-up and it was wrong;
+it is struck through in status.md, corrected in ARCHITECTURE.md §17, CLAUDE.md
+and README.md, and explained in F-P19. The harder admission is that
+`pii_to_cloud: 0` was hollow in both runs: true, but because the provider was
+rejecting everything rather than because the policy held.
+
+**Bought:** 10 tests, and a preflight that now says "Do not demo this gateway".
+
+**Open:** the key must be replaced before any run can exercise cloud routing.
+Every future adapter needs its health check read for the same fault.
+
+---
+
 ## 2026-12-22 — the soak records its sample plan, not only its arrivals
 
 Hemant asked mid-run how many samples the soak takes. The answer was only in
@@ -84,8 +115,10 @@ Also decided, and in the same commit:
 closest ordinary messages still served, 60 regression tests.
 
 **Open:** a language not in the lexicon is still unmatched on the way in. Multi-turn
-attacks untouched. F-P16's 121 refused ordinary messages neither widened nor
-narrowed.
+attacks untouched. The soak's "refused ordinary messages" turned out to be
+`anthropic 401` failures rather than guard refusals - see the entry above for
+2026-12-22 on the health check - so this work neither widened nor narrowed a
+guard false alarm rate that was not there.
 
 ---
 

@@ -48,11 +48,17 @@ in memory. It is not worth a rewrite and the attempt has already failed once.
 
 ## 5. A guard that blocks can refuse a paying customer
 
-F-P16 measured 121 ordinary messages and 85 borderline ones refused in one
-soak hour. So every blocking rule ships with its suppressor, and every fix
-ships with the ordinary-traffic cases that prove it did not widen the false
-alarm rate. **A fix that blocks the attack and also blocks the customer is not
-a fix.**
+F-P11 measured the safety model refusing 66% of real customers, every one for
+containing a name or an address. So every blocking rule ships with its
+suppressor, and every fix ships with the ordinary-traffic cases that prove it
+did not widen the false alarm rate. **A fix that blocks the attack and also
+blocks the customer is not a fix.**
+
+And when a refusal count looks alarming, find out WHICH component refused
+before writing it down. The soak's "ordinary messages refused" figures were
+attributed to guards for a day before anyone checked; they were authentication
+failures. One request through the live gateway, reading the actual verdict,
+settled it.
 
 ## 6. Measure before claiming, and test rather than re-read
 

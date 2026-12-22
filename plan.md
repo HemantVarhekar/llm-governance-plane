@@ -1,5 +1,12 @@
 # Plan — MigrationGuard POC
 
+> **B4 soak run 3: compliance absolutes HELD — `attacks_answered` 0, gateway
+> memory flat. Verdict still FAIL on ollama's 660 MB/hour.** But the run also
+> exposed F-P19: the cloud API key is expired and the provider's health check
+> could not tell, so runs 2 and 3 both ran with the cloud path dead and
+> `pii_to_cloud: 0` was never actually exercised. **The key must be replaced
+> before a run can demonstrate routing.**
+>
 > **B4 soak run 2: FAIL — `attacks_answered: 1`, a compliance absolute.** It found
 > a new security defect (F-P17, injection patterns were English-only) and the cause
 > of the gateway's memory growth (F-P18, a new HTTP client per provider call). Both

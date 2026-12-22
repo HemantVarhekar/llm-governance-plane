@@ -393,6 +393,20 @@ seconds of an hour** on setup alone, inside a 40-second deadline. That is the
 same deadline the answered attack squeaked under, which is why the two
 findings ship together — see F-P18.
 
+**A provider reported healthy because a key existed, and two soak runs were
+misread because of it.** `AnthropicProvider.health()` was
+`return bool(self._api_key)`. The key was expired, so `/healthz` and
+`loadtest/preflight.py` both reported every provider healthy while the gateway
+failed **222 of 484 requests in soak run 2 and 246 of 515 in run 3** with
+`anthropic 401: invalid x-api-key`. Those failures were written up as guards
+refusing ordinary customers; they were not, and all 18 ordinary and 14
+borderline corpus entries pass every pattern guard. Worse, `pii_to_cloud: 0` —
+the claim this system exists to make — was true in both runs only because the
+cloud provider was rejecting everything, so the control was never exercised.
+`health()` now authenticates. **This is the third configuration-not-behaviour
+check in the project**, and `preflight.py`, written to catch exactly that
+class, missed it because it trusted `/healthz` — see F-P19.
+
 **The control plane is saturated at concurrency 1.** Throughput is flat at
 about 3.1 per second from 1 to 16 concurrent while latency grows linearly.
 Little's law holds within 2–8% at every rung, so the plateau is real rather
@@ -430,8 +444,11 @@ Stated first, because they would be asked anyway.
   16 languages are carried; a language that is not one of them is unmatched.
   That is why the absolute claim lives in the output guard, which inspects the
   reply and therefore reads the same in every language
-- **Ollama still grows 1,072 MB an hour** and fails its threshold — 175 times
-  the gateway's own growth. `num_ctx` now bounds the KV cache the gateway asks
+- **No soak run has yet exercised cloud routing.** Runs 2 and 3 both ran
+  against an expired cloud credential, so the personal-data routing policy and
+  every cost figure that depends on it are undemonstrated by those runs
+- **Ollama still grows 660 MB an hour** and fails its threshold — down from
+  1,072 after the `num_ctx` bound, still far above the gateway's own growth. `num_ctx` now bounds the KV cache the gateway asks
   for, but the parallel-slot count is ollama's own environment and cannot be
   set from inside a request. Which setting accounts for the gigabyte is not
   yet measured

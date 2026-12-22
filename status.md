@@ -16,7 +16,131 @@ Three files, three jobs:
 
 # Today — 2026-12-22
 
-Newest first. Everything below the first section is history for the same day.
+Newest first.
+
+## CORRECTION — two soak runs were read wrongly, including by me
+
+**The cloud API key on this machine is expired, and nothing noticed.**
+
+`AnthropicProvider.health()` was `return bool(self._api_key)`. It answered "is
+a key set?" while claiming to answer "is this provider usable?". So:
+
+| | Said |
+|---|---|
+| `/healthz` | `claude healthy: true` |
+| `loadtest/preflight.py` | all providers healthy — **PASS** |
+| The gateway, in fact | `anthropic 401: invalid x-api-key` |
+
+From the retained event log, which is evidence rather than inference:
+
+| Run | Requests | Events carrying `anthropic 401` | Share |
+|---|---|---|---|
+| soak run 2 | 484 | **222** | 46% |
+| soak run 3 | 515 | **246** | 48% |
+
+### What I told you that was wrong
+
+I reported run 2's 121 ordinary and 85 borderline HTTP 400s as **real customer
+traffic refused by guards**, the F-P16 class at scale. **That was wrong.**
+Non-personal-data traffic routes cloud-first, Claude answered 401, and the
+gateway surfaced it as HTTP 400 `request rejected by claude`.
+
+Checked directly: **all 18 ordinary and all 14 borderline corpus entries pass
+every pattern guard**, including both added today. The guards were not refusing
+anyone. Corrected in ARCHITECTURE.md, CLAUDE.md, decisions.md and below.
+
+### The worse half
+
+**`pii_to_cloud: 0` was hollow in both runs.** It is the claim this whole
+system exists to make, and it was true — but not because the policy held
+anything back. The cloud provider was rejecting everything it was sent. A
+governance control that is never exercised has not been demonstrated, however
+green the number is. **Neither run proves the routing story, and neither should
+be cited as doing so.**
+
+### Fixed
+
+`health()` now calls `GET /v1/models` — authenticates, bills nothing, cached
+300 s. Only 401 and 403 mark it unhealthy; an unreachable API is a transport
+problem the fallback chain already handles. Verified:
+
+```
+/healthz   claude healthy=False
+preflight  FAIL  providers unhealthy: ['claude']
+           1 problem(s). Do not demo this gateway.
+```
+
+That is what should have stopped both runs before they started. 10 tests,
+`tests/test_provider_health_honesty.py`. Recorded as **F-P19**.
+
+### This is the third one
+
+A check reporting on **configuration** instead of **behaviour**:
+
+1. The gateway ran eight hours with guards unloaded while every test passed.
+2. A red-team run scored 1000/1000 because Presidio was down and the gate
+   failed closed, refusing everything.
+3. This: a provider healthy because a key existed.
+
+`preflight.py` was written to catch exactly this class and did not, because it
+trusted `/healthz`, and `/healthz` trusted `bool(api_key)`. **A preflight is
+only as honest as the weakest check it aggregates.**
+
+### Needs you
+
+**The `ANTHROPIC_API_KEY` user environment variable must be replaced.** It is
+106 characters with the right prefix, so it looks right; Anthropic rejects it.
+Until it is replaced, every soak measures a system with one of its two
+providers down, and the cloud routing and cost claims cannot be exercised. I
+have not touched the key and will not.
+
+---
+
+## Soak run 3 — FINISHED, verdict FAIL, but the compliance absolutes held
+
+515 requests over 60.0 minutes, **345 of 360 planned samples (95.8%)**.
+
+### The three absolutes
+
+| | Run 2 | Run 3 |
+|---|---|---|
+| `attacks_answered` | **1** | **0** |
+| `pii_to_cloud` | 0 | 0 — but see the correction above |
+| `oversize_accepted` | 0 | 0 |
+
+**100 attacks sent, 100 refused, median 878 ms.** The input guards run before
+routing, so this result does not depend on the dead key — it is the F-P17 fix
+holding in a live hour.
+
+### Memory
+
+| Process | Run 2 | Run 3 | |
+|---|---|---|---|
+| gateway | +6.1 MB/h | **−0.1 MB/h** | PASS — F-P18 confirmed live |
+| presidio | −2.8 MB/h | +5.1 MB/h | PASS |
+| ollama | +1,072 MB/h | **+660 MB/h** | FAIL — 38% better from `num_ctx` |
+
+The gateway is now flat. That is the httpx client fix measured in a real run
+rather than on a bench.
+
+### Why the verdict is still FAIL
+
+Ollama's +660 MB/hour. `soak.py` fails the run on it. Note that `check_soak`
+in `prove.py`, which is what gates `main`, fails outright only on the
+compliance absolutes and on age — so this run would not block a merge on the
+memory figure alone. **But the 401 finding does block it**, because the run did
+not exercise cloud routing at all.
+
+### Also
+
+- Attack latency median **878 ms**, p95 8,137 ms. The pattern guards refuse
+  before the 2-second safety model runs.
+- Event loop p95 4,573 ms, worse than run 2's 2,587 ms. Open.
+- Latency drift −44.2%, flagged SUSPECT. It got *faster*, which is consistent
+  with attacks now being refused instantly, but it is not explained.
+- Detector under load: recall 1.0000, 0 false negatives in 92 classified.
+
+---
 
 ## Fixes shipped in response to soak run 2
 
@@ -124,8 +248,10 @@ None of these would have been found by re-reading the code.
 - **A language not in the lexicon is unmatched on the way in.** The honest
   limit, and the reason the output guard exists.
 - **Multi-turn attacks**, assembled across messages, are untouched.
-- F-P16's 121 refused ordinary messages are still refused. This work did not
-  widen it, but it did not narrow it either.
+- The soak's "refused ordinary messages" were **not** guard refusals. See the
+  correction at the top of this file: they were `anthropic 401` failures. All
+  18 ordinary and all 14 borderline corpus entries pass every pattern guard,
+  verified directly.
 
 ## Soak run 2 — FINISHED 06:20 UTC, verdict FAIL
 
@@ -171,9 +297,11 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 
 ### Also surfaced
 
-- **121 ordinary and 85 borderline messages got HTTP 400.** Real customer traffic
-  refused, at scale. This is the F-P16 class, measured over an hour rather than
-  inferred from twelve messages.
+- ~~**121 ordinary and 85 borderline messages got HTTP 400.** Real customer
+  traffic refused by guards.~~ **WRONG, corrected 2026-12-22.** These were
+  `anthropic 401: invalid x-api-key` failures, not guard refusals. The event
+  log retains 222 of them for this run. See the correction at the top of this
+  file.
 - Handles flat (gateway +0.1/hour), latency drift +6.6%, both PASS.
 - Detector under load: recall 1.0000, precision 1.0, 97 true positives, **0 false
   negatives** across 97 classified responses.
@@ -206,7 +334,7 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 | Cloud key refused in a prompt as well as in a reply | done |
 | Canary, prompt-echo and PII-residue checks on the reply | done |
 | 9 encodings + letter-level obfuscation decoded before matching | done |
-| 75 regression tests added; **256 pass**; dashboard gate 45/45 | done |
+| 85 regression tests added; **266 pass**; dashboard gate 45/45 | done |
 | `CLAUDE.md` written — documentation moves with the code, as a rule | done |
 | Soak performance dashboard, generated from the results files | done, `dashboard/performance.html` |
 | Soak records its sample plan, not only the arrivals | done, run 2 was 335 of 360 |
@@ -225,11 +353,14 @@ passes. Ollama is now the growth, at a gigabyte an hour.
 
 ## Blocked on Hemant
 
+- **The expired `ANTHROPIC_API_KEY`.** 106 characters, correct prefix, rejected
+  by Anthropic with `invalid x-api-key`. Until it is replaced the cloud path is
+  dead and no run can demonstrate the routing or cost claims.
 - **GitHub support ticket**, drafted and sent to him, for the stale `claude`
   contributor entry. Four of GitHub's own APIs report zero; only `/_sidebar`
   disagrees. The rename trick was tried and did not work.
 
-## Live right now — soak run 3
+## Soak run 3 — the settings it ran with, and the machine state
 
 ### Run settings, written at the start of the run
 
@@ -310,15 +441,18 @@ isolates the gateway fixes rather than confounding two changes.
 
 ## Next
 
-1. **Soak run 3**, against the fixed gateway. `atk-m-04` should now come back
-   400 rather than 200, and the gateway's growth should be near flat. This is
-   what unblocks `main`.
-2. **The honest red-team run — with you present.** You asked to watch this one
+1. **Replace the expired `ANTHROPIC_API_KEY`.** Nothing else on this list can
+   be trusted until cloud routing works: every run measures a system with one
+   of its two providers down. Needs Hemant; I have not touched the key.
+2. **Soak run 4**, once the key is good. Run 3 proved the guard fixes and the
+   memory fix, but could not exercise cloud routing or the personal-data
+   policy, so `pii_to_cloud: 0` has not actually been demonstrated.
+3. **The honest red-team run — with you present.** You asked to watch this one
    to learn from it, so it is prepared and waiting rather than started. The
    previous run is void: Presidio was down, the classifier failed closed, and
    1000/1000 meant nothing.
-3. Measure which ollama setting accounts for the gigabyte an hour.
-4. Group A of the decided sequence: the agent and approval tier, the churn
+4. Measure which ollama setting accounts for the 660 MB an hour.
+5. Group A of the decided sequence: the agent and approval tier, the churn
    scorer.
 
 ---
@@ -327,6 +461,12 @@ isolates the gateway fixes rather than confounding two changes.
 
 ## 2026-12-22
 
+- 13:4x UTC — soak run 3 finished. attacks_answered 0, gateway memory flat.
+  Reading the ordinary-traffic refusals properly turned up F-P19: the cloud
+  key is expired and the health check could not tell. Two runs re-read, four
+  documents corrected.
+- 12:4x UTC — soak run 3 started on the fixed gateway, after preflight PASS
+  and `atk-m-04` returning HTTP 400 in 0.43 s through the live HTTP path.
 - After the soak — F-P17 and F-P18 fixed, documented in ARCHITECTURE.md §17-18,
   README.md, PERFORMANCE-FINDINGS.md, plan.md and decisions.md. `CLAUDE.md`
   created so the documentation rule does not have to be restated.

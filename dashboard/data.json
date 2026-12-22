@@ -513,6 +513,10 @@
         "tests": 12
       },
       {
+        "file": "tests/test_provider_health_honesty.py",
+        "tests": 10
+      },
+      {
         "file": "tests/test_routing.py",
         "tests": 10
       },
@@ -541,7 +545,7 @@
         "tests": 5
       }
     ],
-    "total": 256,
+    "total": 266,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [

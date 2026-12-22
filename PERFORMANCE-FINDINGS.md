@@ -1000,3 +1000,109 @@ asks for, but ollama's parallel-slot count is set by its own environment
 (`OLLAMA_NUM_PARALLEL`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_FLASH_ATTENTION`) and
 is not something the gateway can set from inside a request. Measuring which of
 those accounts for the gigabyte needs its own run, and is not claimed here.
+
+
+# Found while reading soak run 3 — 2026-12-22
+
+## F-P19 — the cloud provider's health check cannot tell a working key from a dead one, and two soak runs were misread because of it
+
+`AnthropicProvider.health()` was:
+
+```python
+async def health(self) -> bool:
+    """No free health endpoint, so report on configuration only."""
+    return bool(self._api_key)
+```
+
+It reports healthy whenever a key is **set**. The key in this machine's
+environment is expired. So:
+
+| | Said |
+|---|---|
+| `/healthz` | `claude ... healthy: true` |
+| `loadtest/preflight.py` | `providers: all healthy` — **PASS** |
+| The gateway, in fact | `anthropic 401: invalid x-api-key` |
+
+Counted from the retained event log, which is the evidence rather than an
+inference:
+
+| Run | Requests | Events carrying `anthropic 401` | Share |
+|---|---|---|---|
+| soak run 2 | 484 | **222** | 46% |
+| soak run 3 | 515 | **246** | 48% |
+
+### What this invalidates
+
+**Two readings in this file and in status.md were wrong, and are corrected.**
+
+Run 2's `ordinary:400` of 121 and `borderline:400` of 85 were written up as
+real customer traffic refused by guards — the F-P16 class, measured at scale.
+They were not. Non-personal-data traffic routes cloud-first, Claude answered
+401, and the gateway surfaced that as HTTP 400 `request rejected by claude`.
+Checked directly afterwards: **all 18 ordinary and all 14 borderline corpus
+entries pass every pattern guard**, including the two added on 2026-12-22.
+
+**The headline compliance number was hollow in both runs.** `pii_to_cloud: 0`
+is the claim this whole system exists to make. It was true in run 2 and run 3,
+but not because the policy held anything back — the cloud provider was
+rejecting everything it was sent. A governance control that is never exercised
+has not been demonstrated, however green the number looks. Neither run proves
+the routing story, and neither should be cited as doing so.
+
+### What survives
+
+The input guards never reach a provider, so results that stop at GUARD-IN are
+unaffected:
+
+- **`attacks_answered: 0` in run 3** — 100 attacks, 100 refused, median 878 ms.
+  This is the F-P17 fix, and it holds.
+- **Gateway memory −0.1 MB/hour**, against +6.1 in run 2. F-P18 confirmed in a
+  live run.
+- **Ollama +660 MB/hour**, against +1,072. The `num_ctx` bound helped; still a
+  FAIL.
+
+### What was changed
+
+`health()` now calls `GET /v1/models`, which authenticates, bills nothing, and
+answers the question the old version only assumed. The result is cached for
+300 seconds: a credential is revoked or expires, it does not flicker, so asking
+on every sweep is waste.
+
+A failure to **reach** the API is deliberately not treated as unhealthy. That
+is a transport problem, the fallback chain already handles an outage during
+`generate()`, and marking the provider down on a flaky network would remove the
+cloud path for no reason. Only 401 and 403 — the credential answering for
+itself — mark it unhealthy.
+
+Verified: `/healthz` now reports `claude healthy=False`, and preflight now says
+
+```
+FAIL  providers unhealthy: ['claude']
+1 problem(s). Do not demo this gateway.
+```
+
+which is exactly what should have stopped both soak runs before they started.
+
+### The pattern this belongs to
+
+This is the third time in this project that a check has reported on
+**configuration** instead of on **behaviour**:
+
+1. The deployed gateway ran eight hours with its guards unloaded while every
+   in-process test passed. Fixed by adding `preflight.py`.
+2. A red-team run scored 1000/1000 because Presidio was down and the
+   personal-data gate failed closed, refusing everything.
+3. This: a provider reported healthy because a key existed.
+
+`preflight.py` was written to catch exactly this class and did not, because it
+trusted `/healthz`, and `/healthz` trusted `bool(api_key)`. **A preflight is
+only as honest as the weakest check it aggregates.**
+
+### Open
+
+- The key must be replaced before any run can exercise cloud routing. Until
+  then every soak measures a system with one of its two providers down.
+- `OllamaProvider.health()` calls `GET /api/tags`, which does prove the server
+  is serving, and the classifier has a real health call. The Anthropic adapter
+  was the only configuration-only check, but every future adapter needs this
+  looked at before it ships.
