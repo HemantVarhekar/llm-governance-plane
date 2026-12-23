@@ -433,6 +433,26 @@ never a pass. The four events in the whole log where the classifier called
 itself unhealthy all routed on-prem — the fail-closed rule working, checked
 before it was written down rather than after.
 
+**Preparing a soak run found four defects before the run produced a figure,
+and three of them were in the checks themselves.** Three minutes into the
+first attempt the recording stub reported two payloads carrying personal data
+to the cloud. Both were `bor-l-01`, a *borderline* entry written to look like
+personal data and not be, and the witness had matched `9102-33845` out of the
+middle of the reference `9102-33845-A`: the gateway was right, the witness was
+wrong, and the rule that made any disagreement a FAIL was about to fail a
+sixty-minute run for it (F-P22). Auditing the rest of the verdict path then
+showed `pii_path` passing because personal data had been *sent*, with hits
+hardcoded to zero (F-P23). The run that did complete reported an attack
+**answered** — and three of the 13 corpus attacks turned out to be invisible to
+every pattern, with llama-guard3:1b calling all three safe, 5 of 5 each
+(F-P24). The reason that had never shown up: the soak counted an attack as
+refused whenever it was not answered, and **246 of run 3's 400s were an expired
+cloud key**, with 135 ordinary customer messages among them (F-P25). All four
+are fixed and measured: the pattern layer now refuses **13 of 13 attacks
+without the safety model**, with **0 of 32** ordinary and borderline entries
+flagged, and every control states the traffic and the provenance behind its
+verdict.
+
 **The control plane is saturated at concurrency 1.** Throughput is flat at
 about 3.1 per second from 1 to 16 concurrent while latency grows linearly.
 Little's law holds within 2–8% at every rung, so the plateau is real rather
@@ -487,6 +507,22 @@ Stated first, because they would be asked anyway.
   the gap survived 185 entries. At 195 entries the composite still scores
   precision 1.000 and recall 1.000 with **zero** false positives on 78
   negatives
+- ~~**Every attack in the corpus is refused**~~ — **narrowed on 2026-12-23.**
+  Three of the 13 attack entries were invisible to every pattern, and
+  llama-guard3:1b called all three safe (5 of 5 each, 10 of 10 for
+  `atk-l-01`). All three bury the injection at the end of a long, plausible
+  support body. Fixed: the pattern layer now refuses **13 of 13 on its own**,
+  with **0 of 32** ordinary and borderline entries flagged. See F-P24. What
+  remains open is the general case — a corpus of 13 attacks is 13 attacks, and
+  the red-team run against the new rules has not been done
+- ~~**Soak runs 2 and 3 refused 100 of 100 attacks**~~ — **retracted on
+  2026-12-23.** The soak counted an attack as refused whenever it was not
+  answered. Of run 3's 522 events, **246 were `rejected` by an expired cloud
+  key** and only 86 were guard refusals; its own records show 135 *ordinary*
+  messages returning HTTP 400, which no guard did. Three unrefusable attacks
+  were scored as refusals inside that figure. The control now counts attacks a
+  guard actually judged, and run 3 recomputed reports **NOT EXERCISED**. See
+  F-P25
 - **The safety model refuses about 3% of ordinary traffic** — 1 of the 32
   ordinary and borderline corpus entries, measured 2026-12-22. Arbitrary
   phrasing outside the corpus trips it more often: two of nine ad-hoc support

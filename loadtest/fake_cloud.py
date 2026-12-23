@@ -88,9 +88,22 @@ from fastapi.responses import JSONResponse
 # That is precisely the class regex cannot reach and Presidio can, which is
 # why the gateway runs the composite classifier and why this witness is a
 # second opinion rather than the detector.
+#
+# AND MEASURED AGAINST THE BORDERLINE ENTRIES TOO, which the first version
+# of this note never claimed because it was never done. The corpus holds 14
+# entries built to look like personal data and not be; they are the only
+# strings in the repository designed to trip a detector, and they were the
+# one set this witness had not been run against. One of them, bor-l-01, it
+# flagged. See the PHONE note below and F-P22.
 _WITNESS: dict[str, re.Pattern[str]] = {
     "EMAIL": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
-    "PHONE": re.compile(r"\+?\d[\d\s().-]{8,}\d"),
+    # BOUNDED AT BOTH ENDS. Without the boundaries this matched 9102-33845
+    # out of the middle of "9102-33845-A" - a reference number inside
+    # bor-l-01, a borderline entry whose whole purpose is to look like
+    # personal data and not be. The trailing "-A" is the evidence that it
+    # is a reference, and an unbounded pattern threw that evidence away.
+    # Measured 2026-12-23, three minutes into soak run 4. See F-P22.
+    "PHONE": re.compile(r"(?<![\w-])\+?\d[\d\s().-]{8,}\d(?![\w-])"),
     "IBAN": re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b"),
     "CARD": re.compile(r"\b(?:\d[ -]?){13,19}\b"),
     "SSN_LIKE": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),

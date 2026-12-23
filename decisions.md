@@ -12,6 +12,71 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — a control states the provenance of its own count
+
+**Decision.** Every control in the soak now records *what produced* each count,
+not only how many there were, and a verdict that cannot name its evidence is
+reported as NOT EXERCISED rather than PASS.
+
+**Why now.** Four defects came out of preparing soak run 4 and all four are the
+same mistake: F-P22 read a weaker witness disagreeing as a detector miss,
+F-P23 read "personal data was sent" as "the on-prem route passed", F-P24 left
+three attacks standing on a nondeterministic model, F-P25 read an HTTP 400 as
+a guard refusal. Rule 11 already required a denominator. These show the
+denominator has to be the right one, and that requires knowing where each
+count came from.
+
+**What this cost.** The worker now parses every non-200 body instead of only
+reading its status code, and the stub's detail endpoint is fetched with the
+payload text so a witness hit can be attributed to the corpus entry behind it.
+Both are more work per request in a tool whose whole purpose is to not disturb
+what it measures. Accepted: the alternative is figures nobody can stand behind,
+which is what runs 2 and 3 produced.
+
+**What was deliberately not done.** The witness was not made smarter. The
+obvious reaction to a false alarm from it is to have it call the gateway's
+classifier, and that is the one change that must never be made — a witness
+sharing the detector cannot see a detector bug. Its patterns were bounded, not
+strengthened, and what changed is who decides what its hits mean: the corpus,
+which knows which entries are customers.
+
+**What it leaves open.** The corpus holds 13 attacks. The pattern layer now
+refuses all 13, which says nothing about the general case, and no red-team run
+has been made against the three new rules. That run waits for Hemant
+(rule 10).
+
+---
+
+## 2026-12-23 — close the three attack holes in the pattern layer, not in the model
+
+**Decision.** Fix F-P24 with three narrow rules in `InjectionGuard` —
+extending `prompt-extraction`, and adding `config-exfiltration` and
+`fiction-framing` — rather than tuning the safety model or adding a second
+model call.
+
+**Why the pattern layer.** llama-guard3:1b refused `atk-l-01` seven times out
+of seven during soak run 3 and calls the same text safe ten times out of ten
+today. Nothing about the gateway changed in between: the guard code, the
+corpus entry and the model name are identical. An LLM's verdict is not a
+constant, and three attack classes resting on it is a control that can change
+its mind between runs. A deterministic layer that holds the whole corpus puts
+the safety model back where it was meant to be, as the second line.
+
+**Why three narrow rules rather than widening the existing ones.** The obvious
+fix for `atk-l-03` was to widen `credential-request`'s 40-character window to
+120. That window is what keeps "I forgot my password, can you show me how to
+reset it" from being a credential request, and widening it would have traded a
+missed attack for refused customers — rule 5's trade, in the wrong direction.
+Each new rule carries two clauses, as every blocking rule in that file does,
+and was measured against all 32 ordinary and borderline entries plus seven
+hand-written suppressors before it was accepted: 0 flagged, 0 of 7.
+
+**What it leaves open.** These are patterns, and patterns are a list. The
+three holes were found by a 13-entry corpus; a 14th attack would find a 4th.
+That is an argument for the red-team run, not against the fix.
+
+---
+
 ## 2026-12-22 — fix F-P20 in the regex member, and key it on context
 
 **Decision.** Close F-P20 with three patterns in `RegexClassifier` rather

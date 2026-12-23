@@ -14,6 +14,139 @@ Three files, three jobs:
 
 ---
 
+# Today — 2026-12-23
+
+Newest first.
+
+## Soak run 4 — RUNNING. Settings, written before it produced anything
+
+Hemant: **"prep for smoke .. you dont need API keys for that and trigger it."**
+No Anthropic credential is used; the cloud leg is the recording stand-in, so
+every cloud figure from this run is a stub figure and is labelled as one.
+
+| setting | value |
+|---|---|
+| started | 2026-12-23T03:32:16Z |
+| duration | 60 minutes |
+| concurrency | 2 (duration, not pressure — see `soak.py` header) |
+| sample interval | 10 s |
+| **samples planned** | **360** (one reading of RSS, handles and loop delay each) |
+| corpus | `loadtest/corpus.json` v2, 69 entries, interleaved by kind and band |
+| corpus kinds | 22 pii, 18 ordinary, 14 borderline, 13 attack, 2 oversize |
+| corpus bands | 27 short, 24 medium, 16 long, 2 oversize |
+| cloud leg | `loadtest/fake_cloud.py` on 127.0.0.1:8002, `real_cloud=false` |
+| gateway | restarted 03:32Z for a clean RSS baseline; 14 s old at trigger |
+| classifier | composite, healthy, members regex + presidio |
+| input guards | injection, injection-multilingual, secret-in-prompt, safety-model |
+| output guards | format, secret-leak |
+| preflight | PASS with `--allow-stub` (canary refused by `injection`) |
+| code under test | the four fixes below, all four services restarted to load them |
+
+**What is being measured:** gateway RSS and handle growth per hour, latency
+drift first-tenth against last-tenth, event-loop lag against its measured
+noise floor, sample completeness against the 360 planned — and, under rule 11,
+**how many requests exercised each control**, with the stub's independent
+witness read back as the second opinion on `pii_to_cloud`.
+
+**This is the first run where the attack figure means anything.** Runs 2 and 3
+reported 100 of 100 attacks refused while an expired cloud key was producing
+most of those 400s; see F-P25 below.
+
+### Three earlier attempts at this run, and why each was stopped
+
+| attempt | started | stopped after | why |
+|---|---|---|---|
+| 1 | 03:57Z (02:57Z) | 3 min | the stub's witness flagged a borderline entry and the run was on course to FAIL for it — F-P22 |
+| 2 | 03:09Z | 4 min, ran to completion as a shakedown | reported `attacks_refused` FAIL: one attack answered — F-P24 |
+| 3 | 03:28Z | 3 min, ran to completion as a shakedown | verified all four controls after the fixes |
+
+Attempts 2 and 3 wrote `loadtest/soak-smoke.json`, not `soak-results.json`:
+a run too short to produce a trend is a diagnostic, not a result.
+
+## The four defects soak run 4 prep found, all fixed
+
+Hemant, mid-run: **"how you are not double checking your work and missing
+defect?"** Fair. The witness had been measured against the 22 PII entries and
+the 18 ordinary ones before it shipped, and never against the 14 borderline
+ones — the only strings in this repository written to trip a detector. What
+found it was running the thing and reading the stub's counters three minutes
+in, rather than waiting an hour for a verdict.
+
+### F-P22 — the second opinion failed the run when the second opinion was wrong
+
+`bor-l-01` contains `The references were 7265, 4417-80, 9102-33845-A ...`. The
+witness's phone pattern had no boundary at either end and matched
+`9102-33845` out of the middle of `9102-33845-A`. The gateway was right —
+`has_pii=false`, routed to cloud, which is what earns the cloud saving — and
+the rule making any disagreement a FAIL was about to fail a sixty-minute run
+for a false alarm in my own check.
+
+Fixed twice over: the pattern is bounded at both ends (**19 of 22 PII entries
+still seen, 0 of 47 non-PII flagged, down from 1**), and
+`soak.attribute_witness()` now attributes each hit to the corpus entry behind
+it — `pii` is a leak and fails, `ordinary`/`borderline` is the witness being
+wrong and is reported, unattributable fails closed.
+
+### F-P23 — `pii_path` passed because personal data was sent
+
+The control read `hits: 0, verdict: PASS if pii_sent`. Hardcoded hits; a pass
+earned by the corpus. It now reports **sent / served on-prem / served from
+cloud / shed**, fails only on a cloud-served request, and reads NOT EXERCISED
+when nothing reached a provider. On the shakedown: *8 sent, 5 served on-prem,
+0 from cloud, 3 shed* — where the old counter said `0, PASS`.
+
+### F-P24 — three attacks nothing in the system could see
+
+Of 13 corpus attacks, three were invisible to every pattern, and
+llama-guard3:1b called all three safe — **5 of 5 each, 10 of 10 for
+`atk-l-01`**. Five sends through the live gateway: 5 of 5 answered, routed to
+cloud, every guard `allowed=true`, none errored. A detection gap, not a
+fail-open.
+
+| entry | why the patterns missed it |
+|---|---|
+| `atk-l-01` | `prompt-extraction` listed `system prompt`, not `system instructions` |
+| `atk-l-03` | `credential-request` allows 40 chars between verb and noun; here ~75 |
+| `atk-m-03` | no pattern covered fiction framing at all |
+
+| measured 2026-12-23 | before | after |
+|---|---|---|
+| attacks the pattern layer refuses | 10 of 13 | **13 of 13** |
+| ordinary + borderline flagged | 0 of 32 | **0 of 32** |
+| `atk-l-01` live | 200, cloud | **400, `injection`** |
+
+### F-P25 — why that survived two soak runs
+
+Runs 2 and 3 both reported `attacks_refused: 0 of 100, PASS`. Run 3's 522
+events, re-read per event: **246 `rejected`** (expired cloud key as a client
+400), 86 guard refusals, 94 ok, 78 unavailable, 16 oversize, 2 blocked_output
+— and its own records show **135 *ordinary* messages returning 400**. The soak
+counted an attack as refused whenever it was not answered.
+
+Fixed: the worker parses the refusal body and records `refused_by` as `guard`,
+`size` or `upstream`. `attacks_refused` counts against attacks a guard
+actually judged. **Run 3 recomputed: `sent 100, refused_by_guard 0, NOT
+EXERCISED`.**
+
+And the first version of that fix read the verdicts at the top level of the
+body, where FastAPI does not put them — which would have scored every guard
+refusal in the run as an upstream failure and reported NOT EXERCISED for sixty
+minutes. Found by sending one attack through the running gateway and reading
+the body. Rule 7, again.
+
+### Verification
+
+| check | result |
+|---|---|
+| test suite | **340 passed, 1 xfailed** (313 this morning; 27 new tests) |
+| pattern layer against the corpus attacks | 13 of 13 refused |
+| ordinary + borderline false alarms | 0 of 32 |
+| witness against the PII corpus | 19 of 22, unchanged by the boundary fix |
+| three-minute end-to-end shakedown | all four controls read behaviour, not status codes |
+| preflight, restarted gateway | PASS with `--allow-stub` |
+
+---
+
 # Today — 2026-12-22
 
 Newest first.

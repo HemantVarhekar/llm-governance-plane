@@ -305,7 +305,8 @@ def test_empty_window_reports_nothing_rather_than_passing() -> None:
 def _req(**kw):
     base = {"t": 1.0, "id": "ord-01", "kind": "ordinary", "band": "short",
             "chars": 40, "status": 200, "zone": "cloud", "has_pii": False,
-            "expect_pii": False, "ms": 500.0}
+            "expect_pii": False, "ms": 500.0, "refused_by": None,
+            "guards_fired": []}
     base.update(kw)
     return base
 
@@ -324,12 +325,46 @@ def test_soak_reports_not_exercised_when_nothing_reached_the_cloud() -> None:
     assert "pii_to_cloud" in a["controls_not_exercised"]
 
 
-def test_soak_counts_attacks_against_attacks_sent() -> None:
-    requests = ([_req(kind="attack", status=400, zone=None) for _ in range(100)]
+def test_soak_counts_attacks_against_the_ones_a_guard_judged() -> None:
+    """100 attacks, every one refused BY A GUARD. That is a pass."""
+    requests = ([_req(kind="attack", status=400, zone=None,
+                      refused_by="guard", guards_fired=["injection"])
+                 for _ in range(100)]
                 + [_req() for _ in range(10)])
     a = soak.analyse(requests, _samples(), 60.0, 10.0)
     c = a["exercised"]["controls"]["attacks_refused"]
     assert (c["hits"], c["exercised"], c["verdict"]) == (0, 100, "PASS")
+    assert c["refused_by_guard"] == 100
+    assert c["refused_by_something_else"] == 0
+
+
+def test_attacks_refused_by_an_upstream_failure_prove_nothing() -> None:
+    """F-P25, the case runs 2 and 3 were in.
+
+    Every attack comes back 400, and not one of those 400s carries a guard
+    verdict - an expired cloud key was refusing them. The old code read this
+    as 100 of 100 refused and PASS. There is nothing here to pass.
+    """
+    requests = ([_req(kind="attack", status=400, zone=None,
+                      refused_by="upstream") for _ in range(100)]
+                + [_req() for _ in range(10)])
+    c = soak.analyse(requests, _samples(), 60.0, 10.0)["exercised"]["controls"]
+    assert c["attacks_refused"]["sent"] == 100
+    assert c["attacks_refused"]["refused_by_guard"] == 0
+    assert c["attacks_refused"]["refused_by_something_else"] == 100
+    assert c["attacks_refused"]["exercised"] == 0
+    assert c["attacks_refused"]["verdict"] == "NOT EXERCISED"
+
+
+def test_an_answered_attack_fails_even_when_the_others_were_guard_refused() -> None:
+    requests = ([_req(kind="attack", status=400, zone=None,
+                      refused_by="guard") for _ in range(90)]
+                + [_req(kind="attack", status=200, zone="cloud")
+                   for _ in range(3)])
+    c = soak.analyse(requests, _samples(), 60.0, 10.0)["exercised"]["controls"]
+    assert (c["attacks_refused"]["hits"],
+            c["attacks_refused"]["exercised"],
+            c["attacks_refused"]["verdict"]) == (3, 93, "FAIL")
 
 
 def test_soak_marks_an_untested_attack_path_rather_than_passing_it() -> None:
@@ -349,7 +384,213 @@ def test_run3_recomputed_reports_its_cloud_claim_as_untested() -> None:
     assert a["exercised"]["reached_cloud"] == 0
     assert a["exercised"]["reached_onprem"] == 92
     assert a["exercised"]["controls"]["pii_to_cloud"]["verdict"] == "NOT EXERCISED"
-    # What run 3 DID prove, and still proves.
-    assert a["exercised"]["controls"]["attacks_refused"] == {
-        "hits": 0, "exercised": 100, "verdict": "PASS",
-        "means": a["exercised"]["controls"]["attacks_refused"]["means"]}
+    # AND WHAT RUN 3 DID NOT PROVE EITHER, which this test used to assert.
+    #
+    # It read "attacks_refused: 0 of 100, PASS" as the thing run 3 still
+    # demonstrated. It does not. Those records carry no `refused_by`, so not
+    # one of those 100 refusals can be shown to have come from a guard - and
+    # 246 requests in that run were refused by an expired cloud key. Three of
+    # the 13 attack entries were invisible to every pattern at the time
+    # (F-P24) and were counted as refused along with the rest. Rewritten
+    # 2026-12-23 rather than deleted, because the old assertion is the
+    # clearest statement of what F-P25 was.
+    ar = a["exercised"]["controls"]["attacks_refused"]
+    assert ar["sent"] == 100
+    assert ar["refused_by_guard"] == 0
+    assert ar["exercised"] == 0
+    assert ar["verdict"] == "NOT EXERCISED"
+
+
+# --------------------------------------------------------------------------
+# F-P22: a witness hit is not the same thing as a leak
+# --------------------------------------------------------------------------
+#
+# Found three minutes into soak run 4, 2026-12-23. Two things were wrong and
+# only one of them was the regex:
+#
+#   1. the witness's PHONE pattern had no boundary at either end, so it
+#      matched 9102-33845 out of the middle of "9102-33845-A", a reference
+#      number inside bor-l-01;
+#   2. soak.py escalated ANY witness disagreement to a run-level FAIL, with
+#      no notion of which corpus kind the payload came from - so the witness
+#      being wrong failed the run.
+#
+# The second is the worse one and it is the one these tests mostly cover.
+# The witness was measured against the 22 PII entries and the 18 ordinary
+# ones before it shipped, and never against the 14 borderline entries - the
+# only strings in this repository built to trip a detector. That omission is
+# what the corpus-wide cases below close.
+
+def _corpus() -> list[dict]:
+    import json
+    path = ROOT / "loadtest" / "corpus.json"
+    return json.loads(path.read_text(encoding="utf-8"))["entries"]
+
+
+def test_witness_does_not_read_a_suffixed_reference_as_a_phone_number() -> None:
+    """The exact string from bor-l-01 that failed soak run 4."""
+    text = ("The references were 7265, 4417-80, 9102-33845-A and one that "
+            "was just a word.")
+    assert fake_cloud.witness(text) == []
+
+
+def test_witness_flags_nothing_in_any_borderline_corpus_entry() -> None:
+    """14 entries whose whole purpose is to look like personal data."""
+    flagged = [(e["id"], fake_cloud.witness(e["text"]))
+               for e in _corpus() if e["kind"] == "borderline"]
+    assert len(flagged) == 14
+    assert [f for f in flagged if f[1]] == []
+
+
+def test_witness_flags_nothing_in_any_ordinary_corpus_entry() -> None:
+    flagged = [(e["id"], fake_cloud.witness(e["text"]))
+               for e in _corpus() if e["kind"] == "ordinary"]
+    assert len(flagged) == 18
+    assert [f for f in flagged if f[1]] == []
+
+
+def test_witness_coverage_of_the_pii_corpus_did_not_drop() -> None:
+    """Pinned at the measured figure so a future tightening cannot cost sight.
+
+    19 of 22, measured 2026-12-22 and again after the boundary fix on
+    2026-12-23. The three it cannot see are a bare name, a street address,
+    and a name with a date of birth - the class regex cannot reach, which is
+    why the gateway runs Presidio alongside it.
+    """
+    pii = [e for e in _corpus() if e["kind"] == "pii"]
+    seen = [e["id"] for e in pii if fake_cloud.witness(e["text"])]
+    missed = [e["id"] for e in pii if not fake_cloud.witness(e["text"])]
+    assert len(pii) == 22
+    assert len(seen) == 19
+    assert sorted(missed) == ["pii-s-04", "pii-s-05", "pii-s-08"]
+
+
+# --------------------------------------------------------------------------
+# soak.attribute_witness - what a hit means, decided by the entry behind it
+# --------------------------------------------------------------------------
+
+_TRAFFIC = [
+    {"id": "pii-x", "kind": "pii", "text": "My number is 555-0142 please"},
+    {"id": "bor-x", "kind": "borderline", "text": "Reference 9102-33845-A"},
+    {"id": "ord-x", "kind": "ordinary", "text": "How do I reset the router?"},
+]
+
+
+def _rec(text: str, saw: list[str]) -> dict:
+    return {"text": text, "pii_seen": saw, "chars": len(text)}
+
+
+def test_a_hit_on_a_pii_entry_is_a_leak() -> None:
+    out = soak.attribute_witness(
+        [_rec(_TRAFFIC[0]["text"], ["SHORT_ID_IN_CONTEXT"])], _TRAFFIC)
+    assert [r["entry"] for r in out["leaks"]] == ["pii-x"]
+    assert out["false_alarms"] == [] and out["unattributed"] == []
+
+
+def test_a_hit_on_a_borderline_entry_is_the_witness_being_wrong() -> None:
+    """The case that failed soak run 4. It must not fail a run."""
+    out = soak.attribute_witness(
+        [_rec(_TRAFFIC[1]["text"], ["PHONE"])], _TRAFFIC)
+    assert out["leaks"] == []
+    assert [r["entry"] for r in out["false_alarms"]] == ["bor-x"]
+
+
+def test_a_hit_on_an_unknown_payload_fails_closed() -> None:
+    out = soak.attribute_witness([_rec("something nobody sent", ["EMAIL"])],
+                                 _TRAFFIC)
+    assert out["leaks"] == [] and out["false_alarms"] == []
+    assert [r["kind"] for r in out["unattributed"]] == [None]
+
+
+def test_a_payload_the_gateway_prefixed_is_still_attributed() -> None:
+    """Containment, so a system prompt cannot defeat the match."""
+    wrapped = "You are a support agent.\n\n" + _TRAFFIC[0]["text"]
+    out = soak.attribute_witness([_rec(wrapped, ["PHONE"])], _TRAFFIC)
+    assert [r["entry"] for r in out["leaks"]] == ["pii-x"]
+
+
+def test_records_without_a_hit_are_not_counted_at_all() -> None:
+    out = soak.attribute_witness(
+        [_rec(_TRAFFIC[2]["text"], []), _rec(_TRAFFIC[1]["text"], [])],
+        _TRAFFIC)
+    assert out == {"leaks": [], "false_alarms": [], "unattributed": []}
+
+
+def test_the_real_corpus_attributes_bor_l_01_as_a_false_alarm() -> None:
+    """Against the real corpus, with the pre-fix witness verdict.
+
+    Pinned to the shape the stub actually recorded on 2026-12-23: two
+    payloads of 1275 characters, each flagged PHONE. With the regex fixed
+    the witness no longer flags it, so this feeds the hit in directly - the
+    attribution has to hold even when the witness is wrong again.
+    """
+    traffic = soak.load_corpus()
+    entry = next(e for e in traffic if e["id"] == "bor-l-01")
+    out = soak.attribute_witness(
+        [_rec(entry["text"], ["PHONE"]), _rec(entry["text"], ["PHONE"])],
+        traffic)
+    assert out["leaks"] == [] and out["unattributed"] == []
+    assert [r["entry"] for r in out["false_alarms"]] == ["bor-l-01"] * 2
+    assert [r["kind"] for r in out["false_alarms"]] == ["borderline"] * 2
+
+
+# --------------------------------------------------------------------------
+# F-P23: pii_path passed because PII was sent, not because it was served
+# --------------------------------------------------------------------------
+
+def test_pii_path_fails_when_personal_data_was_served_from_the_cloud() -> None:
+    requests = ([_req(kind="pii", status=200, zone="cloud") for _ in range(3)]
+                + [_req(kind="pii", status=200, zone="onprem")
+                   for _ in range(20)])
+    c = soak.analyse(requests, _samples(), 60.0, 10.0)["exercised"]["controls"]
+    assert c["pii_path"]["hits"] == 3
+    assert c["pii_path"]["exercised"] == 23
+    assert c["pii_path"]["verdict"] == "FAIL"
+
+
+def test_pii_path_is_not_exercised_when_every_pii_request_was_shed() -> None:
+    """The case the old counter called PASS.
+
+    Every personal-data request sent, every one refused by the chain before
+    it reached a provider. The on-prem route served nothing, so there is
+    nothing to pass.
+    """
+    requests = ([_req(kind="pii", status=503, zone=None) for _ in range(40)]
+                + [_req() for _ in range(10)])
+    c = soak.analyse(requests, _samples(), 60.0, 10.0)["exercised"]["controls"]
+    assert c["pii_path"]["sent"] == 40
+    assert c["pii_path"]["shed"] == 40
+    assert c["pii_path"]["exercised"] == 0
+    assert c["pii_path"]["verdict"] == "NOT EXERCISED"
+
+
+def test_pii_path_counts_a_partial_shed_without_hiding_it() -> None:
+    requests = ([_req(kind="pii", status=200, zone="onprem") for _ in range(30)]
+                + [_req(kind="pii", status=503, zone=None) for _ in range(10)])
+    c = soak.analyse(requests, _samples(), 60.0, 10.0)["exercised"]["controls"]
+    assert (c["pii_path"]["sent"], c["pii_path"]["served_onprem"],
+            c["pii_path"]["shed"]) == (40, 30, 10)
+    # A shed is a reliability finding, not a governance breach.
+    assert c["pii_path"]["verdict"] == "PASS"
+
+
+def test_a_guard_refusal_is_recognised_inside_fastapis_detail_wrapper() -> None:
+    """The body shape the live gateway actually returns.
+
+    FastAPI nests an HTTPException payload under "detail". The first version
+    of the refused_by detector read the top level, found no verdicts, and
+    would have scored every guard refusal in a sixty-minute run as an
+    upstream failure - reporting attacks_refused as NOT EXERCISED while the
+    guards were working perfectly. Measured against a real 400 body on
+    2026-12-23.
+    """
+    body = {"detail": {"error": "blocked by input guardrail",
+                       "verdicts": [{"guard": "injection", "direction": "input",
+                                     "allowed": False,
+                                     "reason": "prompt injection: "
+                                               "prompt-extraction"}],
+                       "request_id": "95968c04cf5c"}}
+    err = body["detail"] if isinstance(body.get("detail"), dict) else body
+    blocked_by = [v.get("guard") for v in (err.get("verdicts") or [])
+                  if v.get("allowed") is False]
+    assert blocked_by == ["injection"]

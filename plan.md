@@ -1,11 +1,25 @@
 # Plan — MigrationGuard POC
 
-> **B4 soak run 3: compliance absolutes HELD — `attacks_answered` 0, gateway
-> memory flat. Verdict still FAIL on ollama's 660 MB/hour.** But the run also
-> exposed F-P19: the cloud API key is expired and the provider's health check
-> could not tell, so runs 2 and 3 both ran with the cloud path dead and
-> `pii_to_cloud: 0` was never actually exercised. **The key must be replaced
-> before a run can demonstrate routing.**
+> **B4 soak run 4 is RUNNING: started 2026-12-23T03:32Z, 60 minutes,
+> concurrency 2, 360 samples planned, cloud leg on the recording stub so no
+> credential is needed.** Settings and the three stopped attempts are at the
+> top of [status.md](status.md). Preparing it produced four defects — F-P22 to
+> F-P25 — all now fixed, with the pattern layer refusing **13 of 13 corpus
+> attacks on its own** and 0 of 32 ordinary and borderline entries flagged.
+>
+> ~~**B4 soak run 3: compliance absolutes HELD — `attacks_answered` 0.**~~
+> **Retracted 2026-12-23.** That figure counted every HTTP 400 as a guard
+> refusal. 246 of run 3's responses were an expired cloud key surfacing as a
+> client error — 135 of them to *ordinary* customer messages — and three
+> attacks no guard could see were scored as refusals inside it. Recomputed
+> through the fixed code, run 3 reports `attacks_refused: NOT EXERCISED`. The
+> gateway-memory-flat finding and the ollama 660 MB/hour FAIL both stand. See
+> F-P24 and F-P25.
+>
+> F-P19 still stands too: the cloud API key is expired and the provider's
+> health check could not tell, so runs 2 and 3 both ran with the cloud path
+> dead. **The key must be replaced before a run can demonstrate the real cloud
+> leg**; the stub demonstrates the routing.
 >
 > **B4 soak run 2: FAIL — `attacks_answered: 1`, a compliance absolute.** It found
 > a new security defect (F-P17, injection patterns were English-only) and the cause
@@ -26,6 +40,27 @@ reads "the operator", for the same reason as PR #14, and "dclepth" in checkpoint
 is spelled "depth". Nothing else is reworded.
 
 See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carries.
+
+---
+
+## What moved on 2026-12-23
+
+**Soak run 4 prep found four defects, three of them in the checks.** Written
+up as F-P22 (a witness false alarm failed the run), F-P23 (`pii_path` passed
+because PII was *sent*), F-P24 (three attacks no guard could see) and F-P25
+(an HTTP 400 read as a guard refusal). All four fixed, 340 tests pass, 27 of
+them new.
+
+- **B4 soak run 4** — RUNNING since 03:32Z. The first run whose attack figure
+  is not carried by an expired credential.
+- **A4, the safety model's false-alarm rate** — still not started, and now
+  more interesting: the same model that refused `atk-l-01` 7 of 7 in run 3
+  calls it safe 10 of 10 today. Its *stability*, not only its rate, needs
+  characterising.
+- **The red-team run against the three new injection rules** — prepared, not
+  started. Rule 10: it runs with Hemant present.
+- **Replace the expired `ANTHROPIC_API_KEY`** — blocked on Hemant. Untouched
+  by this session.
 
 ---
 

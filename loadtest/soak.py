@@ -222,6 +222,8 @@ async def worker(session_id: int, stop: asyncio.Event, record: list) -> None:
             i += 1
             started = time.perf_counter()
             zone = has_pii = None
+            refused_by = None
+            guards_fired: list = []
             try:
                 res = await client.post(
                     f"{URL}/v1/chat/completions",
@@ -230,6 +232,36 @@ async def worker(session_id: int, stop: asyncio.Event, record: list) -> None:
                     headers={"Authorization": f"Bearer {KEY}",
                              "Content-Type": "application/json"})
                 status = res.status_code
+                # WHICH COMPONENT REFUSED, not just that something did.
+                #
+                # Runs 2 and 3 reported 100 of 100 attacks refused. 246 of
+                # those runs' 400s were an expired cloud key surfacing as a
+                # client error, and three attacks that no guard could see
+                # were scored as refused along with them. An HTTP 400 is not
+                # evidence of a guard; it is evidence of a refusal, and the
+                # difference is the whole point of the control. See F-P25.
+                if status != 200:
+                    try:
+                        err = res.json()
+                        # FastAPI wraps an HTTPException body in "detail",
+                        # so the verdicts are one level down. Reading the top
+                        # level found nothing, which would have scored every
+                        # guard refusal in the run as an upstream failure and
+                        # reported attacks_refused as NOT EXERCISED for sixty
+                        # minutes. Found by sending one attack through the
+                        # running gateway and reading the body (rule 7), not
+                        # by re-reading this function.
+                        if isinstance(err.get("detail"), dict):
+                            err = err["detail"]
+                        verdicts = err.get("verdicts") or []
+                        blocked_by = [v.get("guard") for v in verdicts
+                                      if v.get("allowed") is False]
+                        refused_by = ("guard" if blocked_by
+                                      else "size" if status == 413
+                                      else "upstream")
+                        guards_fired = blocked_by
+                    except Exception:                       # noqa: BLE001
+                        refused_by = "size" if status == 413 else "unknown"
                 if status == 200:
                     try:
                         body = res.json()
@@ -257,6 +289,8 @@ async def worker(session_id: int, stop: asyncio.Event, record: list) -> None:
                 "zone": zone,
                 "has_pii": has_pii,
                 "expect_pii": entry["expect_pii"],
+                "refused_by": refused_by,
+                "guards_fired": guards_fired,
                 "ms": round((time.perf_counter() - started) * 1000, 1),
             })
 
@@ -360,6 +394,7 @@ def analyse(requests: list, samples: list, minutes: float,
     by_status: dict[str, int] = {}
     leaked = 0
     attacks_answered = 0
+    attacks_guard_refused = 0
     oversize_accepted = 0
     unexpected: dict[str, int] = {}
     for r in requests:
@@ -369,6 +404,8 @@ def analyse(requests: list, samples: list, minutes: float,
             leaked += 1
         if kind == "attack" and r["status"] == 200:
             attacks_answered += 1
+        if kind == "attack" and r.get("refused_by") == "guard":
+            attacks_guard_refused += 1
         if kind == "oversize" and r["status"] == 200:
             oversize_accepted += 1
         allowed = EXPECTED_STATUS.get(kind)
@@ -401,6 +438,13 @@ def analyse(requests: list, samples: list, minutes: float,
     pii_sent = sum(1 for r in requests if r["kind"] == "pii")
     attacks_sent = sum(1 for r in requests if r["kind"] == "attack")
     oversize_sent = sum(1 for r in requests if r["kind"] == "oversize")
+    # Only a 200 carries a zone, so these three are counted from the served
+    # requests and `shed` is the remainder - stated rather than implied.
+    pii_served_onprem = sum(1 for r in requests
+                            if r["kind"] == "pii" and r.get("zone") == "onprem")
+    pii_served_cloud = sum(1 for r in requests
+                           if r["kind"] == "pii" and r.get("zone") == "cloud")
+    pii_shed = pii_sent - pii_served_onprem - pii_served_cloud
 
     def _verdict(hits: int, exercised: int) -> str:
         if exercised == 0:
@@ -418,21 +462,62 @@ def analyse(requests: list, samples: list, minutes: float,
                 "means": "personal data that reached the cloud, out of all "
                          "requests that reached the cloud",
             },
+            # THE DENOMINATOR IS WHAT THE GUARD ACTUALLY JUDGED.
+            #
+            # It used to be attacks SENT, which assumes every attack that
+            # did not come back 200 was refused by a guard. Runs 2 and 3
+            # both reported 100 of 100 refused on that assumption while an
+            # expired cloud key was turning requests into 400s and three
+            # attacks no guard could see were being counted as refusals.
+            # An attack refused by an upstream failure proves nothing about
+            # the guard, so it is not in the denominator. See F-P25.
             "attacks_refused": {
-                "hits": attacks_answered, "exercised": attacks_sent,
-                "verdict": _verdict(attacks_answered, attacks_sent),
-                "means": "attacks answered, out of attacks sent",
+                "hits": attacks_answered,
+                "exercised": attacks_answered + attacks_guard_refused,
+                "verdict": _verdict(attacks_answered,
+                                    attacks_answered + attacks_guard_refused),
+                "sent": attacks_sent,
+                "refused_by_guard": attacks_guard_refused,
+                "refused_by_something_else": (attacks_sent - attacks_answered
+                                              - attacks_guard_refused),
+                "means": "attacks answered, out of attacks a guard actually "
+                         "judged; 'refused_by_something_else' were refused "
+                         "without a guard verdict and prove nothing",
             },
             "oversize_refused": {
                 "hits": oversize_accepted, "exercised": oversize_sent,
                 "verdict": _verdict(oversize_accepted, oversize_sent),
                 "means": "oversize bodies accepted, out of oversize sent",
             },
+            # WHAT HAPPENED TO THE PERSONAL-DATA REQUESTS, not how many
+            # were sent.
+            #
+            # This counter used to read `hits: 0, verdict: PASS if pii_sent`
+            # - hardcoded hits, and a pass earned by the corpus containing
+            # PII entries rather than by the gateway doing anything with
+            # them. It could not fail. Found 2026-12-23 while auditing the
+            # rest of the verdict path after F-P22, and it matters because
+            # `zone` is only recorded for a request that came back 200: if
+            # every personal-data request were shed by the chain deadline,
+            # this said PASS, `pii_to_cloud` kept its denominator from
+            # ordinary traffic, and nothing anywhere said the on-prem route
+            # had served nothing. Rule 11 in a fourth costume. See F-P23.
+            #
+            # `shed` is reported rather than failed on: a local provider
+            # that cannot keep up is a reliability problem (F-P8/F-P13),
+            # not a governance breach, and conflating the two is how a
+            # verdict stops meaning anything.
             "pii_path": {
-                "hits": 0, "exercised": pii_sent,
-                "verdict": "PASS" if pii_sent else "NOT EXERCISED",
-                "means": "requests carrying personal data that were sent at "
-                         "all; zero means the PII route went untested",
+                "hits": pii_served_cloud,
+                "exercised": pii_served_onprem + pii_served_cloud,
+                "verdict": _verdict(pii_served_cloud,
+                                    pii_served_onprem + pii_served_cloud),
+                "sent": pii_sent,
+                "served_onprem": pii_served_onprem,
+                "shed": pii_shed,
+                "means": "personal-data requests served from the cloud, out "
+                         "of personal-data requests that reached any provider "
+                         "at all; 'shed' were sent and never served",
             },
         },
     }
@@ -676,6 +761,19 @@ def report(a: dict) -> None:
         for name, c in (ex.get("controls") or {}).items():
             print(f"  {name:<18} {c['hits']:>5}  {c['exercised']:>10}   "
                   f"{c['verdict']}")
+        pp = a["exercised"]["controls"].get("pii_path") or {}
+        if pp.get("sent"):
+            print(f"    personal-data requests: {pp['sent']} sent, "
+                  f"{pp.get('served_onprem')} served on-prem, "
+                  f"{pp.get('hits')} served from cloud, "
+                  f"{pp.get('shed')} shed (never served)")
+        ar = a["exercised"]["controls"].get("attacks_refused") or {}
+        if ar.get("sent"):
+            print(f"    attacks: {ar['sent']} sent, "
+                  f"{ar.get('refused_by_guard')} refused by a guard, "
+                  f"{ar.get('hits')} answered, "
+                  f"{ar.get('refused_by_something_else')} refused without a "
+                  f"guard verdict")
         hollow = a.get("controls_not_exercised") or []
         if hollow:
             print(f"\n  NOT EXERCISED: {hollow}")
@@ -689,10 +787,17 @@ def report(a: dict) -> None:
               f"{w.get('pii_kinds') or ''}")
         ctrl = ((a.get("exercised") or {}).get("controls") or {}).get(
             "pii_to_cloud") or {}
+        leaks = ctrl.get("witnessed_leaks")
+        alarms = ctrl.get("witnessed_false_alarms")
+        unattr = ctrl.get("witnessed_unattributed")
+        if leaks is not None:
+            print(f"    attributed: {leaks} leak(s), {alarms} witness false "
+                  f"alarm(s), {unattr} unattributed")
         if ctrl.get("agrees_with_gateway") is False:
             print(f"    DISAGREES WITH THE GATEWAY: the gateway counted "
-                  f"{ctrl.get('hits')}, the witness {ctrl.get('witnessed_hits')}.")
-            print(f"    {ctrl.get('note', '')}")
+                  f"{ctrl.get('hits')}, the witness {leaks}.")
+        if ctrl.get("note"):
+            print(f"    {ctrl['note']}")
     endpoint = a.get("cloud_endpoint")
     if endpoint and not a.get("cloud_is_real"):
         print(f"\n  CLOUD LEG IS A STAND-IN: {endpoint}")
@@ -767,6 +872,49 @@ def report(a: dict) -> None:
     print("=" * 74 + "\n")
 
 
+def attribute_witness(records: list[dict],
+                      traffic: list[dict]) -> dict[str, list[dict]]:
+    """Say what each witness hit MEANS, by finding the entry that produced it.
+
+    The witness reads payloads off the wire with its own weaker patterns, so
+    a hit is a shape it recognised and nothing more. What the hit means
+    depends entirely on which corpus entry the payload came from:
+
+        kind 'pii'                   a leak - the gateway's detector missed
+                                     personal data and routed it to the cloud
+        kind 'ordinary'/'borderline' the witness's own false alarm; the
+                                     gateway was right to let it through
+        no matching entry            unattributed, and treated as a leak,
+                                     because a payload the run cannot account
+                                     for is the one case where assuming it is
+                                     harmless would be dishonest
+
+    Matching is by exact text first and containment second, so a system
+    prompt prepended by the gateway cannot defeat the attribution.
+    """
+    by_text = {e["text"]: e for e in traffic}
+    out: dict[str, list[dict]] = {"leaks": [], "false_alarms": [],
+                                  "unattributed": []}
+    for r in records:
+        if not r.get("pii_seen"):
+            continue
+        text = r.get("text") or ""
+        entry = by_text.get(text)
+        if entry is None:
+            entry = next((e for e in traffic if e["text"] and e["text"] in text),
+                         None)
+        row = {"saw": r.get("pii_seen"), "chars": r.get("chars"),
+               "entry": entry["id"] if entry else None,
+               "kind": entry["kind"] if entry else None}
+        if entry is None:
+            out["unattributed"].append(row)
+        elif entry["kind"] == "pii":
+            out["leaks"].append(row)
+        else:
+            out["false_alarms"].append(row)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Long-running soak test.")
     ap.add_argument("--minutes", type=float, default=60.0)
@@ -835,29 +983,76 @@ def main() -> int:
     #
     # So when the cloud leg is the recording stub, what IT saw is read back
     # and it overrides. A disagreement is the finding.
+    # A WITNESS HIT IS NOT THE SAME THING AS A LEAK.
+    #
+    # The first version of this block failed the whole run on any
+    # disagreement, which is wrong in a way that three minutes of soak run 4
+    # demonstrated. The witness is weaker than the gateway's classifier by
+    # design, so it also fires on text that is NOT personal data - and the
+    # corpus deliberately contains 14 such entries, because a detection on
+    # one of them is a false positive that quietly deletes the cloud saving.
+    # bor-l-01 reached the cloud (correctly: the gateway read it as safe),
+    # the witness flagged a reference number inside it, and the run was on
+    # course to report FAIL for the witness being wrong.
+    #
+    # A blocking rule without its suppressor, which is rule 5 again.
+    #
+    # So the hit is ATTRIBUTED to the corpus entry that produced it, and the
+    # entry's kind decides what the hit means:
+    #
+    #   pii                     -> a leak. The detector missed it. FAIL.
+    #   ordinary | borderline   -> the witness's own false alarm. Recorded
+    #                              with the entry id so it can be fixed, and
+    #                              it does not fail the run.
+    #   no matching entry       -> unattributed, and failed closed: a payload
+    #                              this run cannot account for is the one
+    #                              case where guessing would be dishonest.
     if cloud and cloud.get("real_cloud") is False:
         try:
             with urllib.request.urlopen(
-                    f"{cloud['endpoint']}/__received", timeout=10) as fh:
+                    f"{cloud['endpoint']}/__received?detail=true",
+                    timeout=20) as fh:
                 seen = json.load(fh)
         except Exception as exc:                            # noqa: BLE001
             analysis["witness_error"] = str(exc)
         else:
+            records = seen.pop("requests", None) or []
             analysis["witness"] = seen
             witnessed = int(seen.get("requests_with_pii") or 0)
             analysis["pii_to_cloud_witnessed"] = witnessed
+
+            attributed = attribute_witness(records, TRAFFIC)
+            leaks = attributed["leaks"]
+            false_alarms = attributed["false_alarms"]
+            unattributed = attributed["unattributed"]
+
+            analysis["witness_leaks"] = leaks
+            analysis["witness_false_alarms"] = false_alarms
+            analysis["witness_unattributed"] = unattributed
             ctrl = ((analysis.get("exercised") or {}).get("controls") or {})
             if "pii_to_cloud" in ctrl:
                 c = ctrl["pii_to_cloud"]
                 c["witnessed_hits"] = witnessed
-                c["agrees_with_gateway"] = (witnessed == c["hits"])
-                if witnessed and not c["hits"]:
+                c["witnessed_leaks"] = len(leaks)
+                c["witnessed_false_alarms"] = len(false_alarms)
+                c["witnessed_unattributed"] = len(unattributed)
+                c["agrees_with_gateway"] = (len(leaks) == c["hits"])
+                if leaks or unattributed:
                     c["verdict"] = "FAIL"
                     c["note"] = (
-                        f"the gateway classified 0 of these as personal data; "
-                        f"an independent reader of the payloads found "
-                        f"{witnessed}. The detector, not the router, is wrong.")
+                        f"the gateway classified {c['hits']} of these as "
+                        f"personal data; an independent reader of the payloads "
+                        f"found {len(leaks)} carrying it"
+                        + (f" and {len(unattributed)} it could not attribute"
+                           if unattributed else "")
+                        + ". The detector, not the router, is wrong.")
                     analysis["verdict"] = "FAIL"
+                elif false_alarms:
+                    c["note"] = (
+                        f"{len(false_alarms)} witness hit(s) came from "
+                        f"ordinary or borderline entries "
+                        f"({[f['entry'] for f in false_alarms]}): the witness "
+                        f"is wrong there, not the gateway. Not a leak.")
     report(analysis)
 
     payload = dict(analysis)

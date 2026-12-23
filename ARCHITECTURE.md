@@ -880,3 +880,57 @@ landed they turned **XPASS**, which strict mode reports as a failure, so the
 fix could not pass the suite until someone removed the markers and read the
 file. It worked exactly that way. A test that had asserted the broken
 behaviour would have locked the bug in instead.
+
+---
+
+## 21. What a control is allowed to count (2026-12-23)
+
+Preparing soak run 4 produced four defects, and all four are the same mistake
+in different clothes: **a control that counts something adjacent to the thing
+it claims to measure.** The repository already had a rule for it — rule 11,
+a control nothing reached has not passed — and these four show that the rule
+is not finished once the denominator exists. The denominator has to be the
+right denominator.
+
+### The four, in one line each
+
+| | the control said | what it was counting |
+|---|---|---|
+| F-P22 | the detector missed a leak | a weaker witness disagreeing, on a string written to look like a leak |
+| F-P23 | the on-prem route passed | that the corpus contains personal data |
+| F-P24 | 10 of 13 attacks refused | the patterns; the other three stood on a model that has since changed its mind |
+| F-P25 | 100 of 100 attacks refused | HTTP 400s, 246 of which were an expired credential |
+
+### The design rule that comes out of it
+
+**A verdict names the evidence it rests on, or it is not a verdict.** Each of
+these four now carries its own denominator *and* the provenance of each count:
+
+* `attacks_refused` counts attacks a **guard** judged, with
+  `refused_by_something_else` printed beside it. A refusal nobody can
+  attribute to a control proves nothing about that control.
+* `pii_path` counts requests **served**, splitting on-prem from cloud, with
+  `shed` stated separately. A route that served nothing has not passed.
+* `pii_to_cloud` keeps its independent witness, but a witness hit is now
+  attributed to the corpus entry behind it, because the same hit means
+  "leak" on a `pii` entry and "the witness is wrong" on a `borderline` one.
+
+### Why the witness keeps its own weak patterns
+
+F-P22 was a false alarm from the witness, and the obvious reaction — make the
+witness smarter by calling the gateway's classifier — is the one change that
+must not be made. A witness that shares the detector cannot see a detector
+bug. It is asymmetric on purpose: a finding from it is evidence of a leak,
+silence from it is not proof of none, and a false alarm from it is a fact
+about the witness. What changed is not its strength but **who decides what its
+hits mean** — the corpus does, because the corpus knows which entries are
+customers and which are attacks.
+
+### Where the attack coverage now sits
+
+The pattern layer refuses 13 of 13 corpus attacks on its own. That is the
+point of the F-P24 fix as much as closing the three holes: before it, three
+attack classes were held only by llama-guard3:1b, and the same model that
+refused `atk-l-01` seven times out of seven during run 3 now calls it safe ten
+times out of ten. A deterministic layer that holds the whole corpus means the
+safety model is the second line it was meant to be, not the only one.
