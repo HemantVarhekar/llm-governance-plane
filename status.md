@@ -63,6 +63,30 @@ most of those 400s; see F-P25 below.
 Attempts 2 and 3 wrote `loadtest/soak-smoke.json`, not `soak-results.json`:
 a run too short to produce a trend is a diagnostic, not a result.
 
+## Rule 12: a 15-minute shakedown before the hour
+
+Hemant, on a voice call while run 4 was going: he had watched three 60-minute
+runs get started and stopped within minutes, and said to stop doing that —
+find the defects in a short run, then spend the hour once. Written into
+CLAUDE.md as rule 12, with the shakedown at **15 minutes**.
+
+Why that number, measured rather than picked: at concurrency 2 the gateway
+serves about 10 requests a minute and each worker needs about 69 of its own
+requests to walk the whole corpus, so a run under roughly 14 minutes never
+sends some entries. **The 4-minute shakedown never sent `atk-m-03` or
+`atk-l-03`** — it surfaced one of the three unrefusable attacks, and the other
+two came out of measuring the pattern layer against the corpus offline. Kept
+under 20 because `MIN_MINUTES_FOR_TREND` is 20, so a shakedown still reports
+TOO SHORT on trends instead of publishing a slope it cannot support.
+
+Rule 9 is unchanged: `main` still waits for a fresh 60-minute PASS.
+
+**Run 4 itself is what rule 12 asks for** — three short diagnostics, four
+defects fixed, then the hour. It is still running; at 9.2 minutes it had
+served 90 requests with gateway RSS flat at 75–78 MB.
+
+---
+
 ## The four defects soak run 4 prep found, all fixed
 
 Hemant, mid-run: **"how you are not double checking your work and missing

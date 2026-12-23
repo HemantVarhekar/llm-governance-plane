@@ -12,6 +12,40 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — a 15-minute shakedown before the hour, as a working rule
+
+**Decision.** CLAUDE.md rule 12: a 15-minute shakedown run comes before every
+full soak, and the 60-minute run is started only once what the shakedown found
+is fixed.
+
+**Whose call this was.** Hemant's, on a voice call, after watching three
+60-minute runs get started and stopped within minutes of each other: *"keep a
+subset ... find out what defects you are getting, and then run the entire soak
+test for 60 minutes at the end"*, refined in the same call to 15 to 20 minutes.
+
+**Why 15 and not 5.** It is the point where the corpus is covered. At
+concurrency 2 the gateway serves about 10 requests a minute, and each of the
+two workers needs about 69 of its own requests to walk all 69 entries, so
+under roughly 14 minutes some entries are never sent. The 4-minute shakedown
+that morning never sent `atk-m-03` or `atk-l-03` — so it found one of the
+three unrefusable attacks rather than three, and the other two were found by
+measuring the pattern layer against the corpus offline rather than by the run.
+A 5-minute shakedown would have been cheap and would have missed more.
+
+**Why under 20.** `MIN_MINUTES_FOR_TREND` is 20. A shorter run writes
+`soak-smoke.json` and reports TOO SHORT instead of a trend verdict, which is
+the honest thing for a run that cannot see a trend. Setting the shakedown at
+20 would have it start publishing slopes computed from the thinnest possible
+series.
+
+**What it does not change.** Rule 9 is untouched: `main` still takes a merge
+only after a fresh 60-minute run reports PASS. A shakedown checks that the
+setup is sound and that the controls read behaviour; memory slope, handle
+growth and latency drift need the hour, and a clean shakedown says nothing
+about any of them.
+
+---
+
 ## 2026-12-23 — a control states the provenance of its own count
 
 **Decision.** Every control in the soak now records *what produced* each count,

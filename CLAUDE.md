@@ -115,3 +115,31 @@ configuration instead of behaviour — after the gateway that ran eight hours wi
 its guards unloaded (rule 7) and the red team that scored 1000/1000 against a
 dead Presidio. `health()` returning `bool(api_key)` is the same defect in a third
 costume. A preflight is only as honest as the weakest check it aggregates.
+
+## 12. A shakedown run comes first, the hour comes last
+
+Never start a 60-minute soak to find out whether it will survive the first
+five. Run a **15-minute shakedown** first, read it, fix what it found, and
+only then start the full run.
+
+15 minutes is a measured floor, not a round number. At concurrency 2 the
+gateway serves about 10 requests a minute and each of the two workers needs
+about 69 of its own requests to walk the whole corpus, so a run shorter than
+roughly 14 minutes never sends some entries at all. The 4-minute shakedown on
+2026-12-23 never sent `atk-m-03` or `atk-l-03`, which is why it surfaced one
+of the three attacks no guard could see instead of three.
+
+Keep it under 20. `MIN_MINUTES_FOR_TREND` is 20, so a shorter run writes
+`soak-smoke.json` and reports TOO SHORT rather than a trend verdict — which is
+what a shakedown should say about trends, because it cannot see them.
+
+**What a shakedown does not do is pass.** Memory slope, handle growth, latency
+drift and sample completeness need the hour. A clean 15 minutes says the setup
+is sound and the controls read behaviour; it says nothing at all about the
+things a soak exists to measure, and rule 9 still only accepts a fresh
+60-minute run.
+
+**Why:** three runs on 2026-12-23 were started and stopped inside a few
+minutes each, one of them after the witness failed the run for a false alarm
+of its own. Hemant watched that from outside and said to stop doing it: find
+the defects cheaply, then spend the hour once.
