@@ -70,6 +70,33 @@ not, however firmly a plan was agreed.
 
 ---
 
+## Where the guard work sits relative to the original sequence (2026-12-23)
+
+Asked directly: *"as per original plan, we were doing red teaming and then
+agentic and harnessing and all that later, right? Is this the same thing which
+we are discussing right now?"* **No, and the plan should have said so already.**
+
+| | what it is | in the decided sequence? |
+|---|---|---|
+| **Red team, 1000 attacks** (B2) | a **test** — fire the corpus, score what gets through | yes, group B. Waits for him |
+| **The multi-guard layer** (below) | a **fix** — make fewer get through | **no. New work, created 2026-12-23 by F-P24** |
+| **Agent + approval tier** (A1, checkpoint 6) | the governance-of-**action** story: approval tiers for what an agent may do | yes, group A. Waits for him. `git ls-files | grep -i agent` returns **0** |
+
+So the guard layer is not the agentic work and it is not the red team. It
+exists because three of the thirteen soak-corpus attacks got past every guard
+on 2026-12-23, and it was planned the same day at his request. It was not part
+of anything agreed on 2026-12-22.
+
+**The choice this leaves, stated so it can be made rather than drifted into.**
+A1 closes a demo checkpoint that is currently empty — no agent code exists at
+all — and tells the governance-of-action story, which is a different story from
+the one this repository already tells well. The guard work deepens an area that
+is already the strongest part of the demo. Both wait for him; they do not
+compete for the same prerequisite, since A1 is pure code and needs no services
+running.
+
+---
+
 ## The multi-guard layer — plan, ordered by what is fastest to build (2026-12-23)
 
 Asked for by Hemant: a plan for the layered guard against **our current
