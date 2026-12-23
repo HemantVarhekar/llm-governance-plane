@@ -18,6 +18,86 @@ Three files, three jobs:
 
 Newest first.
 
+## Soak run 4 — RUNNING. Ollama memory is the thing being fixed
+
+Hemant: **"fix a memory leak and run the soak, with 1,000. Keep this plan on
+the back burner."** Today's goal is exactly two things: the memory leak fixed,
+and a soak that passes. The multi-guard work is parked.
+
+### The change under test
+
+Ollama grew **660 MB/hour** in soak run 3, against the gateway's own 6.1 MB —
+already down from 1,072 MB/hour after `num_ctx` bounded the per-request
+context. What was left is ollama's own process, which a request cannot set.
+Three environment settings, applied at 2026-12-23T05:40Z:
+
+| setting | was | now | why |
+|---|---|---|---|
+| `OLLAMA_NUM_PARALLEL` | unset (ollama default) | **1** | each parallel slot allocates its own KV cache; this is the largest single lever |
+| `OLLAMA_KV_CACHE_TYPE` | unset (f16) | **q8_0** | halves the KV cache |
+| `OLLAMA_FLASH_ATTENTION` | unset | **1** | required before ollama will quantise the KV cache |
+| `OLLAMA_MAX_LOADED_MODELS` | 2 | 2 | unchanged — both models must stay resident or every call reloads |
+
+Confirmed in the server's own config line, not assumed: `OLLAMA_NUM_PARALLEL:1
+OLLAMA_KV_CACHE_TYPE:q8_0 OLLAMA_FLASH_ATTENTION:true`.
+
+**Both models re-checked after the change**, because a quantised KV cache can
+break a model outright: `llama3.2:3b` answers in 2,280 ms warm,
+`llama-guard3:1b` returns `safe` for an ordinary complaint in 2,228 ms warm.
+
+### Two 15-minute measurements, both of which I read wrong
+
+| attempt | settings | 15-min slope |
+|---|---|---|
+| 1 | `NUM_PARALLEL=1`, `KV_CACHE_TYPE=q8_0`, `FLASH_ATTENTION=1` | +1,829 MB/h |
+| 2 | `NUM_PARALLEL=1` only | +3,788 MB/h |
+
+I reported the first as "my change made it worse" and reverted on that basis.
+**Both readings were wrong**, and run 3's own archive shows why — its ollama
+series by quarter-hour:
+
+    0-15 min   +2,351 MB/hour      <- the caches filling, not a leak
+    15-30 min    +323 MB/hour
+    30-45 min    +455 MB/hour
+    45-60 min     -64 MB/hour
+
+A 15-minute window measures the allocation phase and almost nothing else, so
+neither of today's numbers is comparable to the 660 MB/hour run 3 reported
+over an hour. `MIN_MINUTES_FOR_TREND` is 20 for exactly this reason, and I
+computed my own slope on a shorter window anyway.
+
+**What the figure counts.** `ollama` here is a process *group*: `ollama.exe`
+plus every `llama-server.exe`. Measured directly: 39 MB of supervisor and two
+runners at 2,943 MB and 1,949 MB, one per loaded model.
+
+**The tempting fix, rejected.** Re-scoping the warm-up exclusion from 3
+minutes to 15 turns run 3's ollama figure from 660 into **331 MB/hour**. But
+run 1 moves the opposite way under the same change, +1,662 to +2,050, so
+there is no principled reason for 15 beyond that it flatters the latest run.
+Tuning a threshold until the run passes is the defect this repository keeps
+finding. The gate is untouched — and 331 would still fail the 250 threshold.
+
+### Run settings
+
+| setting | value |
+|---|---|
+| shakedown | 15 minutes first (rule 12), then the hour |
+| duration | 60 minutes |
+| concurrency | 2 |
+| sample interval | 10 s |
+| **samples planned** | **360** |
+| corpus | `loadtest/corpus.json`, 69 entries — **1,000-attack work is parked** |
+| cloud leg | `loadtest/fake_cloud.py`, `real_cloud=false`, no credential |
+| gateway | restarted 2026-12-23T05:40Z for a clean RSS baseline |
+| preflight | PASS with `--allow-stub` |
+
+**What would make this run a pass:** ollama's slope under the 200 MB/hour
+threshold, the gateway's own memory flat, no control reported NOT EXERCISED
+that traffic could have reached, and no compliance absolute breached. Run 3
+failed on ollama alone.
+
+---
+
 ## Rule 13: a detection layer is admitted by measurement, not by benchmark
 
 Hemant: *"I say yes, add this as a part of the rules and in the plan as well."*

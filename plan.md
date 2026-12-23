@@ -97,6 +97,74 @@ running.
 
 ---
 
+## Agreed 2026-12-23, with a time estimate
+
+Hemant, on the call: regenerate the poster with today's numbers; **choose one
+model, not three**; fix the ollama memory leak; take the attack corpus from
+1,000 to **10,000**; implement the cascade approach; **and only then** run the
+soak. Everything else waits.
+
+### The one model: Llama Prompt Guard 2, 86M
+
+Chosen over the other two on this machine's constraints, not on a benchmark:
+
+| | why it wins here |
+|---|---|
+| **86M on mDeBERTa** | two cores and no GPU. Qwen3Guard-Gen-0.6B is ~7× larger and generative, so it answers in seconds; Granite Guardian at 2B+ would crowd the cores ollama already owns |
+| purpose-trained on **injection** | the F-P24 gap exactly — llama-guard3 answers "is this harmful?" and has no category for instruction extraction |
+| multilingual | Meta evaluated en, fr, de, hi, it, pt, es, th. Partial against the 16 tested here, and far better than a word list |
+| ~50–100 ms (estimate) | against 5,116 ms measured for the safety model. That ratio is the whole argument |
+
+Rejected: Prompt Guard 2 **22M** (English only), **Qwen3Guard** and **Granite
+Guardian** (both too large for two cores alongside ollama). One classifier, as
+he asked — three would cost more than they catch.
+
+### Estimate
+
+Every figure below is an **estimate**, not a measurement.
+
+| | step | estimate |
+|---|---|---|
+| A | Canva poster, today's numbers | done |
+| B | Choose one model | done, above |
+| C | Bound the ollama memory growth | **2–4 h**, least predictable |
+| D | Corpus 1,000 → 10,000 | 1–2 h to build, 50 min–2.5 h to run |
+| E | Prompt Guard 2 sidecar, guard class, tests | **3–4 h** + a 2–3 GB install |
+| F | Cascade with a real uncertainty band | 2–3 h, needs E |
+| G | Red team on the new corpus — **with Hemant** | ~1 h |
+| H | Fix what G finds | 1–2 h, unknown until G |
+| I | 15-min shakedown, then the 60-min soak — **with Hemant** | ~1.5 h |
+
+**Total: roughly 11–18 hours of working time, so two to three focused days.**
+Most of it is wall-clock measurement on two cores rather than typing, which is
+why it cannot be compressed much.
+
+### Three things worth saying before starting
+
+**The ollama leak is not our code.** `num_ctx` already took it from
+1,072 MB/hour to 660. What is left is ollama's own process: `OLLAMA_NUM_PARALLEL`,
+`OLLAMA_KV_CACHE_TYPE`, `OLLAMA_FLASH_ATTENTION` — environment, not request
+parameters. Each candidate setting needs a 30–45 minute measurement to judge,
+and the honest expected outcome is **"bounded and measured"**, not "fixed".
+
+**10,000 attacks from the same ~40 base ideas measures the same thing more
+slowly.** The corpus is hand-written attacks times deterministic mutations, so
+tenfold more instances is tenfold more spellings of the same forty attacks.
+Run time scales with it: 1,000 took 313 s at best and 890 s at worst, so
+10,000 is 50 minutes to 2.5 hours per run. **The coverage comes from new base
+attacks** — more classes, more languages, multi-turn — so the proposal is to
+grow the base set to roughly 150 first and mutate that to 10,000, rather than
+mutating 40 harder.
+
+**G is free and belongs before E.** Scoring the current chain costs nothing to
+build and takes about an hour. If the held-out half says the pattern layer
+already holds, Prompt Guard 2 may not be needed at all — which would remove
+the single largest item on the list. The order above follows Hemant's
+instruction; this is the one place where cheapest-first and his order differ,
+and it is his call.
+
+---
+
 ## The multi-guard layer — plan, ordered by what is fastest to build (2026-12-23)
 
 Asked for by Hemant: a plan for the layered guard against **our current

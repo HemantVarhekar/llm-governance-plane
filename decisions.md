@@ -12,6 +12,36 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — one classifier, and it is Llama Prompt Guard 2 86M
+
+**Decision.** Of the three shortlisted models, build **one**: Llama Prompt
+Guard 2 at 86M. Hemant: *"choose one model which is best as per the current
+situation."*
+
+**Why this one, on this machine.** Two cores, no GPU, and ollama already
+holding 4.3 GB. Qwen3Guard-Gen-0.6B is roughly seven times larger and
+generative, so it answers in seconds rather than milliseconds; Granite
+Guardian at 2B and up would compete with inference for the same two cores.
+Prompt Guard 2 is an encoder at 86M, it is trained on injection rather than on
+harm — which is the exact gap F-P24 exposed — and its expected 50–100 ms sits
+against the 5,116 ms measured for the safety model.
+
+**Why not three.** Each additional layer costs latency on a chain whose
+40-second deadline already sheds part of the personal-data route, and each can
+refuse a real customer. Three classifiers trained on similar objectives would
+also fail together, which is the F-P24 lesson restated.
+
+**What is given up.** Prompt Guard 2's multilingual coverage is eight
+evaluated languages against the sixteen tested here, so the lexicon still
+carries the rest. And the 22M variant, which would have been cheapest, is
+English-only and was rejected for that reason alone.
+
+**Still conditional.** Rule 13 says a layer is admitted on a score against
+this corpus. That score does not exist yet, so this decision names the
+candidate to build, not a component that has earned its place.
+
+---
+
 ## 2026-12-23 — a detection layer is admitted by local measurement, as a rule
 
 **Decision.** CLAUDE.md rule 13: another guard or model is chosen on a score
