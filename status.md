@@ -18,6 +18,80 @@ Three files, three jobs:
 
 Newest first.
 
+## Soak run 5 — RUNNING. The settings it is running under
+
+Written before the run produced anything (rule 8). Started
+**2026-12-23T08:48Z**, on Hemant's instruction to apply the cache setting and
+run the full hour.
+
+### The one thing that changed
+
+| | run 4 | run 5 |
+|---|---|---|
+| `LLAMA_ARG_CACHE_RAM` | unset — llama.cpp default **8,192 MiB per runner** | **0 — cache disabled** |
+| `OLLAMA_NUM_PARALLEL` | 1 | unset (reverted after run 4) |
+| `OLLAMA_MAX_LOADED_MODELS` | 2 | 2 |
+| `OLLAMA_KEEP_ALIVE` | 60m | 60m |
+| ollama version | 0.40.15 | 0.40.15 — **deliberately not upgraded**, see F-P29 |
+
+Everything else is run 4's, unchanged, so the memory figures compare directly.
+The runner confirms the setting itself: `prompt cache is disabled - use
+--cache-ram N to enable it`.
+
+### Why 0 and not 1024 or 512
+
+Run 4's ollama group went **4,214.8 → 5,258.0 MB: 1,043 MB of growth in the
+hour.** A ceiling only changes the measurement if the run reaches it.
+
+| cap | ceiling across two runners | reached within an hour? |
+|---|---|---|
+| 1024 | 2,147 MB | **no** — more than double the observed growth |
+| 512 | 1,074 MB | only in the final minutes |
+| **0** | none — nothing retained | **from the first request** |
+
+1024 was the value the public issue report suggested, and on this corpus it
+would have left the slope untouched and cost the hour. The latency argument
+for keeping some cache does not apply here either: the corpus is 69 entries
+with almost no shared prompt prefixes, so run 4's cache was taking evictions
+and returning almost no reuse.
+
+### Settings
+
+| | |
+|---|---|
+| duration | **60 minutes** |
+| concurrency | **2** — measures duration, not pressure |
+| sample interval | **10 s** |
+| samples expected | **360** |
+| corpus | `loadtest/corpus.json`, 69 entries — 22 personal-data, 14 borderline, 18 ordinary, 15 attack |
+| cloud leg | `loadtest/fake_cloud.py` recording stub on :8002 — **every cloud figure is a stub figure** |
+| gateway | :8000, preflight PASS, canary refused by the `injection` guard |
+| ollama group at start | **3,925.4 MB** (llama-server 2,214.9 + 1,672.3, ollama.exe 38.3) |
+| command | `python loadtest/soak.py` (all defaults) |
+
+### What is being measured
+
+Whether disabling the prompt cache brings the ollama slope under the **250
+MB/hour** FAIL gate, and whether latency drift comes back under **50%** now
+that `OLLAMA_NUM_PARALLEL=1` is reverted. Both models were warmed before the
+run so the first minutes are not model load.
+
+**Run 4 is archived at `loadtest/runs/run4/` before this run overwrites
+`soak-results.json`.**
+
+### On rule 12
+
+No 15-minute shakedown precedes this one, deliberately. Rule 12 exists so an
+hour is not spent discovering the harness is broken; run 4 completed a full 60
+minutes at 96.1% sample completeness about an hour ago, and nothing between
+then and now has changed except one environment variable on ollama, confirmed
+by the runner's own log and by preflight. A shakedown also cannot see the
+thing under test — F-P27 proved the first quarter-hour is cache fill. The early
+samples are being watched instead, and the run will be stopped early if they
+are wrong.
+
+---
+
 ## The leak has a name: an 8 GiB prompt cache nobody was bounding — and one untried lever
 
 Found after run 4 failed, by asking a narrower question: not "which Ollama
