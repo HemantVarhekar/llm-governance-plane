@@ -45,6 +45,31 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## What waits for Hemant (2026-12-23)
+
+He asked for this list in one place after an answer named only two of them.
+**Nothing here starts without him.**
+
+| | waits for | because |
+|---|---|---|
+| B2 | **Red-team run, 1000 attacks** | he is present, to learn from it (rule 10) |
+| B4 | **Soak run, 60 minutes** | he is present (rule 10); 15-min shakedown first (rule 12) |
+| A1 | **Agent + approval tier, the multi-agent setup** | checkpoint 6 — he says when it starts |
+| A2 | **Churn scorer** | checkpoint 5a — he says when it starts |
+| C1 | Containerise on Compose | held by choice, not capability |
+| C2 | Kafka + telemetry + QoE anomaly | held by choice; a broker competes with inference for two cores |
+| D1 | kind + Kyverno admission | not on this machine |
+| D2 | The Rust half | no toolchain, and about a week of scope |
+| — | **The whole layered multi-guard plan below** | planned at his request; none of it built |
+| — | The merge to `main` | rule 9: he merges, after a fresh passing soak |
+
+**And the general rule, given twice on 2026-12-23:** *"Please wait for my
+instruction before building."* Planning, measuring, research and documentation
+go ahead without asking. New production code and newly enabled components do
+not, however firmly a plan was agreed.
+
+---
+
 ## The multi-guard layer — plan, ordered by what is fastest to build (2026-12-23)
 
 Asked for by Hemant: a plan for the layered guard against **our current

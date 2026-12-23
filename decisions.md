@@ -12,6 +12,35 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — Hemant starts the work, and the list lives in one place
+
+**Decision.** `plan.md` carries a single "What waits for Hemant" table, and
+CLAUDE.md rule 10 carries the same list rather than naming two runs.
+
+**Why.** Asked what he had said he would do together apart from red teaming,
+this session answered "the soak, and nothing else" — because rule 10 names
+exactly those two and that rule was read as the whole list. He corrected it:
+the agent and multi-agent setup, the churn scorer, and the held infrastructure
+are all things he asked to be consulted on, and they have been in plan.md's
+decided sequence since 2026-12-22. Two sources, one of them partial, and the
+partial one was trusted. That is the same failure as every control defect found
+today, asked as a question instead of counted as a number.
+
+**The general rule, given twice in the same session.** *"Please wait for my
+instruction before building."* Planning, measurement, research and
+documentation proceed without asking. New production code and newly enabled
+components do not — not on a spoken suggestion, and not on an agreed plan. The
+maker-checker guard was built, measured and found useless inside one
+conversation; he wants to choose rather than be handed a finished thing.
+
+**What this costs.** Throughput, deliberately. A session that stops at the plan
+does less per hour than one that builds. Against that: today's one build on a
+spoken suggestion produced a component that blocks 0 of 13 attacks at 7 seconds
+a request, and the plan it displaced says the first two steps are free. The
+exchange is worth it.
+
+---
+
 ## 2026-12-23 — the maker-checker pair, built in the shape the objection asked for
 
 **Decision.** Build the two-small-model guard Hemant asked for, with three

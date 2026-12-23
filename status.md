@@ -92,8 +92,23 @@ comes first. That one would have refused real customers.
 ### The question he asked to be prioritised
 
 **"What have I said I will be doing together, apart from red teaming?"** —
-the **soak**, and nothing else. CLAUDE.md rule 10 covers exactly two things:
-the red team and the soak. No other run in this repository waits on him.
+~~the **soak**, and nothing else.~~ **That answer was wrong, and he corrected
+it the same hour:** *"apart from this, there are agent, multi-agent setup, and
+there are few things also on top, which I have specifically asked you to wait
+for me to suggest to do."*
+
+The right answer is the soak **and** the agent / approval tier (A1,
+checkpoint 6), the churn scorer (A2), the held infrastructure (C1, C2), the
+items not on this machine (D1, D2), and the whole layered-guard plan. The full
+list now lives in one place at the top of [plan.md](plan.md).
+
+**Why it was wrong, because the cause matters more than the answer:** CLAUDE.md
+rule 10 named exactly two runs, and I read that rule as the whole list instead
+of also reading plan.md's decided sequence, where the rest has been since
+2026-12-22. Rule 10 now carries the full table and a line telling the next
+session to read both files. This is the same failure as every control defect
+today — trusting one source that reports on part of the thing — applied to a
+question instead of a counter.
 
 ---
 

@@ -89,10 +89,35 @@ Push the branch the same day the work is done — that needs no asking. But
 reports PASS. Merging earlier skips the check the gate exists to apply.
 Hemant merges; this session does not.
 
-## 10. The red team and the soak run with Hemant present
+## 10. Hemant starts the runs, and the list is longer than two
 
-He wants to watch those runs to learn from them. Do not start a red-team run
-or a soak on your own initiative; prepare it, say it is ready, and wait.
+He wants to watch the red team and the soak to learn from them. Do not start a
+red-team run or a soak on your own initiative; prepare it, say it is ready, and
+wait.
+
+**And it is not only those two.** On 2026-12-23 this rule was read as the whole
+list and the answer given was wrong. The rest is in `plan.md`'s decided
+sequence, which this rule used to not mention:
+
+| waits for him | where |
+|---|---|
+| red-team run, 1000 attacks | B2 — he is present |
+| soak run, 60 minutes | B4 — he is present |
+| **agent + approval tier, the multi-agent setup** | A1, checkpoint 6 — he says when |
+| **churn scorer** | A2, checkpoint 5a — he says when |
+| containerise on Compose; Kafka + telemetry | C1, C2 — held by choice |
+| kind + Kyverno; the Rust half | D1, D2 — not on this machine |
+| the layered multi-guard plan, all of it | plan.md, written 2026-12-23 |
+
+So: **read plan.md's decided sequence as well as this rule** before answering
+what waits for him, or starting anything.
+
+And the general form, which he gave twice in one session: **"Please wait for my
+instruction before building."** Plan, measure, research and document freely.
+Do not turn a spoken suggestion, or even an agreed plan, into new production
+code or a newly enabled component without him saying go. The maker-checker
+guard of 2026-12-23 was built, measured and found useless inside one
+conversation; he wants to choose, not to be handed a finished thing.
 
 ## 11. A control that was never exercised has not passed
 
