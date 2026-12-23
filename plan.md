@@ -125,6 +125,11 @@ holding 4.3 GB, a 40-second chain deadline that shed 3 of 8 personal-data
 requests in a 2026-12-23 shakedown. Anything costing seconds per request on
 the input path takes its cost out of the PII route's remaining headroom.
 
+Admission is governed by **CLAUDE.md rule 13**: a layer is chosen on a
+score against this repository's corpus, ships disabled, and must be
+measured for false alarms on ordinary traffic as well as for what it
+catches. Steps 1 and 2 exist because of that rule, not in spite of it.
+
 ### Fastest first
 
 **1. Split the attack corpus into tune and holdout. (est. 1–2 hours, no new

@@ -175,6 +175,51 @@ def today() -> str:
     return m.group(1)
 
 
+def guard_plan() -> list[dict]:
+    """The layered-guard steps, in the order plan.md puts them.
+
+    Read rather than retyped: the order is a decision, and a page that keeps
+    its own copy of a decision drifts from it the first time it changes.
+    """
+    text = read("plan.md")
+    at = text.find("### Fastest first")
+    if at < 0:
+        raise ShapeError("plan.md has no '### Fastest first' section")
+    block = text[at:text.find("### Where fastest", at)]
+    steps = re.findall(r"\*\*(\d)\.\s+(.+?)\s*\((.*?)\)\*\*", block, re.S)
+    if len(steps) < 5:
+        raise ShapeError(f"only {len(steps)} guard-plan steps parsed")
+    return [{"n": n, "what": demark(w), "cost": demark(c)} for n, w, c in steps]
+
+
+def completed() -> list[dict]:
+    """Work finished, dated, from the log that already records it.
+
+    status.md is written newest-first as "# Today — <date>" blocks, and each
+    "## " heading under one is a piece of work that got done that day. That is
+    the only record of completed steps in the repository, so it is the one the
+    page reads - inventing a second list that someone would have to maintain
+    is how a status page starts lying.
+    """
+    text = read("status.md")
+    out: list[dict] = []
+    day = None
+    for line in text.splitlines():
+        m = re.match(r"^# Today — (\d{4}-\d{2}-\d{2})\s*$", line)
+        if m:
+            day = m.group(1)
+            continue
+        if line.startswith("# "):          # "# Log", "# Status" end a day
+            day = None
+            continue
+        if day and line.startswith("## "):
+            out.append({"date": day, "title": demark(line[3:])})
+    if len(out) < 5:
+        raise ShapeError(f"only {len(out)} completed steps parsed from "
+                         f"status.md - expected the '# Today — <date>' blocks")
+    return out
+
+
 def measured() -> dict:
     data = json.loads((Path(__file__).parent / "data.json")
                       .read_text(encoding="utf-8"))
@@ -182,7 +227,13 @@ def measured() -> dict:
     red = (data.get("redteam") or {}).get("runs") or []
     if not tests.get("total"):
         raise ShapeError("data.json has no tests.total - run collect.py")
-    return {"tests": int(tests["total"]),
+    cands = ((data.get("classifiers") or {}).get("candidates") or {})
+    ds = ((data.get("classifiers") or {}).get("dataset") or {})
+    if "composite" not in cands:
+        raise ShapeError("data.json has no classifiers.candidates.composite")
+    return {"pii": cands["composite"], "pii_others": cands,
+            "pii_dataset": ds,
+            "tests": int(tests["total"]),
             "collected_at": data.get("generated_at", ""),
             "redteam": [{"run": r.get("run"), "held": r.get("held"),
                          "breached": r.get("breached"),
@@ -371,9 +422,38 @@ def chain_chart() -> str:
             f'reaches a model.</div>')
 
 
+def day_bars(items: list[dict]) -> str:
+    """One bar per day, how much got finished. Newest on the right."""
+    from collections import Counter
+    per = Counter(i["date"] for i in items)
+    days = sorted(per)
+    if not days:
+        return ""
+    top = max(per.values())
+    w, gap = 46, 14
+    width = len(days) * (w + gap)
+    bars = []
+    for i, d in enumerate(days):
+        h = max(8, round(74 * per[d] / top))
+        x = i * (w + gap)
+        bars.append(
+            f'<rect x="{x}" y="{86 - h}" width="{w}" height="{h}" rx="5" '
+            f'fill="var(--done)"/>'
+            f'<text x="{x + w / 2}" y="{80 - h}" text-anchor="middle" '
+            f'font-family="ui-monospace,monospace" font-size="12" '
+            f'font-weight="700" fill="var(--fg-2)">{per[d]}</text>'
+            f'<text x="{x + w / 2}" y="102" text-anchor="middle" '
+            f'font-family="ui-monospace,monospace" font-size="9.5" '
+            f'fill="var(--fg-3)">{d[5:]}</text>')
+    return (f'<svg viewBox="0 0 {width} 108" width="{width}" height="108" '
+            f'role="img" aria-label="work finished per day">{"".join(bars)}</svg>')
+
+
 def build() -> str:
     cps = checkpoints()
     waits = waiting()
+    dones = completed()
+    gplan = guard_plan()
     decs = decisions()
     arch = architecture()
     finds = findings()
@@ -416,6 +496,47 @@ def build() -> str:
         ex.append('</table></div></details>')
     ex.append(f'''<div class="src">source: plan.md</div></div>
 
+<h2>Personal data: the thing the gateway exists to stop</h2>
+<div class="panel"><div class="row" style="gap:20px">
+  <div><span class="mono" style="font-size:2rem;font-weight:700;color:var(--done)">{m["pii"]["recall"]:.3f}</span>
+    <div class="note" style="margin-top:0">of personal data found</div></div>
+  <div><span class="mono" style="font-size:2rem;font-weight:700;color:var(--done)">{m["pii"]["precision"]:.3f}</span>
+    <div class="note" style="margin-top:0">precision &mdash; 0 false alarms on {m["pii_dataset"].get("safe", "?")} safe messages</div></div>
+  <div style="flex:1;min-width:230px" class="note">Two detectors in combination &mdash;
+  patterns for structured identifiers, a model for names and addresses &mdash;
+  measured on {m["pii_dataset"].get("total", "?")} messages,
+  {m["pii_dataset"].get("deliberately_tricky", "?")} of them written to be
+  tricky. Neither detector reaches the bar alone.</div>
+</div><div class="src">source: evals/registry.json via data.json &mdash;
+<span class="mono">python evals/gate.py</span></div></div>
+
+<h2>Completed</h2>
+<div class="panel">
+  <div class="row" style="gap:22px;align-items:flex-end">
+    <div class="scroll">{day_bars(dones)}</div>
+    <div style="flex:1;min-width:210px">
+      <div class="mono" style="font-size:1.9rem;font-weight:700;line-height:1">{len(dones)}</div>
+      <div class="note" style="margin-top:2px">pieces of work finished and
+      written up in the last {len(set(d["date"] for d in dones))} working days.
+      <strong>Not a lifetime total</strong> &mdash; everything before
+      {min(d["date"] for d in dones)} is summarised by the checkpoints below,
+      not itemised here.</div>
+    </div>
+  </div>
+  <div style="margin-top:14px">''')
+    for c in dones[:5]:
+        ex.append(f'<div class="row" style="gap:9px;padding:4px 0">'
+                  f'<span class="chip done mono">{esc(c["date"])}</span>'
+                  f'<span style="flex:1;min-width:200px;font-size:.9rem">{esc(c["title"])}</span></div>')
+    ex.append('</div>')
+    if len(dones) > 5:
+        ex.append(f'<details><summary>all {len(dones)} completed steps</summary>'
+                  '<div class="scroll"><table><tr><th>Date</th><th>What was done</th></tr>')
+        for c in dones:
+            ex.append(f'<tr><td class="mono">{esc(c["date"])}</td><td>{esc(c["title"])}</td></tr>')
+        ex.append('</table></div></details>')
+    ex.append(f'''<div class="src">source: status.md</div></div>
+
 <h2>Progress</h2>
 <div class="panel"><div class="row" style="gap:24px;align-items:center">
   <div>{donut(done + 0.5 * split, len(cps), "checkpoints")}</div>
@@ -450,8 +571,62 @@ def build() -> str:
 <div class="panel">{chain_chart()}
   <div class="src">source: config.yaml, PERFORMANCE-FINDINGS.md</div></div>
 
+<h2>Why two PII detectors and not one</h2>
+<div class="panel scroll"><table>
+  <tr><th>Detector</th><th>Recall</th><th>Precision</th><th>Median</th><th>Gate</th></tr>''']
+    for nm in ("regex", "presidio", "composite"):
+        c = m["pii_others"].get(nm)
+        if not c:
+            continue
+        ok = c.get("gate") == "PASS"
+        ar.append(f'<tr><td>{esc(nm)}</td>'
+                  f'<td class="mono">{c["recall"]:.3f}</td>'
+                  f'<td class="mono">{c["precision"]:.3f}</td>'
+                  f'<td class="mono">{c["median_latency_ms"]:g} ms</td>'
+                  f'<td><span class="chip {"done" if ok else "open"}">'
+                  f'{esc(c.get("gate"))}</span></td></tr>')
+    ar.append(f'''</table>
+  <div class="note">Thresholds are recall 0.95, precision 0.90, F1 0.92. Each
+  detector alone is BLOCKED by the gate; together they pass. Patterns find
+  structured identifiers in 0.1 ms, the model finds names and addresses in
+  222 ms, and the combination is what ships.</div>
+  <div class="src">source: evals/registry.json via data.json</div></div>
+
+<h2>Next guard layer &mdash; planned, none of it built</h2>
+<div class="panel">''')
+    for g in gplan:
+        ar.append(f'<div class="row" style="gap:10px;padding:5px 0;align-items:flex-start">'
+                  f'<span class="chip mono">{esc(g["n"])}</span>'
+                  f'<span style="flex:1;min-width:200px;font-size:.89rem">{esc(g["what"])}</span>'
+                  f'<span class="chip pend">{esc(g["cost"])}</span></div>')
+    ar.append('''<div class="note">Steps 1 and 2 are the cheapest and must come
+  first: all 1000 attacks have been visible to every guard change made here,
+  so choosing a classifier against them now would measure the tuning. Step 3
+  is done &mdash; it failed, see F-P26.</div>
+  <details><summary>the small-model shortlist, and why each is on it</summary>
+  <div class="scroll"><table>
+  <tr><th>Candidate</th><th>Size</th><th>Multilingual</th><th>On ollama</th></tr>
+  <tr><td>Llama Prompt Guard 2 86M</td><td class="mono">86M</td>
+      <td>yes &mdash; en, fr, de, hi, it, pt, es, th</td><td>no, needs a sidecar</td></tr>
+  <tr><td>Qwen3Guard-Gen-0.6B</td><td class="mono">0.6B</td>
+      <td>119 languages claimed</td><td>community GGUF only</td></tr>
+  <tr><td>Granite Guardian</td><td class="mono">2B+</td>
+      <td>explicit jailbreak check</td><td>yes</td></tr>
+  <tr><td style="color:var(--fg-3)">Llama Prompt Guard 2 22M</td>
+      <td class="mono" style="color:var(--fg-3)">22M</td>
+      <td style="color:var(--open)">English only &mdash; rejected</td>
+      <td style="color:var(--fg-3)">no</td></tr>
+  </table></div>
+  <div class="note">Chosen for failing <em>differently</em>, not for accuracy:
+  llama-guard3 answers "is this harmful?" over categories S1-S13, and no
+  category covers an attempt to extract system instructions. Nothing is
+  picked &mdash; every figure behind this table is a third-party benchmark,
+  two of them disagree, and none has run against this corpus.</div>
+  </details>
+  <div class="src">source: plan.md, status.md</div></div>
+
 <h2>Defects, newest first</h2>
-<div class="panel">''']
+<div class="panel">''')
     for f in list(reversed(finds))[:3]:
         ar.append(f'<div class="row" style="gap:9px;padding:5px 0">'
                   f'<span class="chip mono">{esc(f["id"])}</span>'

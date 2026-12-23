@@ -108,3 +108,77 @@ def test_the_checked_in_page_matches_its_sources() -> None:
     strip = lambda s: re.sub(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", "", s)
     assert strip(out.read_text(encoding="utf-8")) == strip(plan_page.build()), (
         "dashboard/plan.html is stale - rerun python dashboard/plan_page.py")
+
+
+def test_completed_work_is_read_from_the_log_that_records_it() -> None:
+    done = plan_page.completed()
+    assert len(done) >= 5
+    assert all(d["date"].count("-") == 2 and d["title"] for d in done)
+    # newest first, as status.md is written
+    assert done[0]["date"] >= done[-1]["date"]
+
+
+def test_the_completed_count_is_not_presented_as_a_lifetime_total() -> None:
+    """It covers the dated blocks in status.md, which start on 2026-12-22.
+
+    Saying "17 pieces of work finished" with no qualifier would read, to
+    somebody seeing the page for the first time, as everything ever done on
+    this project. The page says what the window is.
+    """
+    page = plan_page.build()
+    assert "Not a lifetime total" in page
+
+
+def test_the_personal_data_result_is_on_the_page_for_both_audiences() -> None:
+    """The question a CTO actually asks, and the evidence an architect wants.
+
+    It was missing from the first build: the composite classifier is the whole
+    point of the gateway and the page did not mention it.
+    """
+    page = plan_page.build()
+    assert "Personal data" in page
+    assert "Why two PII detectors" in page
+    # the measured figures, not words about them
+    assert "1.000" in page
+
+
+def test_a_missing_classifier_result_fails_the_build() -> None:
+    import json
+    from pathlib import Path
+
+    real = Path(plan_page.__file__).parent / "data.json"
+    data = json.loads(real.read_text(encoding="utf-8"))
+    del data["classifiers"]["candidates"]["composite"]
+    orig = plan_page.measured.__globals__["json"].loads
+
+    def fake(text, *a, **k):
+        return data
+
+    plan_page.measured.__globals__["json"].loads = fake
+    try:
+        with pytest.raises(plan_page.ShapeError, match="composite"):
+            plan_page.measured()
+    finally:
+        plan_page.measured.__globals__["json"].loads = orig
+
+
+def test_the_guard_plan_is_read_from_the_plan_not_retyped() -> None:
+    """The order is a decision; a page keeping its own copy drifts from it."""
+    steps = plan_page.guard_plan()
+    assert len(steps) >= 5
+    assert steps[0]["n"] == "1"
+    assert all(s["what"] and s["cost"] for s in steps)
+    page = plan_page.build()
+    for s in steps:
+        assert s["what"][:24] in page
+
+
+def test_the_shortlist_states_that_nothing_is_chosen() -> None:
+    """Rule 2: an estimate is marked as one.
+
+    Every figure behind the shortlist is a third-party benchmark on someone
+    else's corpus, and two of the sources disagree. The page must not read as
+    a recommendation.
+    """
+    page = plan_page.build()
+    assert "Nothing is" in page and "none has run against this corpus" in page

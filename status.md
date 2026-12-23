@@ -18,6 +18,24 @@ Three files, three jobs:
 
 Newest first.
 
+## Rule 13: a detection layer is admitted by measurement, not by benchmark
+
+Hemant: *"I say yes, add this as a part of the rules and in the plan as well."*
+Written into CLAUDE.md as rule 13 and referenced from the guard plan.
+
+A new guard or model is scored against **this** corpus, ships `enabled: false`,
+and is measured for what it refuses as well as what it catches. The evidence is
+two measurements from today that no benchmark would have produced: F-P24, where
+llama-guard3 called all three unrefused attacks safe because its taxonomy is
+harm and the attacks were extraction; and F-P26, where the maker-checker pair
+blocked 0 of 13 at 7 seconds a request. The pattern layer does 13 of 13 at
+~1 ms, so more patterns can beat another model.
+
+Rule 1's documentation list now also carries `dashboard/plan.html`, since the
+page is generated and a stale one is a wrong one.
+
+---
+
 ## A progress page, built from the files that govern the work
 
 Hemant asked for a page showing the plan, decisions, architectural changes and

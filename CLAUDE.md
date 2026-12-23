@@ -16,6 +16,7 @@ itself.** Not as a follow-up, not when asked, not "later".
 | `plan.md` | the plan, and what moved in it |
 | `status.md` | **today's status at the top**, dated log beneath |
 | `decisions.md` | the decision and why, newest first |
+| `dashboard/plan.html` | rebuilt — `python dashboard/plan_page.py` |
 
 "Change" includes **results**, not only code: a soak verdict, a red-team
 figure, a new defect found. Those are the things that get asked about.
@@ -168,3 +169,31 @@ things a soak exists to measure, and rule 9 still only accepts a fresh
 minutes each, one of them after the witness failed the run for a false alarm
 of its own. Hemant watched that from outside and said to stop doing it: find
 the defects cheaply, then spend the hour once.
+
+## 13. A new detection layer earns its place, it is not chosen from a benchmark
+
+Another guard, another small model, another classifier: admitted only on a
+score against **this repository's corpus**, never on a published benchmark.
+It ships `enabled: false` and stays off until it has been measured on both
+axes — what it catches that the existing layers miss, **and** how many
+ordinary and borderline messages it refuses. A layer that adds recall and
+also adds refusals has not earned its place (rule 5).
+
+**Pick layers that fail differently, not layers that are individually
+strong.** F-P24: three attacks got past every pattern *and* past
+llama-guard3:1b, which called all three safe 5 of 5 — its taxonomy is harm
+categories S1–S13 and none of them covers an attempt to extract system
+instructions. A second model answering the same question would have failed
+the same way.
+
+**And the local measurement beats the published one.** F-P26: a maker-checker
+pair on llama3.2:3b blocked **0 of 13** attacks at 7,061 ms median, and
+confirmed its one false alarm while rejecting all six true positives. No
+benchmark would have predicted that for this corpus. Meanwhile the pattern
+layer gets **13 of 13 at ~1 ms**, so more patterns can beat another model.
+
+**The ordering follows from the rule**, and is why plan.md puts the free steps
+first: split the 1000 attacks into tune and holdout, score the current chain
+against the holdout, and only then choose a component. Choosing against
+attacks the guards were already tuned on measures the tuning.
+

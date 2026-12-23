@@ -12,6 +12,34 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — a detection layer is admitted by local measurement, as a rule
+
+**Decision.** CLAUDE.md rule 13: another guard or model is chosen on a score
+against this repository's corpus, never on a published benchmark; it ships
+`enabled: false`; and it must be measured for what it refuses as well as for
+what it catches. Hemant: *"add this as a part of the rules and in the plan as
+well."*
+
+**Why it needed to be a rule rather than a habit.** Two measurements on one
+day contradicted what the published material would have predicted. F-P24: the
+safety model called all three unrefused attacks safe, because its taxonomy is
+harm and the attacks were extraction — a second model answering the same
+question fails the same way, so **layers are chosen for failing differently,
+not for being individually strong**. F-P26: the maker-checker pair blocked 0
+of 13 at 7 seconds a request and confirmed its only false alarm. Neither
+result is visible in any benchmark table.
+
+**What it rules out.** Picking Prompt Guard 2 because its F1 is good. That is
+the same error as the red team scoring 1000/1000 against a dead Presidio: a
+figure about somebody else's test read as a figure about this system.
+
+**What it costs.** Slower adoption. The shortlist has sat unbuilt all day
+because the two free steps that would make its score meaningful — the
+tune/holdout split and a score of the current chain — have not run yet. That
+is the rule working, not the rule failing.
+
+---
+
 ## 2026-12-23 — the progress page is generated, and shows no number it cannot source
 
 **Decision.** `dashboard/plan.html` is built from the governing markdown files
