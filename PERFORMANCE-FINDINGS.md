@@ -1447,3 +1447,61 @@ at about 1 ms against the maker's best of 6 of 13 at 7 seconds, so the
 component to try is a purpose-trained injection classifier (Llama Prompt Guard
 2 86M, roughly a hundredth of llama3.2:3b's size), and the guard is kept only
 because it is where such a model plugs in.
+
+---
+
+## F-P27 — ollama's memory growth is not reachable from configuration
+
+**Soak run 4, 2026-12-23, 60 minutes: ollama +867.1 MB/hour**, against a
+660 MB/hour baseline and a 250 MB/hour FAIL threshold. Every configuration
+lever has now been tried and measured:
+
+| lever | measured |
+|---|---|
+| `num_ctx` bound, inside our own request | 1,072 → **660** MB/hour. The only one that worked |
+| `KV_CACHE_TYPE=q8_0` + `FLASH_ATTENTION=1` | reverted: adds CPU conversion work and saves nothing |
+| `OLLAMA_NUM_PARALLEL=1` | **867** MB/hour. No improvement, and worse on this run |
+
+**Where the memory is.** `ollama` in these reports is a process group:
+`ollama.exe` plus every `llama-server.exe`. Measured directly during the work,
+39 MB of supervisor against runners of 2,943 MB and 1,949 MB. The growth is
+inside the runners, which are not our code, and the one lever we owned —
+bounding the context we ask for — was spent before today.
+
+**A short measurement cannot see this, which cost two wrong readings.** Two
+15-minute runs reported +1,829 and +3,788 MB/hour and were both dismissed as
+noise only after run 3's archive was re-read by quarter-hour: +2,351, +323,
++455, −64. The first quarter-hour is the caches filling. `MIN_MINUTES_FOR_TREND`
+is 20 for this reason and a shorter window was used anyway.
+
+**The shortcut was refused.** Re-scoping the warm-up exclusion from 3 minutes
+to 15 turns run 3's figure from 660 into 331, which is a better number and
+still a FAIL — but run 1 moves the opposite way under the same change, +1,662
+to +2,050, so the only argument for 15 is that it flatters the latest run.
+The gate is unchanged.
+
+**Status: open, and not closable here.** The remaining options are a different
+ollama build, fewer model calls per request — which means removing a guard, so
+no — or different hardware. The gateway's own memory is **+0.1 MB/hour over
+the same hour**, so the control plane this project is responsible for does not
+leak.
+
+---
+
+## F-P28 — the chain deadline sheds a third of the personal-data path
+
+**Soak run 4: 57 of 178 personal-data requests never served, 32%.** They are
+not errors and not refusals; they reach the 40-second chain deadline and are
+shed. The personal-data path is the slowest path by construction — it is the
+one that must stay on-prem, on a 3B model, on two CPU cores — so a fixed
+deadline falls on it hardest.
+
+This is F-P8's finding, reconfirmed by F-P13, and 32% is the worst reading so
+far against the 30.1% measured in run 1. `OLLAMA_NUM_PARALLEL=1` is the
+likeliest aggravating factor: it serialises work per model, and the same run
+failed latency drift at +54.6% against a 50% threshold.
+
+**It does not breach a compliance absolute.** A shed request is served to
+nobody, so nothing personal reaches the cloud: `pii_to_cloud` is 0 of 244 and
+the independent witness agrees. It is an availability defect on the path that
+matters most, which is a different and still serious thing.

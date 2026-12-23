@@ -1,5 +1,12 @@
 # Plan — MigrationGuard POC
 
+> **Soak run 4 finished 2026-12-23: FAIL.** Ollama +867 MB/hour against a
+> 250 threshold, and latency drift +54.6% against 50. Every control the
+> gateway owns passed with a real denominator — `pii_to_cloud` 0 of 244,
+> `attacks_refused` 0 of 109 all refused by a guard, gateway memory flat at
+> +0.1 MB/hour. **`main` stays blocked** (rule 9). The memory growth is inside
+> `llama-server` and is not reachable from configuration: see F-P27.
+>
 > **Nothing is running. The order changed on 2026-12-23:** the 1000-attack
 > red team runs first, the guards have to pass it, and only then does the soak
 > run — Hemant's call. Soak run 4 was stopped at 15.2 minutes and wrote no

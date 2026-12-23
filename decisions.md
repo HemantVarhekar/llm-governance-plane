@@ -12,6 +12,37 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — ollama's memory is reported as not fixable here, not worked around
+
+**Decision.** Record F-P27 as open and unfixable from this machine's
+configuration, rather than adjusting the gate until soak run 4 passes.
+
+**What was tried, and measured.** `num_ctx` (ours) took it 1,072 → 660
+MB/hour before today. `KV_CACHE_TYPE=q8_0` with `FLASH_ATTENTION=1` was
+reverted — on a CPU runner it adds conversion work and saves nothing.
+`OLLAMA_NUM_PARALLEL=1` gave **867 MB/hour**, no improvement. The growth is in
+`llama-server`, which this project does not own.
+
+**The specific temptation, and why it was refused.** Widening the warm-up
+exclusion from 3 to 15 minutes makes run 3 read 331 instead of 660, and would
+have been easy to justify as "excluding cache fill". Run 1 moves the other way
+under the same change. The only thing recommending 15 is that it flatters the
+newest run, and this repository has now found five checks that reported on the
+wrong thing. A sixth, authored deliberately, would be worse than all of them.
+
+**What this costs.** `main` stays blocked and the day's goal of a passing soak
+is not met. Against that: the run produced the first attack figure in this
+project's history that is not carried by an expired credential, and the first
+cloud-routing result with a real denominator since November. A forced pass
+would have thrown both away.
+
+**What would actually close it.** A different ollama build, or hardware with a
+GPU. Both are outside today. The gateway's own memory is flat at +0.1 MB/hour
+over the same hour, so the component this project is responsible for does not
+leak — and that distinction belongs in any write-up of the result.
+
+---
+
 ## 2026-12-23 — one classifier, and it is Llama Prompt Guard 2 86M
 
 **Decision.** Of the three shortlisted models, build **one**: Llama Prompt

@@ -491,6 +491,16 @@ drifted from them. It deliberately shows **no fixed-versus-open defect split**:
 no file records one reliably, and deriving it from the prose gave 1 of 26 one
 way and 8 of 26 another. See ARCHITECTURE §23.
 
+## Latest soak: run 4, 2026-12-23 — FAIL
+
+60 minutes, 573 requests, 346 of 360 planned samples. **Failed on ollama's
+memory (+867 MB/hour against a 250 threshold) and latency drift (+54.6%).**
+Everything the gateway is responsible for passed, with real denominators for
+the first time since November: `pii_to_cloud` **0 of 244 that reached the
+cloud**, `attacks_refused` **0 answered of 109 with all 109 refused by a
+guard**, detector recall **1.000** and precision **0.992** under load, and the
+gateway's own memory **flat at +0.1 MB/hour**. See F-P27 and F-P28.
+
 ## Known gaps
 
 Stated first, because they would be asked anyway.

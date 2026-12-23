@@ -18,7 +18,77 @@ Three files, three jobs:
 
 Newest first.
 
-## Soak run 4 — RUNNING. Ollama memory is the thing being fixed
+## Soak run 4 — FAIL. The memory fix did not work, and everything else passed
+
+Finished 2026-12-23, 60 minutes, 573 requests, **346 of 360 planned samples
+(96.1%)**. `loadtest/soak-results.json` now holds this run.
+
+### The verdict, in two halves
+
+**Failed on two metrics, both of them the machine rather than the governance:**
+
+| metric | result | threshold |
+|---|---|---|
+| ollama memory | **+867.1 MB/hour** | FAIL above 250 |
+| latency drift, first tenth vs last | **+54.6%** | FAIL above 50 |
+
+**Everything the gateway is responsible for passed**, and for the first time
+the figures have real denominators:
+
+| control | result |
+|---|---|
+| `pii_to_cloud` | **0 of 244** that reached the cloud — the first honest cloud-routing result since November |
+| `attacks_refused` | **0 answered of 109**, and all 109 refused **by a guard**, not by a failing credential |
+| `oversize_refused` | 0 of 18 |
+| `pii_path` | 178 sent, **121 served on-prem, 0 from cloud**, 57 shed |
+| independent witness | **0 leaks, 0 false alarms, 0 unattributed** |
+| detector under load | recall **1.0000**, precision **0.9918** (1 false positive in 366) |
+| gateway memory | **+0.1 MB/hour** — flat over the hour |
+| presidio memory | +0.9 MB/hour |
+| handles | gateway −0.3/hour, presidio +0.0/hour |
+
+The attack figure is the one to notice: **109 attacks, 109 guard refusals,
+none carried by an expired key.** That is F-P25's fix working and F-P24's
+three previously-unrefusable attacks now being caught.
+
+### The memory fix failed, plainly
+
+`OLLAMA_NUM_PARALLEL=1` produced **867 MB/hour against a 660 MB/hour
+baseline**. It did not help, and on this single run it is worse. Everything
+reachable from configuration has now been tried:
+
+| lever | result |
+|---|---|
+| `num_ctx` bound (ours, earlier) | 1,072 → 660 MB/hour. The only one that worked |
+| `KV_CACHE_TYPE=q8_0` + `FLASH_ATTENTION=1` | reverted — adds CPU conversion work, no memory saving |
+| `NUM_PARALLEL=1` | **867 MB/hour**. No help |
+
+The growth is inside `llama-server`, which is not our code, and the one lever
+we owned was spent before today. **The honest status is: not fixed, and not
+fixable from configuration on this machine.**
+
+`NUM_PARALLEL=1` is also the likeliest cause of the second failure — it
+serialises work per model, and the latency drift of +54.6% is just over the
+50% threshold. It should be reverted before the next run.
+
+### What this costs, stated plainly
+
+`main` stays blocked. Rule 9 takes a merge only after a soak passes, and this
+one did not. The work from today is correct and measured, and it is still on
+`docs/plan-and-decisions`.
+
+### The known defect this run also measured
+
+**57 of 178 personal-data requests were shed** — 32%, never served, against
+the 40-second chain deadline. F-P8 and F-P13's class, and the worst reading of
+it so far. The personal-data path is the slowest path and the deadline falls
+on it hardest. Separately, **8 of 118 borderline messages came back HTTP 400**
+from the safety model: ordinary-looking traffic refused, F-P11's class, at
+about 7%.
+
+---
+
+## Soak run 4 — the settings it ran under
 
 Hemant: **"fix a memory leak and run the soak, with 1,000. Keep this plan on
 the back burner."** Today's goal is exactly two things: the memory leak fixed,
