@@ -1097,3 +1097,65 @@ page.
 **Drift gate.** `python dashboard/plan_page.py --check` rebuilds from the
 sources and fails if the checked-in page differs, ignoring only the build
 clock. The same check runs as a test.
+
+
+---
+
+## 24. The engine under the engine (2026-12-23)
+
+**The decision: treat `llama-server` as a configurable component in its own
+right, not as an implementation detail of ollama.**
+
+For six weeks this repository's model of the on-prem leg had two layers — our
+gateway, and "ollama". Section 10 placed ollama on the host, outside
+Kubernetes, and said why. Section 12 budgeted its memory. Neither said what
+ollama actually *is*, which is a supervisor that spawns one `llama-server`
+child per loaded model and passes its environment through to it. The weights,
+the KV cache, the prompt cache and the CPU all live in the child.
+
+That gap was not academic. Four memory levers were tried across three soak
+runs, all four of them ollama's (`OLLAMA_NUM_PARALLEL`, `OLLAMA_KV_CACHE_TYPE`,
+`OLLAMA_FLASH_ATTENTION`, `OLLAMA_MAX_LOADED_MODELS`) plus `num_ctx` inside our
+own request, and the conclusion written down was that configuration was
+exhausted. The child process had never been asked. It answers on load:
+
+```
+srv load_model: prompt cache is enabled, size limit: 8192 MiB
+srv       init: idle slots will be saved to prompt cache upon starting a new task
+```
+
+**8,192 MiB per child, two children, 16 GiB unbounded by anything here.**
+
+**The architectural consequence, which outlives this defect.** A component
+reached over HTTP still has a configuration surface, and that surface is not
+the surface of whatever launches it. Where the gateway delegates to a process
+it did not write, the design has to name *both* layers — what we send over the
+wire, and what the far end was started with — because only the second explains
+memory, and the first is the only one an API makes visible. `/healthz` reports
+the provider's base URL and model; it cannot report that the runner behind that
+URL is holding 8 GiB of cache, and no amount of adapter design would let it.
+
+**Why this is not fixed in `config.yaml`.** `LLAMA_ARG_CACHE_RAM` is not ours
+to set from a provider block: it is read by a process ollama spawns, from the
+environment ollama was itself started with. It belongs with the other
+process-launch settings — the Compose file and the run scripts — which is the
+same boundary section 10 drew when it put ollama outside the cluster. Putting
+it in `config.yaml` would imply the gateway controls something it does not.
+
+**What this says about the swap question.** The adapter in
+`providers/ollama_provider.py` speaks ollama's native `/api/chat`, not an
+OpenAI-compatible endpoint, so no base-URL change substitutes another engine.
+What makes an engine swap cheap is one level up: `factory.py` dispatches on a
+`type:` string through a builder registry, `ModelProvider` has exactly one
+abstract method, and every consumer — router, policy, guards — names providers
+by config name rather than by vendor. The cost of a new engine is one adapter,
+one registry line and one config block.
+
+**And one trap that the swap would spring.** `sysmetrics.default_groups()`
+identifies the ollama process group by name prefix *and* `exe_contains="ollama"`.
+A llama.cpp server run on its own would match the name and fail the path check,
+be excluded from the group, and make the soak report ollama memory as a clean
+zero. By rule 11 that is a control with a zero denominator, which is NOT
+EXERCISED and never a pass — so the matcher has to widen in the same commit as
+any engine change, or the next run reports that the leak was cured when it was
+only hidden from the sampler.

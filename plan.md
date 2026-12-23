@@ -5,7 +5,16 @@
 > gateway owns passed with a real denominator — `pii_to_cloud` 0 of 244,
 > `attacks_refused` 0 of 109 all refused by a guard, gateway memory flat at
 > +0.1 MB/hour. **`main` stays blocked** (rule 9). The memory growth is inside
-> `llama-server` and is not reachable from configuration: see F-P27.
+> `llama-server`: see F-P27.
+>
+> **Located after the run (F-P29).** `llama-server` holds an **8,192 MiB prompt
+> cache per runner**, two runners resident, which nothing here was bounding.
+> `LLAMA_ARG_CACHE_RAM` is llama.cpp's own variable, and setting it to 512 was
+> measured on this host to move the runner's reported limit to 512 MiB. That
+> bounds the ceiling; **whether it moves the 60-minute slope under 250 MB/hour
+> is unmeasured, and only a run answers it.** Upgrading does not help — 0.40.15
+> here against 0.40.25, and no release in that range fixes runner cache growth.
+> Nothing has been applied for a run: rule 10, Hemant starts them.
 >
 > **Nothing is running. The order changed on 2026-12-23:** the 1000-attack
 > red team runs first, the guards have to pass it, and only then does the soak

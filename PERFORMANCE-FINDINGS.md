@@ -1453,14 +1453,20 @@ because it is where such a model plugs in.
 ## F-P27 — ollama's memory growth is not reachable from configuration
 
 **Soak run 4, 2026-12-23, 60 minutes: ollama +867.1 MB/hour**, against a
-660 MB/hour baseline and a 250 MB/hour FAIL threshold. Every configuration
-lever has now been tried and measured:
+660 MB/hour baseline and a 250 MB/hour FAIL threshold.
+
+**This finding first claimed that every configuration lever had been tried.
+That claim was wrong and is corrected by F-P29.** Every lever *Ollama* exposes
+had been tried. The process that grows is `llama-server`, which reads
+*llama.cpp's* own environment variables, and one of them bounds an 8 GiB
+per-runner prompt cache that nothing in our configuration was bounding.
 
 | lever | measured |
 |---|---|
 | `num_ctx` bound, inside our own request | 1,072 → **660** MB/hour. The only one that worked |
 | `KV_CACHE_TYPE=q8_0` + `FLASH_ATTENTION=1` | reverted: adds CPU conversion work and saves nothing |
 | `OLLAMA_NUM_PARALLEL=1` | **867** MB/hour. No improvement, and worse on this run |
+| `LLAMA_ARG_CACHE_RAM` | not tried until after this run — see **F-P29** |
 
 **Where the memory is.** `ollama` in these reports is a process group:
 `ollama.exe` plus every `llama-server.exe`. Measured directly during the work,
@@ -1480,11 +1486,15 @@ still a FAIL — but run 1 moves the opposite way under the same change, +1,662
 to +2,050, so the only argument for 15 is that it flatters the latest run.
 The gate is unchanged.
 
-**Status: open, and not closable here.** The remaining options are a different
-ollama build, fewer model calls per request — which means removing a guard, so
-no — or different hardware. The gateway's own memory is **+0.1 MB/hour over
-the same hour**, so the control plane this project is responsible for does not
-leak.
+**Status: open, with one untested lever found after the run.** F-P29 measured
+that `LLAMA_ARG_CACHE_RAM` reaches the runner on this build and moves the
+prompt-cache ceiling from 8,192 MiB to whatever it is set to. That bounds the
+ceiling; whether it brings the measured 60-minute slope under 250 MB/hour is
+unmeasured, and only a run answers it. The other options are unchanged: a
+different ollama build, fewer model calls per request — which means removing a
+guard, so no — or different hardware. The gateway's own memory is **+0.1
+MB/hour over the same hour**, so the control plane this project is responsible
+for does not leak.
 
 ---
 
@@ -1505,3 +1515,73 @@ failed latency drift at +54.6% against a 50% threshold.
 nobody, so nothing personal reaches the cloud: `pii_to_cloud` is 0 of 244 and
 the independent witness agrees. It is an availability defect on the path that
 matters most, which is a different and still serious thing.
+
+---
+
+## F-P29 — the runner holds an 8 GiB prompt cache that our configuration never bounded
+
+**Measured on this host, 2026-12-23, after soak run 4 failed.** One request to
+`llama3.2:3b` through the running ollama, and the runner says so itself:
+
+```
+srv load_model: prompt cache is enabled, size limit: 8192 MiB
+srv load_model: use `--cache-ram 0` to disable the prompt cache
+srv       init: idle slots will be saved to prompt cache upon starting a new task
+srv     update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 2048 tokens, 8589934592 est)
+```
+
+**8,192 MiB per runner, and `OLLAMA_MAX_LOADED_MODELS=2` loads two** — one for
+`llama3.2:3b` and one for `llama-guard3:1b` — so up to **16 GiB** of host
+memory sat outside anything this repository sets. `num_ctx` bounds the KV cache
+per slot, which is the 224 MiB the same log reports. It does not touch this.
+
+**Why our workload fills it as fast as a workload can.** The line that matters
+is the third one: an idle slot's prompt is saved to the cache whenever a new
+task starts. The soak walks a 69-entry corpus with almost no shared prefixes,
+so nearly every one of run 4's 573 requests evicted the previous prompt into
+the cache and then failed to reuse it. The cache was pure growth, paid for and
+never spent.
+
+**The lever reaches the runner on this build, measured not read.** Ollama
+passes its environment through to `llama-server`, and llama.cpp's parser reads
+`LLAMA_ARG_CACHE_RAM` when no `--cache-ram` flag is given. Restarting ollama
+0.40.15 with `LLAMA_ARG_CACHE_RAM=512` and sending one request:
+
+```
+srv load_model: prompt cache is enabled, size limit: 512 MiB
+```
+
+| setting | ceiling per runner | ceiling for two runners |
+|---|---|---|
+| default | 8,192 MiB | 16,384 MiB |
+| `LLAMA_ARG_CACHE_RAM=512` | 512 MiB | 1,024 MiB |
+| `LLAMA_ARG_CACHE_RAM=0` | disabled | nothing |
+
+**What this does not yet show, and the distinction matters.** A ceiling is not
+a slope. Run 4 measured +867 MB/hour over 60 minutes, and at a 16 GiB ceiling
+the cache had hours of headroom to keep climbing in. A 1 GiB ceiling has to
+flatten within minutes. Whether the slope the gate actually measures then falls
+under 250 MB/hour is an **empirical question that only a 60-minute run
+answers** — CLAUDE.md rule 6, and the same mistake F-P26 punished. Nothing here
+is a fix until a run says so.
+
+**`0` may be the better value than `512` for this corpus**, because a cache
+with no prefix reuse is overhead with no return, and it may also bear on the
++54.6% latency drift the same run failed on. Both are guesses until measured.
+
+**How it was missed.** Every *Ollama* environment variable had been tried.
+`llama-server` is a separate process with its own argument parser, and nothing
+in ollama's own documentation or `ollama serve --help` mentions the variable;
+the issue that names it calls it "undocumented and easy to miss" and was closed
+as a duplicate of a request to make the cache size configurable, marked already
+implemented. The general lesson is F-P27's inverted: *the engine underneath is
+configurable too, and its settings are not in the engine above's help text.*
+
+**Upgrading ollama is not the answer.** This host runs **0.40.15**; the latest
+is **0.40.25**, 19 December 2026, ten releases ahead. Reading every changelog
+line in that range for memory, leak, RSS, cache, runner or llama-server: the
+only memory items are macOS memory tracking (0.40.24), an Apple-silicon model
+reduction (0.40.16), a Windows iGPU KV-cache *allocation* failure (0.40.17) and
+MLX conversation paging (0.40.22). None is a runner prompt-cache fix, and the
+MLX and Apple items cannot apply to CPU inference on Windows. There is no
+version to upgrade *to* for this.

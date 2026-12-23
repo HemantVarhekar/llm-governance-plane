@@ -12,6 +12,52 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — the leak is an unbounded prompt cache; the lever is found, not applied
+
+**Decision.** Record the finding and the measurement, change no running
+configuration for a run, and leave the decision to apply it to Hemant.
+
+**What was found, and how.** The question that worked was narrower than the one
+asked all day. Not "which Ollama setting is left" — those were exhausted — but
+"what is `llama-server` itself configured with". It prints the answer on load:
+`prompt cache is enabled, size limit: 8192 MiB`, per runner, with two runners
+resident. Up to 16 GiB that nothing in this repository bounds. `num_ctx`
+bounds the KV cache, 224 MiB in the same log, and never touched this.
+
+**Measured, not read.** Restarting ollama 0.40.15 with
+`LLAMA_ARG_CACHE_RAM=512` and sending one request moves the runner's own
+reported limit to 512 MiB. The variable is llama.cpp's, not ollama's; ollama
+passes its environment through to the child process.
+
+**What this reverses.** The entry below says the leak is "not fixable from this
+machine's configuration". That was wrong. It was wrong in a specific and
+repeatable way: every variable *the engine we configure* exposes had been
+tried, and the process that actually grows is a different program with its own
+arguments and its own documentation. **Rule 6 says test rather than re-read;
+the sharper form is that the thing to test is the process that shows the
+defect, not the process we happen to configure.**
+
+**Why nothing was applied or re-run.** Rule 10: Hemant starts the runs. And a
+ceiling is not a slope — run 4 grew 867 MB/hour with 16 GiB of headroom, and
+whether a 1 GiB ceiling brings the measured 60-minute figure under 250 is an
+open empirical question. Claiming the fix before the run would repeat exactly
+what F-P26 cost.
+
+**What was deliberately not done.** Upgrading. This host is on 0.40.15 against
+0.40.25 of 19 December, ten releases ahead, and every changelog line in that
+range was read: no release claims a runner prompt-cache fix, and the memory
+items that exist are macOS and Apple-silicon ones that cannot apply to CPU
+inference on Windows. Upgrading ten versions on the day of a publish, to fix
+nothing, is risk with no return.
+
+**Open.** Which value — `512` or `0`. For a corpus with almost no shared
+prompt prefixes the cache may be pure overhead, in which case `0` is both
+smaller and faster, and might bear on the +54.6% latency drift too. Unmeasured.
+
+Full write-up: **F-P29**.
+
+---
+
 ## 2026-12-23 — ollama's memory is reported as not fixable here, not worked around
 
 **Decision.** Record F-P27 as open and unfixable from this machine's

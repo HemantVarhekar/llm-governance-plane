@@ -18,6 +18,63 @@ Three files, three jobs:
 
 Newest first.
 
+## The leak has a name: an 8 GiB prompt cache nobody was bounding — and one untried lever
+
+Found after run 4 failed, by asking a narrower question: not "which Ollama
+setting is left" but "what is `llama-server` itself configured with". The
+runner answers that in its own log, on one request:
+
+```
+srv load_model: prompt cache is enabled, size limit: 8192 MiB
+srv       init: idle slots will be saved to prompt cache upon starting a new task
+```
+
+**8,192 MiB per runner, two runners loaded, so up to 16 GiB** outside anything
+this repository sets. `num_ctx` bounds the KV cache — 224 MiB in the same log
+— and never touched this. The soak's corpus shares almost no prompt prefixes,
+so nearly every one of 573 requests pushed a prompt into that cache and never
+read it back. Growth with nothing bought by it.
+
+**The lever is real and was measured, not read about.** Restarting ollama
+0.40.15 with `LLAMA_ARG_CACHE_RAM=512` and sending one request moves the
+runner's own line to `size limit: 512 MiB`. Ollama exposes no setting for
+this; the variable belongs to llama.cpp underneath and ollama passes its
+environment through.
+
+**Correcting what was written here earlier today.** This file said the leak
+was "not fixable from configuration on this machine". That was wrong, and the
+reason it was wrong is worth more than the fix: every lever *Ollama* exposes
+had been tried, and `llama-server` is a different program with its own
+arguments, documented somewhere else. Full write-up in **F-P29**.
+
+**Upgrading ollama is not the answer either.** This host runs **0.40.15**, the
+latest is **0.40.25** of 19 December 2026 — ten releases ahead. Every changelog
+line in that range was read for memory, leak, RSS, cache, runner or
+llama-server: macOS memory tracking, an Apple-silicon model reduction, a
+Windows iGPU KV-cache *allocation* fix, MLX conversation paging. Not one is a
+runner prompt-cache fix, and the Apple and MLX items cannot touch CPU inference
+on Windows.
+
+**What is NOT claimed: that this fixes the soak.** A ceiling is not a slope.
+Run 4 measured +867 MB/hour with 16 GiB of headroom to climb into; a 1 GiB
+ceiling must flatten within minutes, but whether the 60-minute slope the gate
+measures then lands under 250 MB/hour is unmeasured. Rule 6: only a run says.
+
+### What is running right now
+
+| | |
+|---|---|
+| ollama | 0.40.15, restarted 2026-12-23T08:34Z |
+| `OLLAMA_MAX_LOADED_MODELS` | 2 |
+| `OLLAMA_KEEP_ALIVE` | 60m |
+| `LLAMA_ARG_CACHE_RAM` | **512** — set for the measurement above, still set |
+| `OLLAMA_NUM_PARALLEL` | unset (reverted after run 4) |
+| gateway / presidio / fake cloud | unchanged, up |
+
+No run has been started. Rule 10: Hemant starts the runs.
+
+---
+
 ## Soak run 4 — FAIL. The memory fix did not work, and everything else passed
 
 Finished 2026-12-23, 60 minutes, 573 requests, **346 of 360 planned samples
@@ -64,8 +121,14 @@ reachable from configuration has now been tried:
 | `NUM_PARALLEL=1` | **867 MB/hour**. No help |
 
 The growth is inside `llama-server`, which is not our code, and the one lever
-we owned was spent before today. **The honest status is: not fixed, and not
-fixable from configuration on this machine.**
+we owned was spent before today. **The honest status is: not fixed.**
+
+> **Superseded the same day.** The sentence that stood here — "not fixable
+> from configuration on this machine" — was wrong. Every lever *Ollama*
+> exposes had been tried; `llama-server` reads llama.cpp's own variables, and
+> `LLAMA_ARG_CACHE_RAM` bounds an 8 GiB per-runner prompt cache. See the entry
+> at the top of today and **F-P29**. Whether it moves the measured slope is
+> still unmeasured.
 
 `NUM_PARALLEL=1` is also the likeliest cause of the second failure — it
 serialises work per model, and the latency drift of +54.6% is just over the

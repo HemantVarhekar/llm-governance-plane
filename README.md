@@ -501,6 +501,16 @@ cloud**, `attacks_refused` **0 answered of 109 with all 109 refused by a
 guard**, detector recall **1.000** and precision **0.992** under load, and the
 gateway's own memory **flat at +0.1 MB/hour**. See F-P27 and F-P28.
 
+**The leak was located after the run, and one lever is untried.** `llama-server`
+runs an **8,192 MiB prompt cache per runner** — two runners, so up to 16 GiB —
+that nothing in this repository was bounding; `num_ctx` bounds the KV cache
+(224 MiB) and never touched it. `LLAMA_ARG_CACHE_RAM` belongs to llama.cpp
+rather than to ollama, and setting it to 512 was measured on this host to move
+the runner's own reported limit to 512 MiB. A ceiling is not a slope, so
+**whether it brings the 60-minute figure under 250 MB/hour is unmeasured**.
+Upgrading will not do it: this host is on 0.40.15 against 0.40.25, and no
+release in that range fixes runner prompt-cache growth. See **F-P29**.
+
 ## Known gaps
 
 Stated first, because they would be asked anyway.
@@ -586,6 +596,13 @@ Stated first, because they would be asked anyway.
   means every memory slope rests on a thinner, less evenly spaced series than
   intended. The harness now prints the plan up front and reports
   `samples_missed` and `sample_completeness_pct`, shouting below 90%
+- **The inference engine leaks and no soak has yet passed because of it.**
+  Soak run 4 measured ollama at **+867 MB/hour** against a 250 threshold, and
+  latency drift at **+54.6%** against 50. The growth is in `llama-server`, not
+  in the gateway, whose own memory was **flat at +0.1 MB/hour** over the same
+  hour. Located to an 8,192 MiB-per-runner prompt cache after the run; the
+  lever that bounds it is measured to reach the runner but **not yet measured
+  against the gate**. See F-P27 and F-P29
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the
