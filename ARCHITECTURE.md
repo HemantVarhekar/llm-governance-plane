@@ -1056,3 +1056,44 @@ default leaning away from refusing a customer).
 
 What it is **not** is a working answer to the multilingual gap. That gap is
 still open and still stated in README's known gaps.
+
+---
+
+## 23. A progress page that cannot disagree with the repository (2026-12-23)
+
+Asked for by Hemant: a page showing the plan, the decisions, the architectural
+changes and what is pending, for a manager or CTO as well as for an architect,
+with the pending work **stacked**. Then: *"don't overcomplicate... too much
+information will kill the purpose of the dashboard... provide detailed
+information only if asked."*
+
+**It is generated, not written.** `dashboard/plan_page.py` parses plan.md,
+decisions.md, ARCHITECTURE.md, PERFORMANCE-FINDINGS.md, status.md and the
+already-gated `dashboard/data.json`, and emits `dashboard/plan.html`. Nothing
+on the page is typed by hand, so it cannot say something the governing files
+do not.
+
+**It fails rather than thinning out.** Every parser raises `ShapeError` if its
+document no longer has the shape it needs — fewer than 8 checkpoints, fewer
+than 20 decisions, a missing file. A page that quietly drops a panel when a
+document is reshaped is the same defect as a control that passes because no
+traffic reached it, which this repository has now found five times.
+
+**Two views, little on each.** The CTO view is four numbers, the pending stack
+and a progress ring; the architect view is the per-guard cost chart and the
+defect list. Everything longer sits behind a `<details>` disclosure, which is
+the structural answer to "detail only if asked".
+
+**The one number it refuses to show.** Fixed versus open per defect. The first
+version read the heading for "fixed" and reported **1 of 26**; reading the body
+for a bold `**Fixed**` marker gave **8 of 26**; both are wrong, because F-P17,
+F-P18 and F-P19 were fixed and say so in prose with no marker.
+PERFORMANCE-FINDINGS.md has no status field and plan.md carries one for 5 of
+26, so there is no honest way to derive the split. The page shows the count and
+says why the split is absent. Adding `**Status:** fixed <date>` to each finding
+would make it readable, and that is a change to the source of truth, not to the
+page.
+
+**Drift gate.** `python dashboard/plan_page.py --check` rebuilds from the
+sources and fails if the checked-in page differs, ignoring only the build
+clock. The same check runs as a test.

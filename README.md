@@ -481,6 +481,16 @@ More in [PERFORMANCE-FINDINGS.md](PERFORMANCE-FINDINGS.md) and
 
 ---
 
+## The progress page
+
+`dashboard/plan.html` — two views of where the work stands, one for a CTO and
+one for an architect, built by `python dashboard/plan_page.py` from plan.md,
+decisions.md, ARCHITECTURE.md, PERFORMANCE-FINDINGS.md and the gated
+`data.json`. Nothing on it is typed by hand and `--check` fails if it has
+drifted from them. It deliberately shows **no fixed-versus-open defect split**:
+no file records one reliably, and deriving it from the prose gave 1 of 26 one
+way and 8 of 26 another. See ARCHITECTURE §23.
+
 ## Known gaps
 
 Stated first, because they would be asked anyway.

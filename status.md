@@ -18,6 +18,34 @@ Three files, three jobs:
 
 Newest first.
 
+## A progress page, built from the files that govern the work
+
+Hemant asked for a page showing the plan, decisions, architectural changes and
+pending work — for a CTO as much as for an architect — with the pending items
+**stacked**, and then: *"don't overcomplicate... too much information will kill
+the purpose of the dashboard... provide detailed information only if asked."*
+
+`dashboard/plan.html`, built by `dashboard/plan_page.py`. Two tabs, four
+numbers each, everything longer behind a disclosure. The CTO tab opens on the
+stack of ten things waiting on him; the architect tab opens on a log-scale
+chart of what each guard layer costs, which is the fastest way to see that the
+three deterministic layers run in ~1 ms and the two model layers in seconds.
+
+**It caught itself being wrong twice before anyone saw it.** The first build
+reported *1 of 26 defects closed*, because it read only the headings. Reading
+the body for a bold `**Fixed**` marker gave *8 of 26* — also wrong, since
+F-P17, F-P18 and F-P19 were fixed in prose with no marker. There is no status
+field in PERFORMANCE-FINDINGS.md and plan.md records one for 5 of 26, so the
+page now shows the **count** and states that the split is not derivable.
+Adding `**Status:** fixed <date>` per finding would fix that, in the source
+rather than in the page — not done, because it changes the record and he has
+asked to approve changes.
+
+372 tests pass, 9 of them new. `plan_page.py --check` and `verify.py` both
+green.
+
+---
+
 ## The multi-guard layer: plan written, nothing built beyond the pair
 
 Hemant asked for a plan against the current setup, ranked by what is fastest

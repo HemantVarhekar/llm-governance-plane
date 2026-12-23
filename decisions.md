@@ -12,6 +12,33 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — the progress page is generated, and shows no number it cannot source
+
+**Decision.** `dashboard/plan.html` is built from the governing markdown files
+by `dashboard/plan_page.py`, never edited by hand, and gated by `--check`.
+
+**Why generated.** A status page written by hand reports what somebody believed
+on the day they wrote it. This repository has spent three days removing checks
+that reported on configuration instead of behaviour; a hand-maintained page
+would be the next one. Parsing the files that already govern the work means the
+page cannot disagree with them, and a reshaped document fails the build instead
+of silently producing a thinner page.
+
+**Why two views and so little on each.** Hemant: *"too much information will
+kill the purpose of the dashboard... provide detailed information only if
+asked."* Four numbers, one chart and the pending stack per view; everything
+else behind a `<details>` disclosure, so the detail exists without being in the
+way.
+
+**The decision not to show a fixed-versus-open split.** Two attempts to derive
+it gave 1 of 26 and 8 of 26, both wrong. No file records defect status
+reliably. Rather than pick the less-wrong number, the page shows the count and
+says the split is not derivable. The fix belongs in
+PERFORMANCE-FINDINGS.md — a status line per finding — and that is a change to
+the record, so it waits.
+
+---
+
 ## 2026-12-23 — Hemant starts the work, and the list lives in one place
 
 **Decision.** `plan.md` carries a single "What waits for Hemant" table, and
