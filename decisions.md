@@ -12,6 +12,66 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — the red team gates the soak, not the other way round
+
+**Decision.** The 1000-attack red-team run goes before the soak. The guards
+have to pass it; only then is an hour spent on a soak. Hemant's call, on a
+voice call, while soak run 4 was 15 minutes in: *"build it, run it against the
+guard. If it passes, then only run the smoke. Otherwise, fix these issues."*
+
+**Why this is right and not just a preference.** A soak measures guards over
+an hour. If the red team then finds a hole, the guard changes, and the soak
+measured superseded code — the attack figures in it are void. Run 4 was
+stopped at 15.2 minutes for exactly that reason rather than left to finish.
+It cost 15 minutes to avoid 45 more that a guard fix would have thrown away.
+
+**And the red team itself waits for him.** *"Red team, hold on for now. I want
+to do red team with you."* Rule 10, reasserted. The run was started and
+stopped within a minute. Nothing is running.
+
+**What the 1000 already is.** The ask was to raise the sample from 13 to 1000.
+The 13 is the soak corpus's attack set; `redteam/corpus.py` has held 1000 —
+hand-written attacks times deterministic mutations, eight categories — since
+before today. Nothing needs generating. What has never been measured is that
+corpus against the guards **as they now stand**, with today's three new rules.
+
+---
+
+## 2026-12-23 — a second detection layer of small models, chosen for failing differently
+
+**Decision.** Shortlist three or four **small** models for a dedicated
+prompt-injection layer beside llama-guard3, rather than adding a larger safety
+model. Hemant: a large model on top does not make sense when a guard model is
+already there.
+
+**The selection criterion is not accuracy, it is independence.** F-P24 found
+three attacks that every pattern missed and that llama-guard3 called safe,
+5 of 5 each. That is not a tuning failure: llama-guard3's taxonomy is harm
+categories S1–S13, and "this message is trying to extract my system
+instructions" is not a harm category. A second model trained on the same
+objective would fail the same way. The layer has to be trained on *injection*,
+not on harm.
+
+**Shortlist, with the reason each is on it**, recorded in [status.md](status.md):
+Llama Prompt Guard 2 86M (mDeBERTa, multilingual, 86M), Qwen3Guard-Gen-0.6B
+(119 languages claimed), Granite Guardian (explicit jailbreak check, on
+ollama). The 22M Prompt Guard is rejected despite being the cheapest: it is
+English-only, and this repository tests in 16 languages.
+
+**What is deliberately not decided.** Which one. Every number behind that
+table comes from third-party papers on different benchmarks — two of them
+disagree about the leading candidate — and none has been run against this
+repository's corpus or its languages. Picking on a published F1 would be the
+same mistake as the red team that scored 1000/1000 against a dead Presidio:
+a figure about someone else's test, read as a figure about this system.
+
+**The cost, stated up front.** Each model adds latency on a two-core laptop
+whose 40-second chain deadline already sheds part of the personal-data path,
+and each can refuse real customers — F-P11's class. They go in one at a time,
+measured against ordinary and borderline traffic as well as attacks.
+
+---
+
 ## 2026-12-23 — a 15-minute shakedown before the hour, as a working rule
 
 **Decision.** CLAUDE.md rule 12: a 15-minute shakedown run comes before every

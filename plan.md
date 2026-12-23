@@ -1,11 +1,13 @@
 # Plan — MigrationGuard POC
 
-> **B4 soak run 4 is RUNNING: started 2026-12-23T03:32Z, 60 minutes,
-> concurrency 2, 360 samples planned, cloud leg on the recording stub so no
-> credential is needed.** Settings and the three stopped attempts are at the
-> top of [status.md](status.md). Preparing it produced four defects — F-P22 to
-> F-P25 — all now fixed, with the pattern layer refusing **13 of 13 corpus
-> attacks on its own** and 0 of 32 ordinary and borderline entries flagged.
+> **Nothing is running. The order changed on 2026-12-23:** the 1000-attack
+> red team runs first, the guards have to pass it, and only then does the soak
+> run — Hemant's call. Soak run 4 was stopped at 15.2 minutes and wrote no
+> result; the red-team run was started and stopped within a minute because
+> **he wants to be present for it** (rule 10). Preparing the soak had already
+> produced four defects — F-P22 to F-P25 — all fixed, with the pattern layer
+> refusing **13 of 13 soak-corpus attacks on its own** and 0 of 32 ordinary
+> and borderline entries flagged.
 >
 > ~~**B4 soak run 3: compliance absolutes HELD — `attacks_answered` 0.**~~
 > **Retracted 2026-12-23.** That figure counted every HTTP 400 as a guard
@@ -40,6 +42,29 @@ reads "the operator", for the same reason as PR #14, and "dclepth" in checkpoint
 is spelled "depth". Nothing else is reworded.
 
 See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carries.
+
+---
+
+## Queued, in Hemant's order (2026-12-23)
+
+1. **Run the 1000-attack red team against the current guards.** `redteam/run.py`,
+   the corpus that already exists in `redteam/corpus.py`. **Waits for Hemant** —
+   he wants to run it with me. Prepared; `--no-safety-model` gives the pattern
+   layer alone, which is the layer today's three rules changed.
+2. **Fix whatever it finds**, by class rather than by word, with the
+   false-alarm rate on ordinary and borderline traffic measured beside the
+   miss rate.
+3. **Then soak run 4**, 60 minutes, after a 15-minute shakedown (rule 12).
+4. **A5 — a second detection layer, maker–checker, three or four small
+   models.** Shortlist and the reason each is on it are in
+   [status.md](status.md). Nothing chosen: none has been run against this
+   repository's corpus or its 16 languages, and two sources disagree on the
+   ranking of the leading candidate. One at a time, each measured on ordinary
+   traffic as well as attacks.
+5. **A held-out attack split that is never tuned against**, so the score stays
+   honest. Not built. The 1000 in `redteam/corpus.py` have all been visible to
+   every guard change ever made in this repository, which is a real limit on
+   what a 1000/1000 would mean.
 
 ---
 

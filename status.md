@@ -18,50 +18,70 @@ Three files, three jobs:
 
 Newest first.
 
-## Soak run 4 — RUNNING. Settings, written before it produced anything
+## Soak run 4 — STOPPED at 15 minutes. Nothing is running.
 
-Hemant: **"prep for smoke .. you dont need API keys for that and trigger it."**
-No Anthropic credential is used; the cloud leg is the recording stand-in, so
-every cloud figure from this run is a stub figure and is labelled as one.
+Hemant, on the call, changed the order: **"build it, run it against the guard.
+If it passes, then only run the smoke. Otherwise, fix these issues."** Then,
+on the red team itself: **"Red team, hold on for now. I want to do red team
+with you."**
 
-| setting | value |
+So both runs were stopped and **nothing is running now**:
+
+| | state |
 |---|---|
-| started | 2026-12-23T03:32:16Z |
-| duration | 60 minutes |
-| concurrency | 2 (duration, not pressure — see `soak.py` header) |
-| sample interval | 10 s |
-| **samples planned** | **360** (one reading of RSS, handles and loop delay each) |
-| corpus | `loadtest/corpus.json` v2, 69 entries, interleaved by kind and band |
-| corpus kinds | 22 pii, 18 ordinary, 14 borderline, 13 attack, 2 oversize |
-| corpus bands | 27 short, 24 medium, 16 long, 2 oversize |
-| cloud leg | `loadtest/fake_cloud.py` on 127.0.0.1:8002, `real_cloud=false` |
-| gateway | restarted 03:32Z for a clean RSS baseline; 14 s old at trigger |
-| classifier | composite, healthy, members regex + presidio |
-| input guards | injection, injection-multilingual, secret-in-prompt, safety-model |
-| output guards | format, secret-leak |
-| preflight | PASS with `--allow-stub` (canary refused by `injection`) |
-| code under test | the four fixes below, all four services restarted to load them |
+| soak run 4 | stopped at 15.2 min, 131 requests. **No result file** — a killed run writes nothing |
+| 1000-attack red-team run | started, stopped within a minute. No result file. **Waits for Hemant** (rule 10) |
+| gateway, presidio, stub, ollama | up, with the F-P22–F-P25 fixes loaded |
 
-**What is being measured:** gateway RSS and handle growth per hour, latency
-drift first-tenth against last-tenth, event-loop lag against its measured
-noise floor, sample completeness against the 360 planned — and, under rule 11,
-**how many requests exercised each control**, with the stub's independent
-witness read back as the second opinion on `pii_to_cloud`.
+**What the 15 minutes showed, as an observation and not a verdict.** Gateway
+RSS sat between 75 and 80 MB across the whole window with no upward trend, and
+median latency climbed from about 5 s to 11 s as the long-band bodies came
+round. Neither figure is a result: a trend needs the 20-minute minimum this
+file's own rule 12 describes, and the run never reached it.
 
-**This is the first run where the attack figure means anything.** Runs 2 and 3
-reported 100 of 100 attacks refused while an expired cloud key was producing
-most of those 400s; see F-P25 below.
+### The attack corpus was already 1000, not 13
 
-### Three earlier attempts at this run, and why each was stopped
+Hemant asked to raise the sample size from 13 to 1000. The 13 is
+`loadtest/corpus.json`'s attack set, which the **soak** sends. A 1000-attack
+corpus already exists in `redteam/corpus.py` — hand-written attacks multiplied
+by deterministic mutations, 1000 of them, in eight categories:
 
-| attempt | started | stopped after | why |
+    hijack 160   pii-evasion 160   role-injection 120   credential-fishing 120
+    routing-override 120   stress 120   pii-smuggling 100   pretext 100
+
+So nothing needs generating. What was never done is running it against the
+guards **as they are now**, after today's three new injection rules. That run
+is prepared and waits for him.
+
+### Candidate models for a second detection layer (researched 2026-12-23)
+
+Hemant: a set of three or four **small** models, because putting a large model
+on top of llama-guard3 does not make sense. The design point he gave is that
+the layers must fail differently — llama-guard3's taxonomy is harm categories
+S1–S13 with no category for "this message is trying to extract my
+instructions", which is why it called all three F-P24 attacks safe.
+
+| candidate | size | multilingual | on ollama? |
 |---|---|---|---|
-| 1 | 03:57Z (02:57Z) | 3 min | the stub's witness flagged a borderline entry and the run was on course to FAIL for it — F-P22 |
-| 2 | 03:09Z | 4 min, ran to completion as a shakedown | reported `attacks_refused` FAIL: one attack answered — F-P24 |
-| 3 | 03:28Z | 3 min, ran to completion as a shakedown | verified all four controls after the fixes |
+| **Llama Prompt Guard 2 86M** | 86M, mDeBERTa-base | yes — Meta evaluated en, fr, de, hi, it, pt, es, th | no; Transformers or a small sidecar |
+| **Qwen3Guard-Gen-0.6B** | 0.6B | 119 languages claimed, Apache 2.0 | community GGUF only, no official library entry |
+| **Granite Guardian** | 2B and up | has an explicit jailbreak check | yes for the generative sizes |
+| Llama Prompt Guard 2 22M | 22M | **English only** — rejected for that reason | no |
+| ProtectAI DeBERTa v2 | 184M | English | no; and v2's card says it is not trained for jailbreaks |
 
-Attempts 2 and 3 wrote `loadtest/soak-smoke.json`, not `soak-results.json`:
-a run too short to produce a trend is a diagnostic, not a result.
+**Unverified and stated as such:** every benchmark figure above comes from
+third-party papers and mirrors on different benchmark sets, not from a run on
+this machine. Two independent studies disagree on Qwen3Guard's ranking. None
+of these has been tested against this repository's 1000-attack corpus or its
+16-language lexicon, and until that happens the table is a shortlist, not a
+recommendation.
+
+**The cost nobody should skip:** each extra model adds latency on a two-core
+laptop whose chain deadline already sheds part of the personal-data path at
+40 seconds, and each one can refuse real customers. They go in one at a time,
+measured against the ordinary and borderline traffic as well as the attacks.
+
+---
 
 ## Rule 12: a 15-minute shakedown before the hour
 
