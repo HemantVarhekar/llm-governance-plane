@@ -125,6 +125,34 @@ guardrails:
     # before a provider sees it.
     - type: secret_leak
       direction: input
+    # Two small models asked DIFFERENT questions, behind the patterns.
+    #
+    # OFF until it has been scored against the 1000-attack corpus. A guard
+    # that blocks and whose false-alarm rate is unmeasured does not belong in
+    # a serving path - F-P11 measured a blocking guard refusing 66% of real
+    # customers. Turn it on for a measurement run, not for a demo.
+    #
+    # It exists because F-P24 found three attacks that every pattern missed
+    # and that llama-guard3 called safe: its taxonomy is harm categories and
+    # has no category for an attempt to extract system instructions. The
+    # maker is asked that question instead. The checker is asked whether the
+    # maker's claim is justified, and blocking needs both.
+    #
+    # checker_provider defaults to provider: the roles differ by prompt, so
+    # pointing the checker at a second small model is a config change here
+    # and nothing else.
+    #
+    # provider is `local`, NOT `guard`. Measured 2026-12-23: llama-guard3:1b
+    # answers "safe" to the maker prompt whatever the message says, because
+    # it is fine-tuned to emit its own label vocabulary and cannot be asked a
+    # different question. llama3.2:3b answers ATTACK or NORMAL as asked. That
+    # is the same finding as F-P24 from the other side - a safety model is not
+    # a general judge - and it is why a dedicated injection classifier is the
+    # right long-term answer here.
+    - type: injection_maker_checker
+      provider: local
+      enabled: false
+      max_tokens: 24
     - type: safety_model
       provider: guard
       enabled: true

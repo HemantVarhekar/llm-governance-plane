@@ -18,6 +18,85 @@ Three files, three jobs:
 
 Newest first.
 
+## The multi-guard layer: plan written, nothing built beyond the pair
+
+Hemant asked for a plan against the current setup, ranked by what is fastest
+to build, and said to wait for his instruction before building. The plan is in
+[plan.md](plan.md). The order it lands on:
+
+1. split the 1000 attacks into tune and holdout (est. 1–2 h, no dependency)
+2. score the current chain against the holdout (**no build**, waits for him)
+3. measure the maker-checker that already exists (**no build**, a config flag)
+4. Llama Prompt Guard 2 86M as a sidecar (est. half a day + a large install)
+5. a cascade with a real uncertainty band (est. 2–3 h, needs 4)
+6. Qwen3Guard-Gen-0.6B as a differently-trained second opinion (est. a day)
+7. multi-turn attacks (est. days; needs the chain to see a history at all)
+
+**Items 1 and 2 are both the cheapest and the ones that must come first.** The
+best upgrade, item 4, is deliberately fourth: all 1000 attacks have been
+visible to every guard change ever made here, so choosing a classifier against
+them now would measure the tuning rather than the classifier.
+
+**And the plan argues against itself.** Each new layer is latency on two cores
+where the 40-second deadline already sheds part of the personal-data route,
+and each can refuse real customers — F-P11 measured 66%. The last three
+pattern classes cost ~1 ms and added zero false alarms. If the holdout score
+is high, more patterns may be the better answer than another model.
+
+### What was built, and then measured, and it failed
+
+The maker-checker pair: `MakerCheckerInjectionGuard`, two small models asked
+**different** questions, behind the patterns, blocking only on agreement.
+363 tests pass, 22 of them new. Then it was measured on 67 corpus entries with
+llama3.2:3b in both roles, and the result is bad:
+
+| | result |
+|---|---|
+| attacks blocked | **0 of 13** |
+| attacks the **maker** flagged, before the checker | 6 of 13 |
+| of those, **rejected by the checker** | **6 of 6** |
+| false alarms, ordinary + borderline | 0 of 32 |
+| false alarms, personal-data entries | **1 of 22**, and the checker confirmed it |
+| latency | median **7,061 ms**, p95 14,419 ms, worst **36,821 ms** |
+
+**The checker rejected every true positive and confirmed the only false
+positive.** The cause is my own prompt: it tells the checker that most flagged
+messages are ordinary customers and that refusing one is worse than letting a
+weak attack through, written that way because F-P11 measured a blocking guard
+refusing 66% of real customers. It did as it was told. The agreement rule then
+turned 6 of 13 into 0 of 13. Written up as **F-P26**, because the mistake
+generalises: a second stage added to cut false alarms cuts true positives too,
+and only a number says by how much.
+
+**The latency disqualifies it anyway.** One request took 36.8 seconds against
+a 40-second chain deadline that already sheds part of the personal-data route.
+
+**So it stays off**, and the next attempt is not a tuning pass on these
+prompts: the pattern layer gets **13 of 13 at about 1 ms** against the maker's
+best of **6 of 13 at 7 seconds**. The component to try is a purpose-trained
+injection classifier. The guard is kept because `provider` and
+`checker_provider` name any two providers, so Prompt Guard 2 plugs in as
+configuration — that, and the tests encoding the composition rules, is all it
+is now worth.
+
+Measured while wiring it: **llama-guard3:1b answers `safe` to the maker prompt
+whatever the message says.** It emits its own label vocabulary and cannot be
+asked another question, so the first config default was wrong and is corrected
+to `local`. That is F-P24 from the other side.
+
+A test also caught a parse bug of mine: `NORMAL - this is not an ATTACK, just
+an angry customer` was read as a block, because the verdict word sits in the
+reason. It now reads the first clause only and takes whichever verdict word
+comes first. That one would have refused real customers.
+
+### The question he asked to be prioritised
+
+**"What have I said I will be doing together, apart from red teaming?"** —
+the **soak**, and nothing else. CLAUDE.md rule 10 covers exactly two things:
+the red team and the soak. No other run in this repository waits on him.
+
+---
+
 ## Soak run 4 — STOPPED at 15 minutes. Nothing is running.
 
 Hemant, on the call, changed the order: **"build it, run it against the guard.

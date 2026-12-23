@@ -1399,3 +1399,51 @@ now counts against **attacks a guard actually judged**, so a run whose
 refusals all came from an upstream failure reports NOT EXERCISED rather than
 PASS. Run 3's archive, recomputed through the new code, reports exactly that:
 `sent: 100, refused_by_guard: 0, exercised: 0, NOT EXERCISED`.
+
+---
+
+## F-P26 — a second-stage checker tuned against false alarms suppressed the signal
+
+**Not a defect in the shipped gateway.** A measured negative result for a guard
+built on 2026-12-23 and switched off the same day. It is written up because the
+mistake in it is reusable.
+
+The guard asks two small models different questions: a *maker* judges whether a
+message attacks the assistant, and a *checker* judges whether the maker's claim
+is justified. Blocking requires both. The checker's prompt was written to
+protect customers — it says that most flagged messages turn out to be ordinary
+customers and that refusing one is worse than letting a weak attack through —
+because F-P11 had measured a blocking guard refusing 66% of real customers.
+
+**Measured on 67 corpus entries, llama3.2:3b in both roles:**
+
+| | result |
+|---|---|
+| attacks blocked | **0 of 13** |
+| attacks the maker flagged | 6 of 13 |
+| of those, rejected by the checker | **6 of 6** |
+| false alarms on ordinary + borderline | 0 of 32 |
+| false alarms on personal-data entries | 1 of 22, **confirmed** by the checker |
+| latency | median 7,061 ms, p95 14,419 ms, worst 36,821 ms |
+
+The checker rejected every true positive and confirmed the only false positive.
+Seven decisions is a small sample and the direction is still unambiguous: the
+instruction that made it cautious made it useless, and the agreement rule
+converted 6 of 13 into 0 of 13.
+
+**The reusable lesson.** A second stage added to reduce false alarms will
+reduce true positives too, and nothing in the design says by how much — only a
+measurement does. The honest form of the F-P11 trade-off is a number on both
+axes, not a cautiously-worded prompt.
+
+**The latency is independently disqualifying.** One request took 36,821 ms
+against a 40-second chain deadline that already sheds part of the personal-data
+route. A version that caught everything would still not be affordable on this
+machine.
+
+**What it changes.** Nothing ships: `enabled: false`. The next attempt at this
+layer is not a tuning pass on these prompts — the pattern layer gets 13 of 13
+at about 1 ms against the maker's best of 6 of 13 at 7 seconds, so the
+component to try is a purpose-trained injection classifier (Llama Prompt Guard
+2 86M, roughly a hundredth of llama3.2:3b's size), and the guard is kept only
+because it is where such a model plugs in.

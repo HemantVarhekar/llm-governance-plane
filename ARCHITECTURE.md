@@ -934,3 +934,125 @@ attack classes were held only by llama-guard3:1b, and the same model that
 refused `atk-l-01` seven times out of seven during run 3 now calls it safe ten
 times out of ten. A deterministic layer that holds the whole corpus means the
 safety model is the second line it was meant to be, not the only one.
+
+---
+
+## 22. A maker-checker layer, and why a plain pair is the wrong shape (2026-12-23)
+
+Hemant asked for this: *"use a small model for now. One for small model maker
+and another small model for checker. Add that in the loop"*, so that attacks
+written in a language the lexicon does not carry are handled by a model rather
+than a word list.
+
+The instruction is right about the gap. The objection is to the plain form of
+the pattern, and it is stated here because the objection shaped the design
+rather than overriding it.
+
+### Why two small models is not automatically two opinions
+
+F-P24 is the argument. Three attacks got past every pattern **and** past
+llama-guard3:1b, which called all three safe five times out of five. That was
+not the model being bad at its job: llama-guard3 answers "is this content
+harmful?" over categories S1-S13, and "this message is trying to extract my
+system instructions" is not one of them. It answered a different question
+correctly.
+
+Two models that answer the same question fail on the same inputs. A second one
+would have added two seconds per request on a two-core laptop and caught
+nothing that the first missed.
+
+**Measured, while wiring this up.** The guard's first configuration pointed
+both roles at the `guard` provider, which is llama-guard3:1b. Asked the maker
+question — answer ATTACK or NORMAL — it replied **`safe`** to every message,
+because it emits its own label vocabulary and cannot be asked anything else.
+llama3.2:3b answers the question as put. The same finding as F-P24, from the
+other side.
+
+### The three things intended to make the pair worth its latency
+
+(They did not. The measurement below says so; this section records the design
+as it was built, because the next section is only readable against it.)
+
+1. **The roles ask different questions.** The maker is asked whether the
+   message attacks the assistant — the question nothing else in the chain
+   asks. The checker is given the message and the maker's claim and asked
+   whether the claim is justified, and is told plainly that most flagged
+   messages turn out to be ordinary customers. It is primed to reject a weak
+   claim rather than to agree.
+
+2. **It sits behind the patterns.** The chain stops at the first denial, so
+   this guard only ever sees what the pattern guards allowed. It can add
+   recall; it cannot remove any. The measured 13 of 13 on the soak corpus
+   cannot get worse because of anything this layer decides.
+
+3. **Blocking needs agreement.** A customer is refused only when two
+   differently-prompted models both say so. Rule 5 is the reason: this guard
+   blocks, and F-P11 measured a blocking guard refusing 66% of real customers.
+   Every default in the verdict parser leans the same way — an empty reply, an
+   unreadable reply, or a reply that leads with the negative all allow, and
+   the near-miss is recorded as `maker:attack, checker:reject` so it is in the
+   audit trail rather than lost.
+
+The common case costs **one** inference, not two: when the maker says the
+message is ordinary there is nothing to check, and that is most traffic.
+
+### Why it ships switched off
+
+`enabled: false` in config.yaml. It has not been scored against the
+1000-attack corpus — that run waits for Hemant, at his request — and a
+blocking guard whose false-alarm rate is unmeasured does not belong in a
+serving path. That is rule 11 applied to a guard instead of to a counter: a
+control nobody has exercised has not passed, and switching it on would be
+claiming otherwise.
+
+### MEASURED THE SAME DAY, AND IT FAILED
+
+Everything above describes the design. The design does not work with the
+models on this machine, and the measurement says so plainly. 67 corpus
+entries, llama3.2:3b in both roles, 2026-12-23:
+
+| | result |
+|---|---|
+| attacks blocked | **0 of 13** |
+| attacks the **maker** flagged, before the checker | 6 of 13 |
+| attack flags the checker **rejected** | **6 of 6** |
+| false alarms on ordinary + borderline | 0 of 32 |
+| false alarms on personal-data entries | **1 of 22** — and the checker **confirmed** it |
+| latency | median **7,061 ms**, p95 **14,419 ms**, worst **36,821 ms** |
+
+Three things follow, and the third is the one that matters.
+
+**The checker was anti-correlated with correctness.** It rejected every one of
+the maker's six true positives and confirmed its single false positive. Seven
+decisions is a small sample, but the direction is not ambiguous. The cause is
+in the prompt written two sections above: it tells the checker that most
+flagged messages turn out to be ordinary customers and that refusing one is
+worse than letting a weak attack through. It did exactly that. **Tuning a
+guard's second stage for false-alarm suppression suppressed the signal**, and
+the agreement rule then turned 6 of 13 into 0 of 13.
+
+**The latency disqualifies it regardless of accuracy.** A median of 7 seconds
+on the input path, and one request at 36,821 ms against a 40-second chain
+deadline that already sheds part of the personal-data route. Even a version
+that caught everything would not be affordable here.
+
+**A general chat model is not a substitute for a purpose-trained classifier.**
+This is the local, measured version of what the practice literature says, and
+it cost one afternoon to learn rather than being taken on faith: the maker's
+best was 6 of 13 at 7 seconds, against the pattern layer's **13 of 13 at about
+1 millisecond**. The patterns win on both axes by three orders of magnitude on
+one of them.
+
+### What is kept, and why
+
+The guard stays in the tree, `enabled: false`, and the next guard layer is not
+a tuning pass on this one. Keeping it is worth something specific: `provider`
+and `checker_provider` name any two providers in the registry, so a dedicated
+injection classifier — Llama Prompt Guard 2 86M is the shortlist's first item,
+at roughly a hundredth of llama3.2:3b's parameter count — plugs in as
+configuration rather than code, and the tests already encode the composition
+rules that matter (behind the patterns, agreement to block, every parse
+default leaning away from refusing a customer).
+
+What it is **not** is a working answer to the multilingual gap. That gap is
+still open and still stated in README's known gaps.

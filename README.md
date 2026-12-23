@@ -523,6 +523,14 @@ Stated first, because they would be asked anyway.
   were scored as refusals inside that figure. The control now counts attacks a
   guard actually judged, and run 3 recomputed reports **NOT EXERCISED**. See
   F-P25
+- **A general small model is not a usable injection guard here, measured.** A
+  maker-checker pair on llama3.2:3b, built 2026-12-23 and switched off the same
+  day, blocked **0 of 13** corpus attacks: the maker flagged 6 and the checker
+  rejected all 6 while confirming its one false alarm on a real customer's
+  message. Median latency 7,061 ms, worst 36,821 ms against a 40-second chain
+  deadline. The pattern layer gets 13 of 13 at about 1 ms. See F-P26 — the gap
+  this was meant to close, attacks in languages the lexicon does not carry,
+  is still open
 - **The safety model refuses about 3% of ordinary traffic** — 1 of the 32
   ordinary and borderline corpus entries, measured 2026-12-22. Arbitrary
   phrasing outside the corpus trips it more often: two of nine ad-hoc support

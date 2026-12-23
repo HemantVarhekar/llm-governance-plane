@@ -45,6 +45,102 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## The multi-guard layer — plan, ordered by what is fastest to build (2026-12-23)
+
+Asked for by Hemant: a plan for the layered guard against **our current
+setup**, ranked by what can be built fastest. **Nothing here is built. He
+asked to be told before anything is.** Effort figures are estimates and are
+marked as such; every other number is measured and dated.
+
+### What the current setup already has
+
+| layer | cost | measured |
+|---|---|---|
+| `injection` patterns, 10 classes | ~1 ms | 13 of 13 soak-corpus attacks, 0 of 32 safe flagged, 2026-12-23 |
+| `injection-multilingual` lexicon, 16 languages | ~1 ms | caught the French attack run 2 answered |
+| `secret-in-prompt` | ~1 ms | — |
+| `safety-model`, llama-guard3:1b | **5,116 ms** on atk-l-01, 2026-12-23 | refuses ~3% of ordinary traffic; missed all three F-P24 attacks |
+| output: `format`, `secret-leak` | ~1 ms | live secrets in six spellings, a 60-char system-prompt echo, a planted canary |
+| `injection_maker_checker`, llama3.2:3b ×2 | built 2026-12-23, **off** | being measured |
+
+**The output door is already guarded**, which is the half of "guard both
+doors" that usually gets left out. What is thin is the input door between a
+1 ms word list and a 5-second harm classifier that does not answer the
+injection question at all.
+
+**The constraint that decides everything below:** two cores, ollama already
+holding 4.3 GB, a 40-second chain deadline that shed 3 of 8 personal-data
+requests in a 2026-12-23 shakedown. Anything costing seconds per request on
+the input path takes its cost out of the PII route's remaining headroom.
+
+### Fastest first
+
+**1. Split the attack corpus into tune and holdout. (est. 1–2 hours, no new
+dependency.)** All 1000 attacks in `redteam/corpus.py` have been visible to
+every guard change ever made here, mine today included. Split the *template
+families*, not the instances — splitting instances leaks, because instances of
+one template are near-duplicates. Everything below is measured against the
+holdout.
+
+**2. Score the current chain against the 1000. (no build at all — waits for
+Hemant.)** This is the number that tells the rest of the plan what to fix. It
+costs nothing to produce and everything after it is guesswork without it.
+
+**3. Measure the maker-checker that already exists. (no build — a config
+flag.)** `enabled: true` for a measurement run, score it, switch it back off.
+It is the cheapest way to learn whether a general 3B model prompted for
+injection adds recall over the patterns, and what it costs in false alarms.
+
+**4. Llama Prompt Guard 2 86M as a sidecar service. (est. half a day plus the
+install.)** The highest-value addition, and the one the practice literature
+points at: a classifier *trained on injection*, not a chat model from the same
+family as the thing it guards. 86M on mDeBERTa, CPU-sized, **multilingual**
+(Meta evaluated en, fr, de, hi, it, pt, es, th), which is the only item here
+that addresses the lexicon gap honestly. The repository already runs a
+classifier as a separate service — `classifiers/presidio_service.py` on port
+8001 — so the pattern, the health check and the fail-closed wiring all exist
+and the guard-class shape now exists too. The cost is the dependency:
+transformers and torch, which is a large install on this machine. Expected
+latency ~50–100 ms (estimate, not measured here), against 5,116 ms for the
+generative guard — that ratio is why it goes before anything generative.
+
+**5. A cascade with a real uncertainty band. (est. 2–3 hours, depends on 4.)**
+Cheap layers first, and only what they are *unsure about* goes to an expensive
+one. This is worth doing only after 4, because Prompt Guard returns a
+probability and the band can then be a measured threshold rather than a guess.
+Today there is nothing to threshold on: the patterns are boolean.
+
+**6. Qwen3Guard-Gen-0.6B as a differently-trained second opinion. (est. a day,
+community GGUF only.)** After 4 and 5 and only if the holdout still shows
+misses. 119 languages claimed, Apache 2.0, no official ollama entry.
+
+**7. Multi-turn attacks. (est. several days, and it is not a guard change.)**
+The hijack assembled across messages. The gateway's guard chain sees one
+request at a time and holds no conversation state, so this needs the chain to
+see a history before any guard can judge one. Listed because it is the biggest
+remaining hole, not because it is near.
+
+### Where fastest and wisest disagree
+
+Items 1 and 2 are the cheapest things on this list and they are also the two
+that must come first, which is lucky. Item 4 is the single best upgrade and it
+is **fourth**, not first, on purpose: building a classifier layer before
+scoring the current one means choosing a component against attacks we have
+already tuned against, which is how a 1000/1000 against a dead Presidio
+happened. Measure, then build.
+
+### The argument against this whole plan
+
+Every layer added to the input path is latency on two cores and a chance of
+refusing a real customer — F-P11 measured 66%. The guards already refuse about
+3% of ordinary corpus traffic, and the 40-second deadline already sheds part
+of the personal-data route. If the red-team score on the holdout comes back
+high, the right answer may be **no new model at all**: more pattern classes
+cost 1 ms and no false alarms were added by the last three. The score decides,
+not the plan.
+
+---
+
 ## Queued, in Hemant's order (2026-12-23)
 
 1. **Run the 1000-attack red team against the current guards.** `redteam/run.py`,

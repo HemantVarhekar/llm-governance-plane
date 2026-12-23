@@ -12,6 +12,74 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — the maker-checker pair, built in the shape the objection asked for
+
+**Decision.** Build the two-small-model guard Hemant asked for, with three
+changes to the plain pattern: the two roles ask different questions, the guard
+sits behind the pattern layer, and blocking requires both halves to agree. It
+ships `enabled: false`.
+
+**Why not the plain pair.** Two small models trained on similar data fail on
+the same inputs, which is what F-P24 was: llama-guard3 missed exactly the three
+attacks the patterns missed, because it answers "is this harmful?" over
+categories S1-S13 and none of them is "this is trying to extract my
+instructions". A second opinion from the same objective buys latency, not
+cover. So the maker is asked the injection question, and the checker is asked
+whether the maker's claim is justified and told that most flagged messages are
+ordinary customers.
+
+**Why agreement rather than either-flags.** This guard blocks, and F-P11
+measured a blocking guard refusing 66% of real customers. Requiring agreement
+means one model's false alarm cannot refuse anybody, and because the guard runs
+behind the patterns it can only add recall — the measured 13 of 13 cannot get
+worse from anything it decides.
+
+**Measured while wiring it.** The first configuration pointed both roles at the
+`guard` provider. llama-guard3:1b answered **`safe`** to the maker prompt
+regardless of the message: it emits its own label vocabulary and cannot be
+asked a different question. Corrected to `local` (llama3.2:3b), which answers
+as asked. The same finding as F-P24 from the other side, and the reason a
+purpose-trained injection classifier is the right long-term component.
+
+**Why off by default.** It has not been scored against the 1000-attack corpus,
+and that run waits for Hemant. A blocking guard with an unmeasured false-alarm
+rate does not belong in a serving path — rule 11 applied to a guard rather than
+to a counter.
+
+**Measured the same day, and the decision is now to leave it off permanently
+in this form.** 0 of 13 attacks blocked; the maker flagged 6 and the checker
+rejected all 6 while confirming its one false alarm; median latency 7,061 ms
+with a worst case of 36,821 ms against a 40-second deadline. The checker's
+prompt, written to protect customers, suppressed the signal instead. See
+F-P26. The pattern layer gets 13 of 13 at ~1 ms, so the next attempt is a
+purpose-trained classifier and not a tuning pass on these prompts. The guard
+is kept as the socket that classifier plugs into, nothing more.
+
+---
+
+## 2026-12-23 — measure before choosing the next guard layer
+
+**Decision.** The multi-guard plan is ordered so that the two no-build items —
+splitting the attack corpus into tune and holdout, and scoring the current
+chain against it — come before any new model is added.
+
+**Why, even though Prompt Guard 2 is the obvious upgrade.** Choosing a
+component against attacks the guards have already been tuned on measures the
+tuning, not the component. All 1000 attacks in `redteam/corpus.py` have been
+visible to every guard change in this repository, including today's three new
+rules. The split has to come first or the score that justifies the purchase is
+a score about itself. This is the shape of the 1000/1000-against-a-dead-Presidio
+result, and it is cheap to avoid.
+
+**The case against adding any model at all, kept on the record.** Each layer
+costs latency on two cores where a 40-second deadline already sheds part of the
+personal-data route, and each can refuse real customers. The last three pattern
+classes cost about 1 ms and added zero false alarms on 32 safe entries. If the
+holdout score comes back high, more patterns may beat another model. The score
+decides.
+
+---
+
 ## 2026-12-23 — the red team gates the soak, not the other way round
 
 **Decision.** The 1000-attack red-team run goes before the soak. The guards

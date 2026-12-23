@@ -307,6 +307,30 @@ def _build_injection(cfg: ProviderConfig, providers: Any = None) -> Any:
     return InjectionGuard()
 
 
+def _build_maker_checker(cfg: ProviderConfig, providers: Any = None) -> Any:
+    """Two small models asked different questions. See the guard's docstring.
+
+    `checker` defaults to the maker's provider on purpose: the roles are
+    decorrelated by prompt, and naming a second small model is then a config
+    change rather than a code change.
+    """
+    from guardrails import MakerCheckerInjectionGuard
+
+    maker_name = cfg.get("provider", "guard")
+    checker_name = cfg.get("checker_provider", maker_name)
+    for role, name in (("provider", maker_name), ("checker_provider", checker_name)):
+        if not providers or name not in providers:
+            raise ConfigError(
+                f"guardrail 'injection_maker_checker' needs {role} {name!r}, "
+                f"which is not in the provider registry"
+            )
+    return MakerCheckerInjectionGuard(
+        providers[maker_name],
+        providers[checker_name],
+        max_tokens=int(cfg.get("max_tokens", 24)),
+    )
+
+
 def _build_safety_model(cfg: ProviderConfig, providers: Any = None) -> Any:
     from guardrails import SafetyModelGuard
 
@@ -374,6 +398,7 @@ _GUARD_BUILDERS.update({
     "injection_multilingual": _build_injection_multilingual,
     "secret_leak": _build_secret_leak,
     "safety_model": _build_safety_model,
+    "injection_maker_checker": _build_maker_checker,
     "format": _build_format,
     "noop": _build_noop,
 })
