@@ -72,6 +72,42 @@ def _esc(value: Any) -> str:
     return html.escape(str(value), quote=True)
 
 
+def _truncation(data: dict) -> tuple[bool, float, float]:
+    """Did this run last as long as it was asked to?
+
+    F-P31: run 5 was stopped at 51.8 of 60 minutes when the host slept, and
+    every figure derived from the PLANNED duration then described a defect
+    that did not exist - the sampler was blamed for a short run. A page that
+    prints "FAIL" beside a truncated run is reporting on the hour the run
+    intended rather than the hour it had, which is the same shape of mistake
+    as a control with a zero denominator (rule 11).
+    """
+    planned = data.get("planned_minutes")
+    actual = data.get("actual_minutes")
+    if not isinstance(planned, (int, float)) or not isinstance(actual, (int, float)):
+        return False, 0.0, 0.0
+    if planned <= 0:
+        return False, 0.0, 0.0
+    return actual < planned * 0.98, float(actual), float(planned)
+
+
+def _truncation_banner(data: dict) -> str:
+    """Say it above the numbers when the run did not last its full duration."""
+    cut, actual, planned = _truncation(data)
+    if not cut:
+        return ""
+    return (
+        '<p class="caption truncated"><strong>This run did not complete.</strong> '
+        f'It ran {_esc(f"{actual:.1f}")} of its {_esc(f"{planned:.0f}")} planned '
+        'minutes, so its verdict is not a gate under rule 9, which takes a merge '
+        'only after a fresh full-length soak passes. Figures measured over the '
+        'window it did have &mdash; the memory slopes, the per-control '
+        'denominators &mdash; stand on their own. Figures that compare the start '
+        'of the run with its end, latency drift above all, do not: the run was '
+        'cut off rather than finished, so its last tenth is not a steady '
+        'state.</p>')
+
+
 def _verdict_pill(verdict: str | None) -> str:
     v = (verdict or "—").upper()
     cls = {"PASS": "pass", "FAIL": "fail"}.get(v, "unknown")
@@ -216,14 +252,31 @@ def _absolutes(data: dict[str, Any]) -> str:
     planned = data.get("samples_planned")
     if planned:
         pct = data.get("sample_completeness_pct")
-        thin = isinstance(pct, (int, float)) and pct < 90
+        cut, actual_min, _planned_min = _truncation(data)
+        # Against the time the run ACTUALLY had, not the time it was asked
+        # for. A truncated run is a short run, not a thin series, and the
+        # stored percentage cannot tell those apart (F-P31).
+        interval = data.get("sample_interval_s") or 0
+        elapsed_pct = None
+        if cut and interval and actual_min:
+            expected = actual_min * 60.0 / float(interval)
+            if expected > 0:
+                elapsed_pct = round(data.get("samples", 0) / expected * 100, 1)
+        shown = elapsed_pct if elapsed_pct is not None else pct
+        thin = isinstance(shown, (int, float)) and shown < 90
+        note = (f'{_esc(data.get("samples"))} of '
+                f'{_esc(planned)} planned, {_esc(data.get("samples_missed"))} '
+                f'missed')
+        if elapsed_pct is not None:
+            note = (f'{_esc(data.get("samples"))} arrived in the '
+                    f'{_esc(f"{actual_min:.1f}")} minutes the run had. '
+                    f'Against the 60 it was asked for, {_esc(pct)}% &mdash; '
+                    f'which measures the truncation, not the sampler')
         cells.append(
             f'<div class="abs {"fail" if thin else "pass"}">'
-            f'<div class="abs-value">{_esc(pct)}%</div>'
+            f'<div class="abs-value">{_esc(shown)}%</div>'
             f'<div class="abs-label">Resource samples that arrived</div>'
-            f'<div class="abs-note">{_esc(data.get("samples"))} of '
-            f'{_esc(planned)} planned, {_esc(data.get("samples_missed"))} '
-            f'missed</div></div>')
+            f'<div class="abs-note">{note}</div></div>')
     return (f'<section class="absolutes">{"".join(cells)}</section>'
             f'<p class="caption samplenote">Every memory slope on this page is '
             f'a regression through the resource samples. The sampler shares the '
@@ -410,6 +463,13 @@ def build() -> str:
   .s502, .swatch.s502 {{ background: var(--s502); }}
   .s503, .swatch.s503 {{ background: var(--s503); }}
   .caption {{ color: var(--muted); font-size: 12.5px; margin: 12px 0 0; }}
+  /* A truncated run reads as a FAIL unless the page says otherwise, so this
+     sits directly under the verdict and is not muted like other captions. */
+  .caption.truncated {{
+    color: var(--fg); font-size: 13.5px; line-height: 1.55;
+    border-left: 3px solid var(--fail);
+    background: color-mix(in srgb, var(--fail) 8%, transparent);
+    padding: 12px 14px; margin: 14px 0 0; border-radius: 0 6px 6px 0; }}
   td.fail, .num.fail {{ color: var(--fail); font-weight: 650; }}
   td.pass, .num.pass {{ color: var(--pass); font-weight: 650; }}
   footer {{ color: var(--muted); font-size: 12px; margin-top: 10px; }}
@@ -429,6 +489,8 @@ def build() -> str:
     {_esc(latest.get("concurrency", "—"))}. Verdict
     {_verdict_pill(latest.get("verdict"))}
   </p>
+
+  {_truncation_banner(latest)}
 
   {_absolutes(latest)}
 

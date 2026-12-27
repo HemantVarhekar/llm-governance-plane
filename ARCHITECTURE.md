@@ -1206,8 +1206,17 @@ general rule, which is section 21's rule applied to time rather than to traffic:
 **a figure is only as honest as the denominator underneath it, and a run's
 denominator is the clock.**
 
-**Not built.** The change is specified here and in F-P31 and waits for Hemant
-(rule 10). It is deliberately not patched into `soak.py` on the day it was
+**Half built, deliberately.** `dashboard/soak_dashboard.py` now implements
+this for *reporting*: it compares `actual_minutes` with `planned_minutes` at a
+2% tolerance, prints "This run did not complete" above the verdict, and
+recomputes sample completeness against the elapsed window rather than the
+planned one — covered by 14 tests in `tests/test_soak_dashboard.py`. Changing
+how a result is *presented* cannot change what the next run measures, so there
+is no risk in doing it today.
+
+**`soak.py` itself is not changed.** The harness-side half — refusing to emit
+trend verdicts at all on a short run — is specified here and in F-P31 and waits
+for Hemant (rule 10). It is deliberately not patched into `soak.py` on the day it was
 found, because the next soak has to be a *fresh* run under rule 9 regardless,
 and changing the harness in the same move would mean the run that finally
 passes is the first exercise of new measurement code.

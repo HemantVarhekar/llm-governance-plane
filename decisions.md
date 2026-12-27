@@ -53,6 +53,15 @@ latency rose 15-30% on every kind of traffic once the cache was gone. The
 arithmetic for rejecting 1024 still stands; the right value is a small non-zero
 cap, and it is untested.
 
+**The reporting half was fixed the same day; the harness half was not.**
+`performance.html` was two runs stale and, once rebuilt, said "51.8 minutes,
+Verdict FAIL" with no mention of the sleep and blamed the sampler for the
+shortfall. That page is what gets shown to someone, so it was fixed and
+tested. `soak.py` was left alone on purpose: changing how a result is
+presented cannot alter what the next run measures, whereas changing the
+harness would make the run that finally passes the first exercise of new
+measurement code.
+
 **What this says about the harness, and is not being built.** A soak should
 assert that it ran for the duration it was asked to run and report NOT
 COMPLETED otherwise — the same shape as rule 11's NOT EXERCISED. That is the

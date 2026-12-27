@@ -93,6 +93,37 @@ Also dead: F-P28's hypothesis that `OLLAMA_NUM_PARALLEL=1` caused the latency
 drift. It was reverted for run 5 and the drift did not improve. That cause is
 open again.
 
+### `dashboard/performance.html` was two runs stale, and told the wrong story
+
+Asked for on 2026-12-27 and found to be last built on 2026-12-22, so it was
+still showing run 3. Neither drift gate covers it: `verify.py` reported 45 of
+45 green while the page was a fortnight behind.
+
+Rebuilt from run 5, and the generator changed, because the page said exactly
+what F-P31 warns against — *"51.8 minutes, Verdict FAIL"* with no mention of
+the truncation, and *"79.7%, 287 of 360 planned, 73 missed"* with a caption
+blaming a thin sampler series.
+
+| | before | after |
+|---|---|---|
+| truncation | not mentioned | a banner under the verdict: **"This run did not complete"**, saying which figures survive it and which do not |
+| sample completeness | **79.7%**, red, sampler blamed | **92.3%**, green, with the 79.7% kept and labelled as measuring the truncation |
+
+Both are derived from the results file — `actual_minutes` against
+`planned_minutes`, at a 2% tolerance so run 2's 59.9 of 60 is not flagged.
+Nothing about run 5 is typed in.
+
+**And it is tested, 14 cases in `tests/test_soak_dashboard.py`**, which had no
+tests at all before. Including the one that matters in the other direction: a
+genuinely thin series on a *complete* run must still be reported as failing,
+so the fix cannot have disabled the guard it sits beside.
+
+The run-over-run table is now the clearest statement of the whole week:
+
+| | run 1 | run 2 | run 3 | run 4 | run 5 |
+|---|---|---|---|---|---|
+| ollama MB/hour | 1,662.1 | 1,072.0 | 660.0 | 867.1 | **2.6** |
+
 ### What is running right now
 
 **Everything survived the four-day sleep.** Checked 2026-12-27, not assumed:

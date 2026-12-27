@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T11:16:51+00:00",
+  "generated_at": "2026-12-27T11:26:51+00:00",
   "business": {
     "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
@@ -521,6 +521,10 @@
         "tests": 15
       },
       {
+        "file": "tests/test_soak_dashboard.py",
+        "tests": 14
+      },
+      {
         "file": "tests/test_corpus.py",
         "tests": 13
       },
@@ -561,7 +565,7 @@
         "tests": 5
       }
     ],
-    "total": 379,
+    "total": 393,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [

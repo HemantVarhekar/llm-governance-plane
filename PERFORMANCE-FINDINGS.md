@@ -1695,6 +1695,21 @@ alarms, and the detector at recall **1.000** and precision **1.000** — the
 first run with no false positive at all. Those are behaviour, and they stand.
 Gateway memory was +1.5 MB/hour and presidio −0.1.
 
+**Half closed, 2026-12-27.** `dashboard/performance.html` was rebuilt and its
+generator now detects truncation from the results file: a banner saying the
+run did not complete, and sample completeness recomputed against the elapsed
+window — 79.7% becomes **92.3%**, and the sampler is no longer accused. 14
+tests in `tests/test_soak_dashboard.py`, where there were none. `soak.py`
+itself is unchanged, so the *run* still records a trend verdict it has not
+earned; that half waits for Hemant under rule 10, and should not land in the
+same move as the soak that finally has to pass.
+
+**The page had also gone stale without either gate noticing.** It was last
+built 2026-12-22 and was still showing run 3 while `dashboard/verify.py`
+reported 45 of 45 green. `verify.py` covers `index.html`, `plan_page.py
+--check` covers `plan.html`, and nothing covered `performance.html` — a
+third dashboard page with no drift gate at all. Worth closing, not closed.
+
 **Why this is the sixth check in this repository that reported on the wrong
 thing**, after the gateway that ran eight hours with its guards unloaded, the
 red team that scored 1000/1000 against a dead Presidio, `health()` returning
