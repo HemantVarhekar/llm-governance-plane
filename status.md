@@ -18,6 +18,31 @@ Three files, three jobs:
 
 Newest first.
 
+## Everything pending, prioritised into one list
+
+Asked to prioritise the pending work across the three lists it was spread over.
+**The order and the reasoning are in [plan.md](plan.md)**, newly added at the
+top; the short form:
+
+| | | time | |
+|---|---|---|---|
+| **P1** | Score the current guard chain on a **held-out split** — it can delete the largest item on the plan | ~1 h | **out of his 2026-12-23 order**, flagged |
+| **P1** | The two latency A/Bs at the runner: cache cap, and `OLLAMA_IGPU_ENABLE=1` | ~30 min | |
+| **P2** | Four sentences asked for, `max_tokens` as a backstop (F-P34) — the only change that moves latency | 30 min + shakedown | |
+| **P2** | Stratify the drift gate by kind (F-P32); report time-to-first-token and guard time separately (F-P37) | ~2 h | must not land with the soak |
+| **P3** | Corpus to 10,000 — or 5,000, unresolved; Prompt Guard 2 **only if P1 says so**; cascade; red team; fix what it finds | ~8—13 h | red team with him |
+| **P4** | 15-min shakedown, then the 60-min soak, **host kept awake**; then he merges | ~1.5 h | rules 9, 10, 12 |
+| **P5** | A1, A2, C1, C2, D1, D2 — held by choice or not on this machine | | he says when |
+
+Also in no sequence: task 5 (k6) still recorded as partial although k6 v2.3.0
+is installed, and five open defects — F-P2, F-P8/F-P13, F-P16, ~4.0 MB
+retained per request, and 30.1% of the personal-data path shed at the
+40-second deadline.
+
+**Two open questions for Hemant:** whether the corpus goes to 5,000 or the
+10,000 the plan records, and whether the held-out score moves ahead of the
+Prompt Guard work.
+
 ## Where the latency actually goes — measured stage by stage, on this machine
 
 Asked for a thorough analysis of the latency and the steps that would fix it on

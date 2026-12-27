@@ -92,6 +92,74 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## Everything pending, in one priority order (2026-12-27)
+
+Asked for the pending work prioritised across the three lists it was spread
+over: the nine steps agreed on 2026-12-23, the latency steps that came out of
+today's measurement, and the standing list below that Hemant starts himself.
+
+**The ordering rule used, stated so it can be argued with.** Measurement before
+building, because measurement cannot be wrong in a way that costs a rewrite.
+Then the cheapest thing that changes a number. Then the work that has to happen
+before the gate. The gate last. One item is placed out of Hemant's 2026-12-23
+order and it is flagged where it sits.
+
+### P1 — free, under two hours, and it changes what the rest of the list is
+
+| | task | why first | time | waits for him? |
+|---|---|---|---|---|
+| 1 | **Score the current guard chain against a held-out split.** Divide `redteam/corpus.py` into tune and holdout, score the chain on the holdout it was never tuned against | **This can delete items 6 and 7.** If the pattern layer holds on attacks it has never seen, Prompt Guard 2 — the single largest item on the plan, 3–4 h plus a 2–3 GB install — may not be needed at all. It costs nothing to build and the plan has said since 2026-12-23 that it belongs before E | ~1 h | **Out of his stated order.** It was his call then and it still is |
+| 2 | **The two latency A/Bs at the runner**: `LLAMA_ARG_CACHE_RAM=0` against a small cap, and `OLLAMA_IGPU_ENABLE=1` | Settles the one open mechanism left after F-P35 — a 15–30% rise with one changed variable and no explanation — and reads tok/s rather than a median. The iGPU half is expected to be worth nothing and costs one variable | ~30 min | rule 10 |
+
+### P2 — the one real defect, and the gate that would otherwise fail for a non-reason
+
+| | task | why here | time | waits for him? |
+|---|---|---|---|---|
+| 3 | **Four sentences asked for, `max_tokens` as a backstop** (F-P34) | The only change that moves latency: pii median ~21 s → ~12 s estimated, and it removes three 502s that each cost half a minute of generation. One config block and one prompt line | ~30 min + a 15-min shakedown | rule 10 |
+| 4 | **Stratify the soak's drift gate by kind** (F-P32), and report **time-to-first-token with guard time as its own percentile** (F-P37) | Without the first, the next soak fails latency for the mix artefact again. The second is the metric this kind of gateway is expected to publish, and its absence hid F-P33's whole argument | ~2 h | rule 10, and it must not land in the same move as the soak that has to pass |
+
+### P3 — the corpus and the guard layer, in his 2026-12-23 order
+
+| | task | note | time |
+|---|---|---|---|
+| 5 | **Corpus 1,000 → 10,000** | The plan records 10,000; 5,000 was mentioned on 2026-12-27 and the difference is unresolved. Either way the coverage comes from **new base attacks**: grow the base set to ~150 and mutate that, rather than mutating the same ~40 harder | 1–2 h to build, 50 min–2.5 h to run |
+| 6 | **Prompt Guard 2 sidecar**, guard class, tests | **Only if P1 item 1 says it is needed.** Ships `enabled: false` under rule 13 | 3–4 h + a 2–3 GB install |
+| 7 | **Cascade with a real uncertainty band** | Needs 6 | 2–3 h |
+| 8 | **Red team on the new corpus** | B2. With Hemant | ~1 h |
+| 9 | **Fix what 8 finds**, by class, with the false-alarm rate measured beside the miss rate | Rule 5 | 1–2 h |
+
+### P4 — the gate
+
+| | task | note |
+|---|---|---|
+| 10 | **15-minute shakedown, then the 60-minute soak** | B4, rule 12, with Hemant, and **the host kept awake** — that is what beat run 5 |
+| 11 | **The merge to `main`** | Rule 9, and he merges, not this session |
+
+### P5 — held by choice, or not on this machine
+
+A1 agent + approval tier, A2 churn scorer, C1 Compose, C2 Kafka with telemetry,
+D1 kind with Kyverno, D2 the Rust half. All of these wait for him to say when,
+and the last two are not to be attempted here at all.
+
+### The backlog that is in no sequence
+
+Task 5, the k6 load test, is still recorded as **partial** although k6 v2.3.0 is
+now installed, so the "should not be labelled k6" caveat could be retired. And
+five documented, open defects: **F-P2** (the background health sweep stalls the
+event loop), **F-P8** reconfirmed by F-P13, **F-P16** (the safety model refuses
+an ordinary complaint as S2), **~4.0 MB retained per request** and **30.1% of
+the personal-data path shed** at the 40-second deadline, both from soak run 1.
+
+### What this order gets wrong if it is wrong
+
+It puts an hour of scoring ahead of work Hemant ordered first, on the argument
+that the score can remove the largest item. If the holdout score comes back poor,
+that hour bought nothing and the Prompt Guard work starts an hour later than it
+would have. That is the whole downside, and it is why the item is flagged rather
+than quietly resequenced.
+
+---
+
 ## What waits for Hemant (2026-12-23)
 
 He asked for this list in one place after an answer named only two of them.
