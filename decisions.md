@@ -12,6 +12,58 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-27 — the latency is generation on two cores, and one documented cause was wrong
+
+**Decision.** Name token generation as the whole of the latency on this machine,
+withdraw the prompt cache as the explanation for run 5's slower medians, and
+treat the drift FAIL as a defect in the gate rather than a degradation to chase.
+Nothing in the serving path was changed to act on any of it.
+
+**What was measured**, idle, one stage at a time, 2026-12-27: presidio
+`/analyze` **14 ms**, a llama-guard3:1b verdict **253 ms**, an uncapped
+llama3.2:3b answer **32,846 ms** for 209 tokens. From ollama's own counters,
+prefill runs at **407 tok/s** and generation at **6.4 tok/s** — sixty to one.
+Generation is 99.5% of the answer model's wall clock. `num_thread` 2 against 4
+is 6.3 against 6.6 tok/s, so hyperthreading buys nothing. Host CPU was
+**100.0% in every decile of both soaks**.
+
+**Why the cache explanation had to go.** A prompt cache can only return prefill,
+and prefill is 157 ms of a 33-second answer. F-P30 attributed run 5's 15–30%
+rise in medians to disabling the cache; that cannot be true at this scale. The
+honest statement is that run 5 changed two things, and the one still unattributed
+is `OLLAMA_NUM_PARALLEL` going back to its default — two slots sharing two cores.
+The cache stays off regardless, because it was the memory leak and it is worth a
+tenth of a second. **This is the second time a latency cause was written down
+before it was priced** — F-P28 blamed `NUM_PARALLEL` for run 4's drift and was
+wrong too. The difference this time is that the arithmetic rules the cause out,
+rather than another hour-long run failing to support it.
+
+**Why the drift verdict is not evidence.** The gate compares the first tenth of
+requests with the last tenth and does not control for kind, and the kinds differ
+in cost thirty-fold — 991 ms for an attack against 21,346 ms for a pii request.
+A run's last tenth holds two to three times as many pii requests as its first.
+Per kind, nothing slows down: run 4's pii went 30,736 → **24,333** ms across its
+quartiles. So run 4's +54.6% FAIL, the one clean latency failure on record,
+dissolves. **F-P32.**
+
+**What was found instead, and it costs customers now.** The on-prem provider sets
+no `max_tokens` while the output chain's `format` guard allows four sentences.
+The model answers in 209 tokens and eleven sentences. Three pii requests in run 5
+spent **30.7, 31.8 and 33.3 seconds** generating a reply that was then blocked
+with a 502. **F-P34.** Capping the tokens alone truncates the answer — at 96
+tokens the reply is five sentences and cut off mid-sentence — so the fix is to
+constrain the reply where it is generated and keep the cap as a backstop, with
+the `format` guard's block rate on ordinary traffic measured on both sides of
+the change (rule 5).
+
+**What this leaves open.** Step 1 of the ranked list in `status.md` is the only
+one that moves the number, and it is production configuration plus a prompt
+change: it waits for Hemant (rule 10). So does stratifying the drift gate, which
+lives in `soak.py` and must not land in the same move as the soak that finally
+has to pass (rule 12, and F-P31's open half).
+
+---
+
 ## 2026-12-23 — the cache was the leak; the run that proved it cannot be used
 
 **Decision.** Report run 5 as a FAIL that does not count, keep `main` blocked,

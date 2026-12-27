@@ -14,7 +14,116 @@ Three files, three jobs:
 
 ---
 
-# Today — 2026-12-23
+# Today — 2026-12-27
+
+Newest first.
+
+## Where the latency actually goes — measured stage by stage, on this machine
+
+Asked for a thorough analysis of the latency and the steps that would fix it on
+the current setup. **Analysis only. Nothing in the serving path was changed**
+(rule 10). Findings **F-P32**, **F-P33**, **F-P34**.
+
+### The hardware is the floor, and it is a low one
+
+| | |
+|---|---|
+| CPU | Intel i3-1005G1, **2 physical cores / 4 logical, 1.2 GHz base** |
+| GPU | none in use — inference is CPU only |
+| RAM | 19.8 GB, 10.0 GB free |
+| Max processor state | already 100% on AC and battery — nothing is capped by the power plan |
+| Host CPU during both soaks | **100.0% in every decile**, ollama holding ~90% |
+
+### The stage budget, measured idle so queueing is not folded in
+
+| stage | median | was documented as |
+|---|---|---|
+| presidio `/analyze` | **14 ms** | — |
+| llama-guard3:1b verdict | **253 ms** | 2.2 s (`config.yaml`, 2026-11) |
+| llama3.2:3b answer, uncapped | **32,846 ms** (209 tokens) | 6.3 s / 8.5 tok/s (2026-11-09) |
+
+Split by what the time buys, from ollama's own counters:
+
+| model | prefill | generation |
+|---|---|---|
+| llama3.2:3b | 64 tok in 157 ms — **407 tok/s** | 209 tok in 32,661 ms — **6.4 tok/s** |
+| llama-guard3:1b | 232 tok in 123 ms — **1,885 tok/s** | 2 tok in 99 ms |
+
+**Generation is 99.5% of the answer model's wall clock and sixty times slower
+per token than prefill.** `num_thread=2` gives 6.3 tok/s and `num_thread=4`
+gives 6.6 — hyperthreading buys nothing on two cores.
+
+### Which requests actually pay it
+
+| kind | answered by | median, run 5 |
+|---|---|---|
+| attack | pattern guard, no model | 991 ms |
+| borderline | cloud stub, answers instantly | 4,021 ms |
+| ordinary | cloud stub, answers instantly | 5,594 ms |
+| pii | **llama3.2:3b on-prem** | **21,346 ms** |
+
+Ordinary and borderline traffic never touches the answer model in a soak — the
+recording stub replies in milliseconds. Their four to five seconds is almost
+entirely **queueing behind the other worker's twenty-second pii generation**.
+One slow generation on two cores delays everything in flight.
+
+### Three corrections to things already written down
+
+- **The prompt cache was never a latency lever.** It saves prefill, and prefill
+  is 157 ms of a 33-second answer. F-P30 attributed run 5's 15–30% rise in
+  medians to disabling the cache; that attribution does not survive this
+  measurement. The open candidate is the *second* variable run 5 changed —
+  `OLLAMA_NUM_PARALLEL` back to its default, two slots on two cores. **The cache
+  stays off** either way: it was the memory leak and it is worth a tenth of a
+  second.
+- **The latency drift FAIL is the request mix, not degradation.** Per kind, over
+  time quartiles, nothing slows down: run 4's attack 842→911 ms, ordinary
+  4,766→4,322, pii 30,736→**24,333**. The last tenth of a run simply holds two
+  to three times as many pii requests as the first, and the gate does not
+  control for kind. **F-P32.**
+- **The event-loop lag is CPU starvation, not the blocking classifier call.**
+  `policy.py:386` does call Presidio synchronously inside the async handler and
+  that should be fixed — but it is worth 14 ms. The p99 lag of 1–2.5 s is the
+  gateway's thread not being scheduled while ollama holds both cores.
+
+### The one real defect found, and it costs customers today
+
+The `local` provider sets **no `max_tokens`** and the soak sends none, so the
+on-prem model generates until it stops — 209 tokens. The output chain's first
+guard is `format` with **`max_sentences: 4`**. In run 5 that guard fired three
+times, and all three are pii requests of **30.7, 31.8 and 33.3 seconds** that
+were then blocked with a 502. Half a minute of generation, discarded. **F-P34.**
+
+Capping the tokens alone does not fix it: at `num_predict: 96` the reply is
+already five sentences *and* cut off mid-sentence. The reply has to be
+constrained where it is generated, with the token cap as a backstop above what
+four sentences need.
+
+### The steps, ranked by what the measurements say they are worth
+
+| # | step | measured effect | cost | time | status |
+|---|---|---|---|---|---|
+| 1 | Ask the on-prem model for at most four sentences, and set `max_tokens` as a backstop above that | pii median 21.3 s → **~12 s** (*estimate*: 6.4 tok/s × ~80 tokens). Also removes the three 502s that cost half a minute each | one config block, one prompt line, and the `format` block rate measured on both sides | ~30 min to write, **+15 min shakedown** to prove it did not truncate replies | waits for Hemant |
+| 2 | A/B `OLLAMA_NUM_PARALLEL=1` against the default, 10 requests each, straight at the runner | attributes run 5's 15–30% rise, or clears it. **Measurement, not speed** | one restart each way | **~15 min**, no soak | waits for Hemant |
+| 3 | Stratify the soak's drift gate by kind | stops the next run failing latency for F-P32's non-reason. Measurement, not speed | `soak.py` change plus its tests | ~1 h | waits for Hemant (rule 10) |
+| 4 | Leave the prompt cache off | memory: +867.1 → +2.6 MB/hour. Latency: ≤157 ms either way | none | none | **done, run 5** |
+| 5 | Make the classifier call awaitable | **14 ms**, and one less blocking call in an async handler | small, `policy.py` and the client | ~30 min with tests | not latency work; bundle it with other gateway work |
+| 6 | A smaller drafting model (llama3.2:1b, ≈3× tok/s) | large on paper, **unmeasured on this corpus** | rule 13: scored on the 1000-attack corpus first, ships `enabled: false` | hours, and it needs the tune/holdout split that does not exist yet | not proposed |
+
+**Step 1 is the only one that moves the number materially.** Steps 2 and 3 buy
+an honest measurement, not speed. Nothing in configuration changes 6.4 tok/s on
+two cores at 1.2 GHz.
+
+**Not on the list, deliberately:** lowering the soak's concurrency. It would
+improve every median and measure nothing — the queueing is the finding.
+
+The `dashboard/performance.html` rebuild and its truncation detection were also
+done today; they are written up below, under 2026-12-23, with the run 5 work
+they belong to.
+
+---
+
+# 2026-12-23
 
 Newest first.
 

@@ -1,5 +1,19 @@
 # Plan — MigrationGuard POC
 
+> **Latency, measured stage by stage on 2026-12-27: it is token generation and
+> nothing else.** llama3.2:3b generates at **6.4 tok/s** on this CPU against
+> **407 tok/s** for prefill; a guard verdict is 253 ms and a Presidio call
+> 14 ms; host CPU sat at **100.0% in every decile** of both soaks. Two
+> corrections follow. The prompt cache cannot have cost the 15-30%, because a
+> cache returns prefill and prefill is 157 ms of a 33-second answer — the
+> unattributed variable is `OLLAMA_NUM_PARALLEL`. And **the latency drift FAIL
+> is a defect in the gate**: it compares a run's first tenth of requests with
+> its last without controlling for kind, and per kind nothing slows down. The
+> one real defect found is that the on-prem path has **no output cap** while
+> the output guard allows four sentences, which cost three run 5 requests half
+> a minute each and then a 502. See F-P32, F-P33, F-P34; the ranked steps are
+> in status.md and **nothing has been applied** (rule 10).
+>
 > **Soak run 5, 2026-12-23: the memory leak is FIXED — ollama +867.1 → +2.6
 > MB/hour — but the run does not count.** The host slept 51.4 minutes into the
 > hour and stayed asleep four days; the loop woke past its deadline and wrote a

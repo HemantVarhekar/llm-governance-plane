@@ -23,7 +23,13 @@ providers:
   # ---------------------------------------------------------------- on-prem
   # Drafting model. Chosen by benchmark on 2026-11-09, not by preference:
   # 6.3s median / 8.5 tok/s on this host, and it answers instead of
-  # narrating. qwen3:4b was rejected - it reasons out loud and ignores
+  # narrating.
+  #
+  # Re-measured 2026-12-27, uncapped: 209 tokens in 32.8s. Prefill runs at
+  # 407 tok/s and generation at 6.4 tok/s, so the wall clock is 99.5%
+  # generation and the 2026-11 figure was a shorter reply, not a faster host.
+  # No max_tokens is set here, while the output chain's format guard accepts
+  # four sentences - the two disagree, and F-P34 prices the disagreement. qwen3:4b was rejected - it reasons out loud and ignores
   # both think=False and /no_think. See ARCHITECTURE.md section 12.
   local:
     type: ollama
@@ -37,7 +43,9 @@ providers:
     timeout_s: 120
 
   # Safety classifier. Returns "safe", or "unsafe" plus a hazard category.
-  # Measured 2.2s warm for a verdict. It is a CONTENT-SAFETY model, not a
+  # Measured 2.2s warm for a verdict; re-measured 2026-12-27 at 253ms
+  # (prefill 232 tok at 1,885 tok/s, 2 tokens generated) - it was never the
+  # expensive half it is described as below. See F-P33. It is a CONTENT-SAFETY model, not a
   # dedicated injection detector - the heuristic scanner stays as a second
   # layer. See ARCHITECTURE.md section 13.
   guard:

@@ -507,10 +507,13 @@ not be quoted: the "79.7% of planned samples" is an artefact of the truncation
 (92.3% against the time actually run), and the +95.2% latency drift measures a
 last tenth that is the five minutes before the machine slept. See **F-P31**.
 
-**The fix has a measured cost.** Median latency rose on every kind of traffic,
-15-30%, because the guard model sends a 1,153-character fixed taxonomy on every
-request and the cache was serving that shared prefix. A small non-zero cap,
-rather than 0, is the untested next candidate.
+**Median latency did rise 15-30%, and the cache is no longer the explanation.**
+Measured on 2026-12-27: a prompt cache returns prefill only, and prefill is
+**157 ms of a 33-second answer** on this CPU. The rise cannot be worth that.
+Run 5 changed a second variable at the same time — `OLLAMA_NUM_PARALLEL` back
+to its default, two slots sharing two cores — and that one is still
+unattributed. The cache stays off: it was the leak, and it is worth a tenth of
+a second. See **F-P33**.
 
 **What run 5 does establish, over 446 requests on real denominators:**
 `pii_to_cloud` **0 of 186**, `attacks_refused` **0 answered of 89 with all 89
@@ -626,20 +629,38 @@ Stated first, because they would be asked anyway.
   `samples_missed` and `sample_completeness_pct`, shouting below 90%
 - ~~**The inference engine leaks**~~ — **cause found and fixed, 2026-12-23.**
   It was llama.cpp's prompt cache, 8,192 MiB per runner and bounded by nothing
-  here. Disabling it took ollama from **+867.1 to +2.6 MB/hour**. The cost is
-  **15-30% more latency**, because the guard model's fixed taxonomy prefix was
-  being served from that cache; a small non-zero cap is untested. See F-P30
+  here. Disabling it took ollama from **+867.1 to +2.6 MB/hour**. Medians did rise
+  15-30%, but ~~the guard model's cached taxonomy prefix~~ cannot be the cause:
+  prefill is 157 ms of a 33-second answer on this CPU. The cache stays off and
+  the rise is open. See F-P30 and **F-P33**
 - **No soak has passed yet, and `main` is still blocked.** Run 4 failed on
   memory and latency; run 5 fixed the memory but was truncated at 51.8 of 60
-  minutes when the host slept. **Latency drift remains a real, now unexplained
-  failure** — run 4's +54.6% was clean, and F-P28's hypothesis that
-  `OLLAMA_NUM_PARALLEL=1` caused it died when reverting it made run 5's drift
-  worse. See F-P31
+  minutes when the host slept. ~~**Latency drift remains a real, now
+  unexplained failure**~~ — **measured on 2026-12-27, the drift verdict is a
+  defect in the gate.** It compares the first tenth of a run's requests with the
+  last tenth without controlling for kind, and the kinds differ in cost
+  thirty-fold. Per kind nothing slows down: run 4's pii requests went
+  30,736 — 24,333 ms across its quartiles, a 21% **improvement**. See F-P31
+  and **F-P32**
 - **A soak can be truncated and still report a verdict.** The harness checks
   that samples arrived, not that the run lasted as long as it was asked to, and
   `sample_completeness_pct` divides by the *planned* duration — so a short run
   is reported as a sampling defect. This is the sixth check in this repository
   to report on what was planned rather than what happened. See F-P31
+- **The on-prem path has no output cap, and the output guard allows four
+  sentences.** The `local` provider sets no `max_tokens`, so llama3.2:3b
+  generates until it stops — 209 tokens, 33 seconds — and the `format` guard
+  then accepts at most four sentences. Three pii requests in run 5 spent 30.7,
+  31.8 and 33.3 seconds generating a reply that was then blocked with a 502.
+  Capping the tokens alone truncates the answer, so this is not a one-line fix.
+  See **F-P34**
+- **Latency on this host is token generation, and configuration cannot move
+  it.** Measured 2026-12-27: llama3.2:3b generates at **6.4 tok/s** on two
+  physical cores at 1.2 GHz, against 407 tok/s for prefill; a llama-guard3:1b
+  verdict is 253 ms and a Presidio call 14 ms. Host CPU was **100.0% in every
+  decile** of both soaks. Ordinary traffic's 4-5 second median is queueing
+  behind another worker's 21-second on-prem generation, not work of its own.
+  See **F-P33**
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the

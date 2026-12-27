@@ -1220,3 +1220,83 @@ for Hemant (rule 10). It is deliberately not patched into `soak.py` on the day i
 found, because the next soak has to be a *fresh* run under rule 9 regardless,
 and changing the harness in the same move would mean the run that finally
 passes is the first exercise of new measurement code.
+
+---
+
+## 26. The latency budget, and why only one line of it is ours (2026-12-27)
+
+Four soak runs reported a latency verdict and three of them failed it, and the
+cause was guessed twice before it was priced. So this section states the budget
+as measured rather than as reasoned, and separates the part this design owns
+from the part the machine owns.
+
+**Measured idle, one stage at a time, so that queueing is not folded into the
+stage cost:**
+
+| stage | median | what it is |
+|---|---|---|
+| presidio `/analyze` | 14 ms | spaCy NER over HTTP |
+| llama-guard3:1b verdict | 253 ms | prefill 232 tok, generation 2 tok |
+| llama3.2:3b answer, uncapped | 32,846 ms | prefill 64 tok, generation **209 tok** |
+
+| | prefill | generation |
+|---|---|---|
+| llama3.2:3b | 407 tok/s | **6.4 tok/s** |
+| llama-guard3:1b | 1,885 tok/s | 20 tok/s |
+
+**Generation is sixty times slower per token than prefill, and it is 99.5% of
+the answer model's wall clock.** Everything else in the budget is rounding.
+
+### What that rules out
+
+A **prompt cache** returns prefill and only prefill. On this host prefill is
+157 ms of a 33-second answer, so a cache can be worth at most a tenth of a
+second per request. It cannot be the cause of a 15-30% change in a 5-second
+median, and F-P30's attribution of run 5's slower medians to disabling it does
+not survive the arithmetic. A **thread count** cannot help either: 2 threads
+give 6.3 tok/s and 4 give 6.6, because there are two physical cores. **Making
+the Presidio call awaitable** is correct — `policy.decide` does block the event
+loop — and it is worth 14 ms; the loop's seconds-long p99 lag is the gateway's
+thread not being scheduled while ollama holds both cores, which no change to
+the gateway fixes.
+
+### What the design does own
+
+**The number of tokens it asks for.** The `local` provider sets no
+`max_tokens`, so the model generates until it stops, while the output chain's
+`format` guard accepts four sentences. Those two controls disagree, and the
+disagreement is paid for at 6.4 tok/s: three run 5 requests spent 30.7, 31.8
+and 33.3 seconds generating a reply that was then refused with a 502.
+
+The fix is **not** a smaller `num_predict` on its own. At 96 tokens the reply
+is five sentences and cut off mid-sentence, which is a fragment reaching a
+customer or another 502 — rule 5. The reply has to be constrained where it is
+generated, with the cap as a backstop above what four sentences need, and the
+`format` guard's block rate measured on ordinary and borderline traffic on both
+sides of the change.
+
+**And the shape of the load.** Ordinary and borderline traffic never reaches
+the answer model in a soak; the recording stub replies in milliseconds. Their
+four to five second medians are queueing behind the *other* worker's
+twenty-second on-prem generation. On two cores, the slowest generation in
+flight sets the latency for everything in flight. That is a property of the
+host, not of the gateway, and it is why these numbers are
+**architecture-correct and scale-simulated**: the same design on a machine with
+a GPU would show the guard chain and the classifier as the budget, which is
+what they are meant to be.
+
+### Why the drift gate could not see any of this
+
+The soak compares the median of a run's first tenth of requests with the median
+of its last tenth. The kinds in the corpus differ in cost thirty-fold — 991 ms
+for a pattern-refused attack against 21,346 ms for an on-prem answer — and each
+worker walks the corpus in order, so the last tenth holds two to three times as
+many of the expensive ones. The gate reads that composition change as a
+slowdown. Controlled for kind, run 4's pii requests *improved* 21% across its
+quartiles. A trend gate that compares two unmatched samples measures its own
+sampling, which is the same defect as §25 in a fourth costume: a check that
+reports on its arrangement rather than on behaviour.
+
+Stratifying the comparison by kind is specified here and in F-P32 and is not
+applied, for §25's reason: `soak.py` must not change in the same move as the
+run that finally has to pass under rule 9.

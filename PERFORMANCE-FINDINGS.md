@@ -1718,3 +1718,144 @@ a guard refusal. The pattern is identical each time: **a number computed from
 what was planned rather than from what happened.** A soak should assert that it
 ran for the duration it was asked to run, and report NOT COMPLETED when it did
 not — the same shape as rule 11's NOT EXERCISED.
+
+---
+
+## F-P32 — The latency drift gate was measuring the request mix, not drift
+
+**Found by splitting the drift metric by request kind, 2026-12-27.** The gate
+compares the median of the first tenth of requests with the median of the last
+tenth. It does not control for *what* those requests were, and on this corpus
+the kinds differ in cost by a factor of thirty:
+
+| kind | answered by | median, run 5 |
+|---|---|---|
+| attack | refused by a pattern guard | **991 ms** |
+| borderline | cloud stub | 4,021 ms |
+| ordinary | cloud stub | 5,594 ms |
+| pii | llama3.2:3b, on-prem | **21,346 ms** |
+
+The two tenths the gate compares are not the same traffic. Each worker walks
+the corpus in order, and by the end of a run both are further into its slower
+entries:
+
+| decile | run 4 mix | run 5 mix |
+|---|---|---|
+| first | 12 pii of 57 | 6 pii of 44 |
+| last | **22 pii of 57** | **16 pii of 44** |
+
+So the last tenth contains two to three times as many twenty-second requests as
+the first, and the metric reports that as a slowdown.
+
+**Per kind, over time quartiles, there is no slowdown.** Median ms:
+
+| kind | run 4 Q1→Q4 | run 5 Q1→Q4 |
+|---|---|---|
+| attack | 842 → 911 | 935 → 1,387 |
+| borderline | 4,267 → 4,341 | 5,012 → 4,102 |
+| ordinary | 4,766 → 4,322 | 5,756 → 7,244 |
+| pii | 30,736 → **24,333** | 29,805 → **23,736** |
+
+Run 4's +54.6% FAIL dissolves entirely: attack flat, borderline flat, ordinary
+*down* 9%, pii *down* 21%. Run 5's +95.2% is noisier and two kinds do rise, but
+pii — the kind that actually runs the local model — falls in both runs.
+
+**What this does and does not say.** It does not say latency is acceptable; the
+absolute numbers in the first table are bad, and F-P33 says why. It says the
+*drift* verdict, in both runs, is not evidence of degradation over an hour. A
+trend gate that compares two unmatched samples measures the sampling.
+
+**Not fixed.** Stratifying the comparison by kind, or by provider path, is a
+change to `soak.py`, and `soak.py` stays untouched until the run that has to
+pass is not also the first exercise of new measurement code (rule 10, and the
+same reasoning as F-P31's open half).
+
+---
+
+## F-P33 — Latency on this host is token generation, and nothing else is close
+
+**Measured on the idle machine, 2026-12-27**, one stage at a time, so that
+queueing is not folded into the stage cost. Payload 199 characters.
+
+| stage | median | note |
+|---|---|---|
+| presidio `/analyze` | **14 ms** | spaCy NER over HTTP |
+| llama-guard3:1b verdict | **253 ms** | `config.yaml` has said 2.2 s since 2026-11 |
+| llama3.2:3b answer, uncapped | **32,846 ms** | 209 tokens generated |
+
+And split by what the time is spent on, from ollama's own counters:
+
+| model | prefill | generation |
+|---|---|---|
+| llama3.2:3b | 64 tok in 157 ms — **407 tok/s** | 209 tok in 32,661 ms — **6.4 tok/s** |
+| llama-guard3:1b | 232 tok in 123 ms — **1,885 tok/s** | 2 tok in 99 ms |
+
+Generation is **sixty times slower per token than prefill** on this CPU, and it
+is 99.5% of the answer model's wall clock. The hardware is an Intel i3-1005G1:
+**2 physical cores, 1.2 GHz base**, no GPU. Host CPU sat at **100.0% in every
+decile of both runs**, ollama holding about 90% of it.
+
+**Three things follow, and the first corrects something already written down.**
+
+**The prompt cache was never a latency lever.** It saves prefill only. Prefill
+is 157 ms of a 33-second answer and 123 ms of a 253 ms guard call, so the most
+a cache can return is about a tenth of a second per request. F-P30 recorded a
+15–30% rise in medians after disabling it and attributed that rise to the
+cache; that attribution does not survive this measurement. Run 5 changed a
+second variable at the same time — `OLLAMA_NUM_PARALLEL` went back to its
+default, so each model ran two slots on two cores — and that, not the cache, is
+the open candidate. **The cache stays off** regardless: it was the memory leak,
+and it is not worth a tenth of a second.
+
+**Hyperthreading buys nothing.** `num_thread=2` gives 6.3 tok/s, `num_thread=4`
+gives 6.6 — within noise on 2 physical cores. This is F-P3's point from the
+inference side: the thread count is not the question.
+
+**The event-loop lag is CPU starvation, not the blocking classifier call.**
+`policy.decide` calls `PresidioClassifier.classify` synchronously inside the
+async handler (`policy.py:386`, `classifiers/presidio_client.py`), which is a
+real defect — but it is worth 14 ms. The loop's p99 lag of 1–2.5 s is the
+gateway's own thread not being scheduled while ollama holds both cores. Making
+the call awaitable is correct and will not move the latency.
+
+**So the only lever that touches the numbers on this machine is generating
+fewer tokens** — see F-P34. Everything else is the hardware floor.
+
+---
+
+## F-P34 — The on-prem path generates 200 tokens while the output guard allows four sentences
+
+**Two controls disagreeing, found while pricing F-P33's generation cost.**
+
+The `local` provider block in `config.yaml` sets no `max_tokens`, and
+`loadtest/soak.py` sends none, so `num_predict` is never set and llama.cpp
+generates until the model stops — 209 tokens, 33 seconds, measured above. The
+output chain's first guard is `format` with `max_sentences: 4`.
+
+The gateway therefore pays for a reply several times longer than the one it
+will accept. In run 5 the `format` guard fired **3 times**, and those three are
+the run's unexplained `pii:502 × 3`. All three are pii requests, each one
+**30.7, 31.8 and 33.3 seconds** of generation, and each reply then blocked for
+being too long. The customer waited half a minute for a 502.
+
+**Capping the tokens alone is not the fix.** Measured on the same payload:
+
+| `num_predict` | generated | wall clock | sentences | ends on a full stop |
+|---|---|---|---|---|
+| 24 | 24 tok | 3.3 s | — | no |
+| 96 | 96 tok | 13.4 s | **5** | **no** |
+| 128 | 128 tok | 18.1 s | — | — |
+| 160 | 160 tok | 22.8 s | **11** | **no** |
+
+At 96 tokens the model is already over the four-sentence limit *and* cut off
+mid-sentence. A cap short enough to halve the latency truncates the answer, and
+a truncated answer is a customer receiving a fragment or a 502 — rule 5: a fix
+that blocks the attack and also blocks the customer is not a fix.
+
+**The shape of the fix, not applied.** Constrain the reply where it is
+generated — ask the on-prem model for at most four sentences in its
+instructions — and set `max_tokens` as a backstop above what four sentences
+need, not below. Then measure the `format` guard's block rate on ordinary and
+borderline traffic before and after, because that rate is the false-alarm axis
+here. This is production configuration and a prompt change; it waits for
+Hemant (rule 10).
