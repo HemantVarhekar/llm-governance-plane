@@ -126,6 +126,24 @@ anyway, ranked by its cost, because twice this month a setting here was reported
 on by reasoning instead of by reading the server's own configuration line.
 **F-P36.**
 
+### And what production gateways do, judged against our own numbers
+
+Four patterns recur in the vendor and research writing. **Three do not transfer
+to this box, and the fourth this design deliberately forgoes.**
+
+| pattern | reported | here |
+|---|---|---|
+| input guards **in parallel** with the model call | keeps the guard off time-to-first-token | **wrong** — the chain is 1 ms + a 253 ms verdict against a 21 s answer, and the thing spent speculatively is the CPU we are short of. In run 5: 89 attacks' worth of generation started and binned |
+| **stream**, report time-to-first-token | buffer each chunk (AWS) or release and check behind (Microsoft) | **the real lever, and forgone by design.** Prefill is 157 ms, so a first token could land in under a second — but every output guard is a whole-reply guard: sentence count, a 60-character prompt echo, a canary, and identifiers in the reply that were not in the request |
+| small **encoder classifier** instead of the generative guard | 39—286 ms on CPU against 387 ms for an 8B judge | **not a latency lever** — ours already answers in 253 ms, being a 1B model emitting two tokens. It is a **coverage** candidate under rule 13, because an injection-trained encoder fails differently from a harm-trained one (F-P24) |
+| **semantic cache** of responses | hits at 3—8 ms, hit rates 20—70%, worse than no cache below ~25% | **wrong twice** — the embedding model reads through the same saturated memory controller, and a cache keyed on *similarity* can return one caller's answer to another's question. Identical-request caching is defensible; similar-request is not |
+
+Every one of those patterns assumes a GPU, spare compute or repeating traffic,
+and this host has none of the three. What the literature does give us is free
+and worth taking: **time-to-first-token and a separately reported guard-time
+percentile** are the metrics this kind of gateway is expected to publish, and we
+publish a single end-to-end median per kind. **F-P37.**
+
 **A larger attack corpus would not touch latency.** Going from 1,000 entries to
 5,000 changes which prompts are sent, not how fast the models answer — run 5
 sent **446 requests in 51.8 minutes**, so an hour does not walk even the

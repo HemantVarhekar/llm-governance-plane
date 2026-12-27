@@ -82,6 +82,21 @@ of reason about. **F-P36.** A larger attack corpus — 1,000 to 5,000 — change
 the sampling and not the speed: run 5 sent 446 requests in 51.8 minutes, so an
 hour does not walk even the existing 1,000.
 
+**And what the gateway-level patterns say.** Four recur: input guards run in
+parallel with the model call, streaming with time-to-first-token, a small
+encoder classifier in place of the generative guard, and semantic caching. Three
+do not transfer — parallel guards spend the CPU this host is short of, our
+guard already answers in 253 ms so an encoder buys tens of milliseconds, and a
+similarity-keyed response cache can return one caller's answer to another's
+question, which in a gateway about data residency is a disclosure channel rather
+than an optimisation. The fourth, streaming, is **the** lever on perceived
+latency and this design forgoes it on purpose: every output guard is a
+whole-reply guard, so nothing can be released before the whole answer has been
+read. That is now stated in ARCHITECTURE.md §26 as a position rather than left
+as an omission. The one free thing the literature offers is reporting:
+time-to-first-token and a separate guard-time percentile, where we publish a
+single end-to-end median. **F-P37.**
+
 **What this leaves open.** Step 1 of the ranked list in `status.md` is the only
 one that moves the number, and it is production configuration plus a prompt
 change: it waits for Hemant (rule 10). So does stratifying the drift gate, which

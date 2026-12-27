@@ -678,6 +678,16 @@ Stated first, because they would be asked anyway.
   on prefill and **0.77-1.18x on generation**, because it shares the same memory
   controller, so the expected value here is near zero — but it is untried, and
   it costs one variable to measure instead of reason. See **F-P36**
+- **The gateway does not stream, and reports one end-to-end median.** Every
+  output guard is a whole-reply guard — sentence count, a 60-character echo of
+  the caller's prompt, a canary, identifiers in the reply that were not in the
+  request — so no chunk can be released before the whole answer has been read.
+  Prefill is 157 ms, so streaming would put a first token under a second against
+  21 seconds for the finished reply; that is the price of checking the whole
+  answer first, and it is a position rather than an oversight. What is missing
+  and free is the reporting: **time-to-first-token and a separately reported
+  guard-time percentile**, which is what a gateway of this kind is expected to
+  publish. See **F-P37**
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the

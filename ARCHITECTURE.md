@@ -1334,3 +1334,54 @@ reading the server's own configuration line (§24's prompt cache, and the
 So the design owns one lever, the number of tokens it asks for; rule 13 governs
 the second, a smaller drafting model; and the third is a pair of matched memory
 modules, which is not a software decision.
+
+### Why this gateway does not stream, and what that costs
+
+The industry's answer to latency of this shape is to stop quoting a total and
+start quoting **time-to-first-token**: stream tokens as the model produces them,
+and either hold each chunk until the output rail has cleared it, or release it
+and check behind. Prefill here is 157 ms, so a first token could reach a caller
+in well under a second where the finished reply takes twenty-one.
+
+**This design cannot stream, and the reason is the output chain rather than the
+transport.** Every guard on the way out is a whole-reply guard: `format` counts
+sentences, `secret_leak` looks for a sixty-character verbatim run of the
+caller's own system prompt and for a planted canary, and the personal-data check
+compares the reply against the request to catch identifiers that were never
+asked about. None of those questions can be answered on a token. Releasing
+chunks and checking behind would mean a credential or another customer's
+identifier reaching the caller before the guard that exists to stop it has read
+it.
+
+So the twenty-one seconds is partly the price of deciding about the whole answer
+before any of it leaves. That is a position, not an oversight, and it is the
+same position AWS takes with synchronous guardrails. It is worth saying out loud
+because the alternative — stream first, check behind — is what most of the
+market does, and a reviewer will ask.
+
+What should change is the *reporting*. A gateway of this kind is expected to
+publish time-to-first-token and a separately reported guard-time percentile;
+this repository publishes one end-to-end median per request kind. Measuring the
+guard chain apart from the model is free, and it would have made F-P33's whole
+argument visible without a separate experiment.
+
+### Three patterns that do not transfer
+
+Running the input guards **in parallel with the model call** is the standard way
+to keep a guard off the critical path. It is wrong here: the input chain is 1 ms
+of patterns plus a 253 ms verdict against a 21-second answer, and the resource
+being spent speculatively is the CPU, which is the one thing this host is short
+of. In run 5 it would have meant 89 attacks' worth of generation started and
+thrown away.
+
+Replacing the generative guard with a **small encoder classifier** is reported at
+39–286 ms on CPU against 387 ms for an 8B generative judge. Our guard already
+answers in 253 ms, because it is a 1B model emitting two tokens. The swap is a
+coverage argument under rule 13 — an injection-trained encoder fails differently
+from a harm-trained generator, which is F-P24's gap — and not a speed argument.
+
+**Semantic caching** serves a stored answer when a new request is similar
+enough. In a gateway whose claim is that a named customer's data stays on-prem,
+a response cache keyed on similarity is a disclosure channel: it can return one
+caller's answer to another caller's question. Caching an identical request is
+defensible; caching a similar one is not, whatever it does for the median.

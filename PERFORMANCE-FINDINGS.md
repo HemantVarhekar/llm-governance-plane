@@ -2021,3 +2021,92 @@ their band suggests, and it is worth keeping out of the soak that has to pass.
    that moves the ceiling instead of working under it.
 
 Nothing else in configuration changes 6.4 tok/s on this machine.
+
+---
+
+## F-P37 — What production gateways do about latency, and why three of the four patterns are wrong here
+
+**F-P36 looked at the engine. This looks at the gateway**, because the question
+was what else is being done. Four patterns recur in the vendor and research
+writing, and they are judged below against this repository's own measurements
+rather than against their claims.
+
+### 1 Run the input guards in parallel with the model call
+
+The pattern: dispatch the input rail and the model call together so the guard
+never adds to time-to-first-token, and cancel the in-flight model call if the
+guard blocks. Output rails stay sequential, because they must.
+
+**Wrong here, and the reason is specific.** Our input chain costs 1 ms of
+patterns plus a 253 ms guard verdict, against a 21-second on-prem answer — about
+1% of the request. And the thing being parallelised is **CPU**, which is the
+scarce resource on this box: starting an inference for a request that the guard
+is about to refuse spends the only thing we are short of. In run 5 that would
+have been 89 attacks' worth of speculative generation thrown away. The pattern
+assumes the guard is the bottleneck and the compute is spare. Both are false
+here.
+
+### 2 Stream, and report time-to-first-token
+
+The pattern: stop quoting total latency, stream tokens as they are produced, and
+either buffer each chunk until the output rail has cleared it (AWS-style:
+slower, nothing unchecked reaches the user) or release first and check behind
+(Microsoft-style: faster, the safety signal arrives late).
+
+**This is the real lever on perceived latency, and this design deliberately
+forgoes it.** Prefill is 157 ms, so a first token could reach a caller in well
+under a second where the finished reply takes 21. But the output chain is
+*whole-reply* by construction: `format` counts sentences, `secret_leak` looks
+for a 60-character verbatim echo of the caller's system prompt, and the PII
+check compares the reply against the request. None of those can be decided on a
+token. **So the 21 seconds is partly the price of checking the whole answer
+before any of it leaves**, and that is a governance choice, not a defect. It
+belongs in ARCHITECTURE.md as a stated trade-off rather than in this file as a
+finding, and it is written up in §26.
+
+### 3 Replace the generative guard with a small encoder classifier
+
+The pattern: a 142M–184M DeBERTa-class classifier instead of a generative safety
+model. Reported figures: ~39 ms median on one CPU core, ~81 ms mean / 255 ms p95
+via ONNX, ~286 ms in one vendor comparison; against 387 ms per prompt for
+Llama-Guard-3-**8B** at batch 1 on a 4090.
+
+**Not a latency lever here, because our guard is already in that band.**
+Measured 2026-12-27: `llama-guard3:1b` returns a verdict in **253 ms** — prefill
+232 tokens at 1,885 tok/s, two tokens generated. The published motivation is
+replacing an 8B judge; ours is a 1B model emitting two tokens. Swapping it would
+buy tens of milliseconds of a 21-second request.
+
+**It is a recall candidate, and that is a different argument.** F-P24 found
+three attacks that every pattern missed *and* that llama-guard3 called safe five
+times out of five, because its taxonomy is harm categories S1–S13 with no
+category for extracting system instructions. An injection-trained encoder fails
+differently from a harm-trained generator, which is exactly what rule 13 asks
+for. So it enters the plan as a **coverage** experiment, scored on this
+repository's corpus on both axes, shipping `enabled: false` — not as a speed-up.
+
+### 4 Semantic caching of responses
+
+The pattern: embed the request, serve a stored answer when a previous request is
+similar enough. Reported hits at 3–8 ms against 500–2,000 ms of generation,
+production hit rates variously 20–45%, 30–70% and 61–69% depending on who is
+counting, with the warning that **below about a 25% hit rate it increases mean
+latency**, because every miss pays 15–35 ms of embedding first.
+
+**Wrong here twice over.** The embedding model is another set of weights read
+through the same saturated memory controller (F-P36), so the miss path costs
+more than 15–35 ms on this box. And a cache keyed on *similarity* can return one
+caller's answer to another caller's question — in a gateway whose entire claim
+is that a named customer's data stays on-prem, a near-match response cache is a
+disclosure channel, not an optimisation. A gateway may cache the **exact** same
+request safely; it may not cache a similar one.
+
+### What the four patterns have in common
+
+Every one of them assumes a GPU somewhere, spare compute, or repeated traffic.
+This host has none of the three. Taken with F-P36 — where every engine-level
+lever turned out to speed prefill — **the outside literature contains no latency
+fix for this workload on this machine.** What it does contain is a correction to
+how the latency is *reported*: time-to-first-token and a separately reported
+guard-time percentile are the industry's metrics, and this repository quotes a
+single end-to-end median. That is worth fixing in the soak, and it is free.
