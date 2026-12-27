@@ -175,6 +175,8 @@ four sentences need.
 | 4 | Leave the prompt cache off | memory: +867.1 → +2.6 MB/hour. Latency: ≤157 ms either way | none | none | **done, run 5** |
 | 5 | Make the classifier call awaitable | **14 ms**, and one less blocking call in an async handler | small, `policy.py` and the client | ~30 min with tests | not latency work; bundle it with other gateway work |
 | 6 | A smaller drafting model (llama3.2:1b, ≈3× tok/s) | large on paper, **unmeasured on this corpus** | rule 13: scored on the 1000-attack corpus first, ships `enabled: false` | hours, and it needs the tune/holdout split that does not exist yet | not proposed |
+| 7 | A **wider corpus as a diagnostic run**, 1,000 entries to 5,000, outside the soak that has to pass | **no effect on speed** — it changes which prompts are sent, and run 5 sent only 446 requests in 51.8 minutes, so an hour does not walk even the existing 1,000. What it can show is whether particular kinds of prompt are slower than their band suggests, which the per-kind medians cannot | corpus work, and a separate short run | ~2 h to build the mix, then one run | waits for Hemant |
+| 8 | Report **time-to-first-token** and guard time as its own percentile | **no effect on speed, and the industry's own metric** — we publish one end-to-end median per kind, which hid F-P33's whole argument | `soak.py` and the gateway's timing | ~1 h | waits for Hemant (rule 10) |
 
 **Step 1 is the only one that moves the number materially.** Steps 2 and 3 buy
 an honest measurement, not speed. Nothing in configuration changes 6.4 tok/s on
