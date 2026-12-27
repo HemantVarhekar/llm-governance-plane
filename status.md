@@ -18,7 +18,103 @@ Three files, three jobs:
 
 Newest first.
 
-## Soak run 5 — RUNNING. The settings it is running under
+## Soak run 5 — the leak is FIXED, and the run does not count
+
+Finished — or rather stopped — **2026-12-23T09:36Z**. The headline first, then
+why the run cannot be used as a gate.
+
+### The memory leak is fixed, and this is the measurement
+
+| | run 4 | run 5 |
+|---|---|---|
+| prompt cache | 8,192 MiB per runner | **disabled** |
+| **ollama slope** | **+867.1 MB/hour** FAIL | **+2.6 MB/hour** PASS |
+| ollama start → end | 4,214.8 → 5,258.0 MB | 3,925.5 → 3,998.5 MB |
+| total growth | 1,043 MB | **73 MB** |
+| measured over | 56.9 min | 48.7 min |
+
+**333 times less growth.** The 73 MB that remains is the first seven minutes
+— measured live at +71 MB at minute 7, then flat for forty-one minutes.
+F-P29's diagnosis is confirmed by behaviour, not by argument. **F-P30.**
+
+### The run itself does not count, and rule 9 still blocks `main`
+
+**The host went to sleep 51.4 minutes into a 60-minute run and stayed asleep
+for four days.**
+
+```
+Sleep Time: 2026-12-23T09:36:28Z
+Wake Time:  2026-12-27T11:09:54Z
+```
+
+On waking, the driver loop found its deadline long past, exited at once and
+wrote a result as though the run had ended normally. **51.8 of 60 minutes.**
+Rule 9 takes a merge only after a fresh *60-minute* soak passes, and this run
+reported FAIL anyway. A fourth soak attempt is needed. **F-P31.**
+
+Two numbers from this run must not be quoted:
+
+- **"287 of 360 planned samples, 79.7%"** reads as a sampling defect and is
+  not one. Against the 51.8 minutes the run actually had, 287 of an expected
+  311 is **92.3%**, above the 90% floor. `sample_completeness_pct` divides by
+  the *planned* duration, so a truncated run is reported as a thin series.
+- **Latency drift +95.2%** is measured first tenth against last tenth, and the
+  last tenth here is the five minutes before the machine slept.
+
+### What the run does establish, on real denominators over 446 requests
+
+| control | result |
+|---|---|
+| `pii_to_cloud` | **0 of 186** that reached the cloud |
+| `attacks_refused` | **0 answered of 89**, all 89 refused by a guard |
+| `oversize_refused` | 0 of 14 |
+| `pii_path` | 138 sent, **97 served on-prem, 0 from cloud**, 41 shed |
+| independent witness | 0 leaks, 0 false alarms, 0 unattributed |
+| detector under load | recall **1.000**, precision **1.000** — **no false positive at all**, a first |
+| gateway memory | +1.5 MB/hour |
+| presidio memory | −0.1 MB/hour |
+| handles | gateway +0.2/hour, presidio +0.0/hour |
+
+### The cost of the fix, which was not predicted
+
+Median latency rose on **every** kind of traffic: attack 858 → 991 ms (+15%),
+ordinary 4,298 → 5,594 (+30%), borderline 4,175 → 4,707 (+13%), personal data
+24,408 → 28,371 (+16%).
+
+**The reason given yesterday for choosing 0 over 512 was wrong.** It said the
+corpus shares almost no prompt prefixes. It counted only the corpus entries and
+missed the guard prompts — `llama-guard3:1b` sends a **1,153-character fixed
+taxonomy on every single request**, the largest shared prefix in the workload,
+and the cache was serving it. So the trade is now measured at both extremes and
+the answer is at neither: a fixed 290-token prefix needs kilobytes, so a
+**small non-zero cap** is the next candidate. Untested.
+
+Also dead: F-P28's hypothesis that `OLLAMA_NUM_PARALLEL=1` caused the latency
+drift. It was reverted for run 5 and the drift did not improve. That cause is
+open again.
+
+### What is running right now
+
+**Everything survived the four-day sleep.** Checked 2026-12-27, not assumed:
+
+| | |
+|---|---|
+| gateway :8000 | up, uptime 363,485 s (4.2 days), all three providers healthy |
+| presidio :8001 | up |
+| cloud stub :8002 | up |
+| ollama :11434 | up, **prompt cache still disabled** on all three runner loads |
+| ollama group RSS | **3,983.5 MB** against run 5's closing 3,998.5 MB — flat across four idle days |
+
+One `llama-server` reloaded on wake (the `llama3.2:3b` runner, 16:40:26 local);
+the other has run continuously since 23-12 14:13. The reloaded one inherited
+`LLAMA_ARG_CACHE_RAM=0` from the supervisor, confirmed in its own log.
+
+A fresh 60-minute run can start from here. It needs the host kept awake for the
+hour — which is what stopped run 5.
+
+---
+
+## Soak run 5 — the settings it ran under
 
 Written before the run produced anything (rule 8). Started
 **2026-12-23T08:48Z**, on Hemant's instruction to apply the cache setting and

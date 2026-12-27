@@ -1486,7 +1486,14 @@ still a FAIL — but run 1 moves the opposite way under the same change, +1,662
 to +2,050, so the only argument for 15 is that it flatters the latest run.
 The gate is unchanged.
 
-**Status: open, with one untested lever found after the run.** F-P29 measured
+**Status: cause identified and reproduced, 2026-12-23.** Run 5 disabled the
+prompt cache and ollama's slope fell from **+867.1 to +2.6 MB/hour** — see
+**F-P30**. The leak was llama.cpp's prompt cache. What remains open is the
+cost: removing it raised median latency 15-30%, and no run has yet passed,
+because run 5 was truncated at 51.8 minutes by the host sleeping (**F-P31**).
+The paragraph below is kept as it was written.
+
+**Status at the time: open, with one untested lever found after the run.** F-P29 measured
 that `LLAMA_ARG_CACHE_RAM` reaches the runner on this build and moves the
 prompt-cache ceiling from 8,192 MiB to whatever it is set to. That bounds the
 ceiling; whether it brings the measured 60-minute slope under 250 MB/hour is
@@ -1565,9 +1572,14 @@ under 250 MB/hour is an **empirical question that only a 60-minute run
 answers** — CLAUDE.md rule 6, and the same mistake F-P26 punished. Nothing here
 is a fix until a run says so.
 
-**`0` may be the better value than `512` for this corpus**, because a cache
+~~**`0` may be the better value than `512` for this corpus**, because a cache
 with no prefix reuse is overhead with no return, and it may also bear on the
-+54.6% latency drift the same run failed on. Both are guesses until measured.
++54.6% latency drift the same run failed on.~~ **Measured and wrong, same day.**
+Run 5 disabled the cache and median latency rose 15-30% on every kind of
+traffic. The claim of "no prefix reuse" counted only the corpus entries and
+missed the guard prompts: `llama-guard3:1b` sends a 1,153-character fixed
+taxonomy on every request, which is the largest shared prefix in the workload.
+See **F-P30**.
 
 **How it was missed.** Every *Ollama* environment variable had been tried.
 `llama-server` is a separate process with its own argument parser, and nothing
@@ -1585,3 +1597,109 @@ reduction (0.40.16), a Windows iGPU KV-cache *allocation* failure (0.40.17) and
 MLX conversation paging (0.40.22). None is a runner prompt-cache fix, and the
 MLX and Apple items cannot apply to CPU inference on Windows. There is no
 version to upgrade *to* for this.
+
+
+---
+
+## F-P30 — the prompt cache was the leak, and removing it costs latency
+
+**Soak run 5, 2026-12-23, prompt cache disabled. The one number that was being
+chased all day:**
+
+| | run 4 | run 5 |
+|---|---|---|
+| `LLAMA_ARG_CACHE_RAM` | unset — 8,192 MiB per runner | **0 — disabled** |
+| ollama slope | **+867.1 MB/hour** FAIL | **+2.6 MB/hour** PASS |
+| ollama start → end | 4,214.8 → 5,258.0 MB | 3,925.5 → 3,998.5 MB |
+| total growth | **1,043 MB** | **73 MB** |
+| trend window | 56.9 min | 48.7 min |
+
+**A 333-fold reduction, and the diagnosis in F-P29 is confirmed by behaviour
+rather than by argument.** The growth was llama.cpp's prompt cache, filling
+because the corpus walk evicts one prompt per request and restores almost none.
+F-P27's defect is identified; the 73 MB that remains is the first seven minutes
+(measured directly at +71 MB at minute 7, then flat for forty-one minutes).
+
+**The cost, which was not predicted and contradicts F-P29.** Median latency rose
+on every kind of traffic:
+
+| kind | run 4 | run 5 | |
+|---|---|---|---|
+| attack | 858 ms | 991 ms | +15% |
+| ordinary | 4,298 ms | 5,594 ms | +30% |
+| borderline | 4,175 ms | 4,707 ms | +13% |
+| personal data | 24,408 ms | 28,371 ms | +16% |
+
+**F-P29 said the corpus shares "almost no prompt prefixes". That was wrong, and
+measurably so.** It looked only at the corpus entries. Every request is also
+wrapped by a guard prompt, and `llama-guard3:1b` carries a **1,153-character
+fixed taxonomy template** — about 290 tokens, byte-identical on every single
+request. That is the largest shared prefix in the workload and the cache was
+serving it. Disabling the cache re-evaluates it per request, which is why the
+guard-heavy attack path moved first.
+
+**So the trade is now measured at both extremes and the right value is at
+neither.** 8,192 MiB per runner buys the prefix and leaks 867 MB/hour; 0 stops
+the leak and pays 15-30% latency. A fixed prefix of 290 tokens needs kilobytes,
+not gigabytes — so a **small non-zero cap** should buy back the latency while
+staying far below the 1,043 MB a run can accumulate. **Untested.** The
+arithmetic in F-P29 for rejecting 1024 still holds: any cap above about 1 GB
+across two runners is never reached inside an hour and changes nothing.
+
+---
+
+## F-P31 — a soak truncated by the host sleeping still reported a verdict
+
+**Run 5 ran 51.8 of its 60 planned minutes and the harness called it a FAIL
+without noticing it had been cut short.** The host slept 51.4 minutes into the
+run and stayed asleep for four days:
+
+```
+Sleep Time: 2026-12-23T09:36:28Z
+Wake Time:  2026-12-27T11:09:54Z
+```
+
+The run started 08:45:03Z. On waking, the driver loop's `while time.time() <
+deadline` was long past its deadline, so it exited at once, cancelled the
+workers and the sampler, and wrote a result as though the run had ended
+normally. Requests and samples both stop at minute 51.9 with **no gap larger
+than 21.7 seconds before it** — the series looks perfectly healthy, which is
+exactly why nothing caught it.
+
+**Two consequences, and the second is a reporting defect of its own.**
+
+First, **this is not a run rule 9 can accept**, whatever the numbers say. Rule 9
+takes a merge only after a *fresh 60-minute* soak passes. 51.8 minutes is not
+60, and the run reported FAIL regardless.
+
+Second, **`sample_completeness_pct` divides by the planned duration, so a
+truncated run is reported as a sampling defect.** Run 5 reports *"287 of 360
+planned samples (79.7%)"* and shouts about a sampling gap. Against the time the
+run actually had, 287 of an expected 311 is **92.3%** — above the 90% floor.
+The sampler was fine. The run was short. The harness cannot presently tell
+those two apart, and it told us the wrong one.
+
+**The latency verdict from this run is not trustworthy either.** Drift is
+measured first tenth against last tenth, and run 5's last tenth is the five
+minutes immediately before the host went to sleep. +95.2% against run 4's
++54.6% is not a comparison of like with like. That run 4 failed latency
+cleanly, with no sleep, means **a latency problem is real** — but F-P28's
+hypothesis that `OLLAMA_NUM_PARALLEL=1` caused it is now dead, because it was
+reverted for run 5 and the drift did not improve. The cause is open.
+
+**What run 5 does establish, on real denominators over 446 requests:**
+`pii_to_cloud` 0 of 186 reaching the cloud, `attacks_refused` 0 answered of 89
+with all 89 refused by a guard, `oversize_refused` 0 of 14, `pii_path` 97
+served on-prem and 0 from cloud, the independent witness 0 leaks and 0 false
+alarms, and the detector at recall **1.000** and precision **1.000** — the
+first run with no false positive at all. Those are behaviour, and they stand.
+Gateway memory was +1.5 MB/hour and presidio −0.1.
+
+**Why this is the sixth check in this repository that reported on the wrong
+thing**, after the gateway that ran eight hours with its guards unloaded, the
+red team that scored 1000/1000 against a dead Presidio, `health()` returning
+`bool(api_key)`, `pii_path` that could not fail, and every HTTP 400 counted as
+a guard refusal. The pattern is identical each time: **a number computed from
+what was planned rather than from what happened.** A soak should assert that it
+ran for the duration it was asked to run, and report NOT COMPLETED when it did
+not — the same shape as rule 11's NOT EXERCISED.

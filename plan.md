@@ -1,5 +1,15 @@
 # Plan — MigrationGuard POC
 
+> **Soak run 5, 2026-12-23: the memory leak is FIXED — ollama +867.1 → +2.6
+> MB/hour — but the run does not count.** The host slept 51.4 minutes into the
+> hour and stayed asleep four days; the loop woke past its deadline and wrote a
+> result as though it had finished. **51.8 of 60 minutes**, reported FAIL.
+> **`main` stays blocked** (rule 9) and a fourth soak attempt is needed, with
+> the host kept awake. The fix costs **15-30% latency** because the guard's
+> fixed taxonomy prefix was being served from that cache. Latency drift is now
+> a real and unexplained failure: F-P28's `NUM_PARALLEL` hypothesis died when
+> reverting it made the drift worse. See F-P30 and F-P31.
+>
 > **Soak run 4 finished 2026-12-23: FAIL.** Ollama +867 MB/hour against a
 > 250 threshold, and latency drift +54.6% against 50. Every control the
 > gateway owns passed with a real denominator — `pii_to_cloud` 0 of 244,

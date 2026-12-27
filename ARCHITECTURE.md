@@ -1159,3 +1159,55 @@ zero. By rule 11 that is a control with a zero denominator, which is NOT
 EXERCISED and never a pass — so the matcher has to widen in the same commit as
 any engine change, or the next run reports that the leak was cured when it was
 only hidden from the sampler.
+
+
+---
+
+## 25. A run has to prove it ran (2026-12-27)
+
+**The decision: a measurement window is part of a measurement, and a harness
+that cannot attest to its own window is reporting on configuration again.**
+
+Section 21 settled what a *control* may count — rule 11's NOT EXERCISED, a
+verdict with a denominator. Run 5 showed the same hole one level up, in the run
+itself. The host slept 51.4 minutes into a 60-minute soak and stayed asleep for
+four days. On waking, `while time.time() < deadline` was long past, so the
+driver exited, cancelled its workers and sampler, and wrote a result file
+indistinguishable in shape from a completed run.
+
+Nothing in the data looks wrong. Requests and samples both stop at minute 51.9,
+the largest gap between consecutive samples in the whole run is 21.7 seconds,
+and every control reports a healthy denominator. **The series is clean; it is
+simply shorter than the one that was asked for.**
+
+**Why the existing guards did not catch it.** The harness has two completeness
+checks and both answered the wrong question. `MIN_MINUTES_FOR_TREND` asks
+whether the window is long enough to carry a trend — 48.7 minutes is, so it
+passed. `sample_completeness_pct` asks whether the samples arrived, but divides
+by the duration that was *planned*: 287 of 360 reads as 79.7% and shouts about
+a sampling gap, when against the 51.8 minutes the run actually had it is 287 of
+311, or 92.3%. The sampler was healthy. The harness accused it.
+
+**The shape of the defect, which this repository has now produced six times.**
+A gateway that ran eight hours with its guards unloaded. A red team that scored
+1000/1000 against a dead Presidio. `health()` returning `bool(api_key)`. A
+`pii_path` control that could not fail. Every HTTP 400 counted as a guard
+refusal. And now a run that reports on the hour it intended rather than the
+hour it had. **Each one computed a verdict from what was planned instead of
+from what happened**, and each one passed every test written for it.
+
+**What follows for the design.** A run's own duration is a measurement like any
+other and belongs beside its verdict: planned minutes, minutes actually
+elapsed, and an explicit NOT COMPLETED when the second is materially less than
+the first — refusing to emit trend verdicts at all, rather than emitting them
+with a footnote. Anything derived from planned duration has to be recomputed
+against elapsed duration, or it mislabels a short run as a defective one. The
+general rule, which is section 21's rule applied to time rather than to traffic:
+**a figure is only as honest as the denominator underneath it, and a run's
+denominator is the clock.**
+
+**Not built.** The change is specified here and in F-P31 and waits for Hemant
+(rule 10). It is deliberately not patched into `soak.py` on the day it was
+found, because the next soak has to be a *fresh* run under rule 9 regardless,
+and changing the harness in the same move would mean the run that finally
+passes is the first exercise of new measurement code.

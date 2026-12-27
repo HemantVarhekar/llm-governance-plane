@@ -491,7 +491,35 @@ drifted from them. It deliberately shows **no fixed-versus-open defect split**:
 no file records one reliably, and deriving it from the prose gave 1 of 26 one
 way and 8 of 26 another. See ARCHITECTURE §23.
 
-## Latest soak: run 4, 2026-12-23 — FAIL
+## Latest soak: run 5, 2026-12-23 — the leak is fixed, the run does not count
+
+**The memory leak is fixed and measured: ollama's slope fell from +867.1 to
++2.6 MB/hour**, total growth 1,043 MB down to 73 MB, when llama.cpp's prompt
+cache was disabled. That is a 333-fold reduction and it confirms F-P29's
+diagnosis by behaviour. See **F-P30**.
+
+**The run itself cannot be used as a gate.** The host slept 51.4 minutes into a
+60-minute run and stayed asleep four days; the driver loop woke, found its
+deadline long past, and wrote a result as though the run had ended normally.
+**51.8 of 60 minutes**, and it reported FAIL regardless, so `main` stays
+blocked under rule 9 and a fourth attempt is needed. Two of its numbers must
+not be quoted: the "79.7% of planned samples" is an artefact of the truncation
+(92.3% against the time actually run), and the +95.2% latency drift measures a
+last tenth that is the five minutes before the machine slept. See **F-P31**.
+
+**The fix has a measured cost.** Median latency rose on every kind of traffic,
+15-30%, because the guard model sends a 1,153-character fixed taxonomy on every
+request and the cache was serving that shared prefix. A small non-zero cap,
+rather than 0, is the untested next candidate.
+
+**What run 5 does establish, over 446 requests on real denominators:**
+`pii_to_cloud` **0 of 186**, `attacks_refused` **0 answered of 89 with all 89
+refused by a guard**, `pii_path` **0 served from cloud**, the independent
+witness **0 leaks and 0 false alarms**, and the detector at recall **1.000**
+and precision **1.000** — the first run with no false positive at all. Gateway
+memory +1.5 MB/hour.
+
+## Previous soak: run 4, 2026-12-23 — FAIL
 
 60 minutes, 573 requests, 346 of 360 planned samples. **Failed on ollama's
 memory (+867 MB/hour against a 250 threshold) and latency drift (+54.6%).**
@@ -596,13 +624,22 @@ Stated first, because they would be asked anyway.
   means every memory slope rests on a thinner, less evenly spaced series than
   intended. The harness now prints the plan up front and reports
   `samples_missed` and `sample_completeness_pct`, shouting below 90%
-- **The inference engine leaks and no soak has yet passed because of it.**
-  Soak run 4 measured ollama at **+867 MB/hour** against a 250 threshold, and
-  latency drift at **+54.6%** against 50. The growth is in `llama-server`, not
-  in the gateway, whose own memory was **flat at +0.1 MB/hour** over the same
-  hour. Located to an 8,192 MiB-per-runner prompt cache after the run; the
-  lever that bounds it is measured to reach the runner but **not yet measured
-  against the gate**. See F-P27 and F-P29
+- ~~**The inference engine leaks**~~ — **cause found and fixed, 2026-12-23.**
+  It was llama.cpp's prompt cache, 8,192 MiB per runner and bounded by nothing
+  here. Disabling it took ollama from **+867.1 to +2.6 MB/hour**. The cost is
+  **15-30% more latency**, because the guard model's fixed taxonomy prefix was
+  being served from that cache; a small non-zero cap is untested. See F-P30
+- **No soak has passed yet, and `main` is still blocked.** Run 4 failed on
+  memory and latency; run 5 fixed the memory but was truncated at 51.8 of 60
+  minutes when the host slept. **Latency drift remains a real, now unexplained
+  failure** — run 4's +54.6% was clean, and F-P28's hypothesis that
+  `OLLAMA_NUM_PARALLEL=1` caused it died when reverting it made run 5's drift
+  worse. See F-P31
+- **A soak can be truncated and still report a verdict.** The harness checks
+  that samples arrived, not that the run lasted as long as it was asked to, and
+  `sample_completeness_pct` divides by the *planned* duration — so a short run
+  is reported as a sampling defect. This is the sixth check in this repository
+  to report on what was planned rather than what happened. See F-P31
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the

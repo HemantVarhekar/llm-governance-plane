@@ -12,6 +12,56 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-23 — the cache was the leak; the run that proved it cannot be used
+
+**Decision.** Report run 5 as a FAIL that does not count, keep `main` blocked,
+and do not reuse any of its three unreliable numbers — rather than presenting a
+333-fold memory improvement as a passing soak.
+
+**What was measured.** Disabling llama.cpp's prompt cache took ollama from
+**+867.1 to +2.6 MB/hour**, total growth from 1,043 MB to 73 MB, over a
+48.7-minute trend window. The diagnosis in F-P29 is confirmed by behaviour.
+That is the question this whole day was spent on, and it is answered.
+
+**Why the run still cannot be the gate.** The host slept 51.4 minutes in and
+stayed asleep four days. The driver loop woke, saw `time.time()` far past its
+deadline, exited and wrote a result. 51.8 of 60 minutes. Rule 9 asks for a
+fresh 60-minute run that passes; this is neither, and the harness reported FAIL
+on its own terms anyway.
+
+**The temptation here was different from the last one, and larger.** Run 4's
+temptation was to widen a warm-up window to make a number look better. This
+one was to lead with "+2.6 MB/hour, leak fixed" and let a truncated,
+FAIL-reporting run read as a pass, on the grounds that the memory figure rests
+on 48.7 continuous minutes and is genuinely sound. It is sound. It is still not
+a 60-minute soak, and rule 9 exists precisely so that a good number inside a
+broken run does not become a merge.
+
+**Three numbers from run 5 are quarantined, not quoted.** The "79.7% of planned
+samples" is 92.3% against the time the run actually had — the completeness
+metric divides by *planned* duration, so truncation is reported as a sampling
+defect. The +95.2% latency drift measures a last tenth that is the five minutes
+before the host slept. And `actual_minutes` is derived from sample timestamps,
+so it reports the truncation accurately while nothing acts on it.
+
+**A claim from this morning was reversed by the same run.** The reason given
+for choosing cache value 0 over 512 was that this corpus shares almost no
+prompt prefixes. It counted only corpus entries. `llama-guard3:1b` sends a
+1,153-character fixed taxonomy on *every* request, which is the largest shared
+prefix in the workload, and the cache was serving it — which is why median
+latency rose 15-30% on every kind of traffic once the cache was gone. The
+arithmetic for rejecting 1024 still stands; the right value is a small non-zero
+cap, and it is untested.
+
+**What this says about the harness, and is not being built.** A soak should
+assert that it ran for the duration it was asked to run and report NOT
+COMPLETED otherwise — the same shape as rule 11's NOT EXERCISED. That is the
+sixth instance in this repository of a check reporting on what was planned
+rather than what happened. It is written up as F-P31 and left for Hemant to
+decide, under rule 10.
+
+---
+
 ## 2026-12-23 — the leak is an unbounded prompt cache; the lever is found, not applied
 
 **Decision.** Record the finding and the measurement, change no running
