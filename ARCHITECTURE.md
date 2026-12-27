@@ -1300,3 +1300,37 @@ reports on its arrangement rather than on behaviour.
 Stratifying the comparison by kind is specified here and in F-P32 and is not
 applied, for §25's reason: `soak.py` must not change in the same move as the
 run that finally has to pass under rule 9.
+
+### The roofline, and why the outside literature does not help here
+
+Generation reads the whole model once per token, so its ceiling is memory
+bandwidth divided by the bytes read. On this host that is 2.0 GB of Q4_K_M
+weights at 6.4 tok/s — **12.8 GB/s of weight traffic**, against a measured
+single-threaded sequential read of **9.0 GB/s**. The service is already at the
+point the literature describes, where adding cores stops helping because memory
+is saturated, which is exactly what the `num_thread` measurement shows.
+
+The memory is also asymmetric: 16 GB rated 3200 beside 4 GB rated 2667, both
+clocked to 2667, so only the matched portion interleaves across two channels.
+That is read off the module table rather than measured per channel.
+
+Searching outside this repository for CPU latency technique returns a
+consistent list — larger prompt batches, iGPU offload over Vulkan or SYCL,
+speculative decoding with a draft model, thread pinning — and **every item on it
+speeds prefill**, which is 157 ms of a 33-second answer here. Speculative
+decoding is reported at 0.9–1.1× on CPU-only because the draft and the target
+compete for the same bandwidth. iGPU offload is reported at 3.7–6.1× on prefill
+and 0.77–1.18× on generation, because an integrated GPU reads through the same
+memory controller.
+
+This host's own ollama log has been saying `dropping integrated GPU; to enable,
+set OLLAMA_IGPU_ENABLE=1` since run 5, for an Intel UHD Graphics device over
+Vulkan. It is untried. Its expected value is near zero on these figures, and it
+is on the list anyway, ranked by its cost rather than by its promise — because
+twice this month a setting here was reported on by reasoning rather than by
+reading the server's own configuration line (§24's prompt cache, and the
+`OLLAMA_NUM_PARALLEL` that F-P35 found was never set at all).
+
+So the design owns one lever, the number of tokens it asks for; rule 13 governs
+the second, a smaller drafting model; and the third is a pair of matched memory
+modules, which is not a software decision.

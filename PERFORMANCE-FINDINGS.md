@@ -1684,8 +1684,11 @@ measured first tenth against last tenth, and run 5's last tenth is the five
 minutes immediately before the host went to sleep. +95.2% against run 4's
 +54.6% is not a comparison of like with like. That run 4 failed latency
 cleanly, with no sleep, means **a latency problem is real** — but F-P28's
-hypothesis that `OLLAMA_NUM_PARALLEL=1` caused it is now dead, because it was
-reverted for run 5 and the drift did not improve. The cause is open.
+hypothesis that `OLLAMA_NUM_PARALLEL=1` caused it is now dead. ~~because it was
+reverted for run 5 and the drift did not improve~~ **— and for a worse reason
+than this said: F-P35 found the variable unset at every scope, so it was never
+set differently in either run.** The cause is open. F-P32 then found that the
+drift verdict itself does not control for request kind.
 
 **What run 5 does establish, on real denominators over 446 requests:**
 `pii_to_cloud` 0 of 186 reaching the cloud, `attacks_refused` 0 answered of 89
@@ -1801,11 +1804,15 @@ decile of both runs**, ollama holding about 90% of it.
 is 157 ms of a 33-second answer and 123 ms of a 253 ms guard call, so the most
 a cache can return is about a tenth of a second per request. F-P30 recorded a
 15–30% rise in medians after disabling it and attributed that rise to the
-cache; that attribution does not survive this measurement. Run 5 changed a
+cache; that attribution does not survive this measurement. ~~Run 5 changed a
 second variable at the same time — `OLLAMA_NUM_PARALLEL` went back to its
 default, so each model ran two slots on two cores — and that, not the cache, is
-the open candidate. **The cache stays off** regardless: it was the memory leak,
-and it is not worth a tenth of a second.
+the open candidate.~~ **Corrected two hours later by F-P35: that variable is
+unset at every scope on this host and resolves to 1, so it was never a variable
+at all.** Run 5 changed exactly one thing, the cache, and the rise it is
+credited with has no mechanism that survives the arithmetic. **The cache stays
+off** regardless: it was the memory leak, and it is not worth a tenth of a
+second.
 
 **Hyperthreading buys nothing.** `num_thread=2` gives 6.3 tok/s, `num_thread=4`
 gives 6.6 — within noise on 2 physical cores. This is F-P3's point from the
@@ -1859,3 +1866,158 @@ need, not below. Then measure the `format` guard's block rate on ordinary and
 borderline traffic before and after, because that rate is the false-alarm axis
 here. This is production configuration and a prompt change; it waits for
 Hemant (rule 10).
+
+---
+
+## F-P35 — The setting blamed for the latency twice was never a variable
+
+**Found 2026-12-27 in the server's own startup line, two hours after it had been
+written down a third time — by me, in F-P33 above.**
+
+`OLLAMA_NUM_PARALLEL` is **not set at any scope on this host** — process, user or
+machine, all three checked and all three empty. The ollama server that served
+soak run 5 printed its effective configuration as `OLLAMA_NUM_PARALLEL:1`, and
+the command that started it names only three variables:
+
+```
+$env:OLLAMA_MAX_LOADED_MODELS="2"; $env:OLLAMA_KEEP_ALIVE="60m";
+$env:LLAMA_ARG_CACHE_RAM="0"; ollama serve
+```
+
+So **unset resolves to 1 on ollama 0.40.15**, and four things follow:
+
+- run 4's "set `OLLAMA_NUM_PARALLEL=1`" changed nothing against unset;
+- run 5's "reverted to default" changed nothing back;
+- **F-P28's hypothesis was never testable.** The reason given for its death —
+  that reverting it for run 5 made the drift worse — rests on a revert that did
+  not happen;
+- and F-P33's claim, written earlier today, that the parallel setting was run
+  5's unattributed second variable, is **wrong**. Run 5 changed exactly one
+  thing: the prompt cache.
+
+### Which leaves the 15-30% rise with one variable and no mechanism
+
+Per-kind medians over each whole run, run 4 → run 5:
+
+| kind | run 4 | run 5 | |
+|---|---|---|---|
+| attack | 857.8 ms | 991.1 ms | +15.5% |
+| borderline | 3,593.8 ms | 4,150.3 ms | +15.5% |
+| ordinary | 4,297.8 ms | 5,593.7 ms | +30.2% |
+| pii | 19,145.1 ms | 21,346.3 ms | +11.5% |
+
+These are per kind, so F-P32's mix artefact does not account for them. But a
+prompt cache returns prefill, and prefill is **157 ms of a 33-second answer**
+(F-P33) — and **an attack request calls no model at all**, yet its median rose
+133 ms. A cache cannot reach a request that never gets to a runner, except
+through queueing behind other requests.
+
+So either disabling the cache slowed generation by a mechanism this repository
+has not identified, or the two runs differed in something nobody wrote down. The
+honest statement is that the rise is real per kind and **unexplained**.
+
+**How to settle it cheaply.** A/B the runner directly: `LLAMA_ARG_CACHE_RAM=0`
+against a small cap, ten calls each way on a fixed payload, reading tok/s from
+ollama's own counters. Fifteen minutes, and it reads the mechanism where an
+hour-long soak reads a median. That is step 2 of the ranked list in
+`status.md`, which named the wrong variable until this finding corrected it.
+
+**Why this keeps happening.** Three settings here have now been reported as
+levers before the server's own configuration line was read back: `num_ctx`
+against the prompt cache (F-P29), `OLLAMA_NUM_PARALLEL` twice (F-P28, and F-P33
+today), and the guards that ran unloaded for eight hours (rule 7). The startup
+line was sitting in the log every time.
+
+---
+
+## F-P36 — The ceiling is memory bandwidth, and every published CPU lever targets the half we are not spending
+
+**Asked on 2026-12-27 to look outside this repository for what else is done
+about CPU inference latency.** The answer is consistent across the sources and
+it closes the question rather than opening it.
+
+### The rule the sources agree on
+
+Token generation on a CPU is bounded by **memory bandwidth divided by the bytes
+of weights read per token**. Prefill is compute-bound and generation is
+bandwidth-bound, and once enough cores are busy to saturate memory, adding more
+barely helps. Every source frames the figure as a ceiling rather than a
+benchmark, with real speeds landing below it.
+
+### What that gives on this host, measured
+
+| | |
+|---|---|
+| `llama3.2:3b` on disk | **2.0 GB**, quantisation **Q4_K_M** |
+| measured generation | **6.4 tok/s** |
+| implied weight traffic | 6.4 × 2.0 = **12.8 GB/s** |
+| measured sequential read, single thread | **9.0 GB/s** (200 MB buffer, `numpy`) |
+| installed memory | 16 GB rated 3200 **+** 4 GB rated 2667, **both running at 2667** |
+| DDR4-2667 theoretical | 21.3 GB/s single channel, 42.7 GB/s dual |
+
+The service is already moving **12.8 GB/s of weights**, above this machine's
+single-threaded stream figure. That is why `num_thread` 2 against 4 is 6.3
+against 6.6 tok/s: the cores are not the constraint, and the published rule says
+exactly that. **F-P3 said the thread count was the wrong question in 2026-11; it
+is the wrong question for inference too, for a different reason.**
+
+**The memory configuration is asymmetric and the faster module is clocked down
+to match the slower one.** 16 GB plus 4 GB cannot interleave across the whole
+address space, so only the matched portion runs dual-channel and the rest runs
+single. *This is read off the module table, not measured per channel* — the
+measurement that would confirm it is a stream figure pinned to high addresses,
+which is not worth building. Matched modules at 3200 are the one hardware change
+that raises the ceiling itself.
+
+### What the published levers actually do
+
+| lever | reported effect | applies here? |
+|---|---|---|
+| batch size `-b` / `-ub` | speeds **prompt processing**; explicitly does not improve token generation | no — prefill is 157 ms of 33 s |
+| iGPU offload (Vulkan / SYCL) | prompt processing **3.7–6.1× faster**; token generation **0.77–1.18×** on Iris Xe, 1.7× on Panther Lake | prefill again, and the iGPU shares the same memory bus |
+| speculative decoding with a draft model | **0.9–1.1× on CPU-only**, because both models compete for the same bandwidth | no |
+| thread pinning, `--cpu-mask` | one 2026 report measured it **slightly slower** | no |
+| build flags AVX2 / FMA / F16C | build-time, already standard in the shipped runner | not a lever we hold |
+
+**Everything on that list makes prefill faster.** Prefill is 157 ms of a
+33-second answer here. This is the same shape as the prompt cache mistake in
+F-P33, arriving from the outside: the whole published toolkit optimises the part
+of the budget this workload barely touches.
+
+### The one untried lever, and it is in our own log
+
+The run 5 server said so itself, and this was not read until today:
+
+```
+dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1
+  id=0 library=Vulkan name=Vulkan0 description="Intel(R) UHD Graphics"
+```
+
+Vulkan is compiled in (`OLLAMA_VULKAN:true`) and the iGPU is present and being
+skipped by the scheduler. On the published numbers it would buy a large prefill
+speedup and roughly nothing on generation, because an integrated GPU reads
+through the same memory controller. **Expected value here: near zero** — but it
+costs one environment variable and fifteen minutes to know rather than reason,
+and this repository has now been wrong twice this month by reasoning about a
+setting instead of measuring it (F-P29, F-P35).
+
+### A bigger attack corpus would not touch this
+
+Raising the corpus from 1,000 entries to 5,000 changes which prompts get sent,
+not how fast the models answer. Run 5 sent **446 requests in 51.8 minutes**, so
+a single hour does not walk even the existing 1,000 — a larger set would change
+the sampling and leave the latency where it is. It is worth doing as a
+*diagnostic* run, to see whether particular kinds of prompt are slower than
+their band suggests, and it is worth keeping out of the soak that has to pass.
+
+### So the levers are three, and only three
+
+1. **Generate fewer tokens** — F-P34. The only one that is ours, and the largest.
+2. **Read fewer bytes per token** — a smaller or more heavily quantised drafting
+   model. `llama3.2:1b` at Q4 would be about 0.8 GB against 2.0, so roughly 2.5×
+   on the roofline. Rule 13 governs it: scored on this corpus first, shipped
+   `enabled: false`.
+3. **Raise the bandwidth** — matched memory modules. Hardware, and the only one
+   that moves the ceiling instead of working under it.
+
+Nothing else in configuration changes 6.4 tok/s on this machine.

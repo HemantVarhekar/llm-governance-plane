@@ -29,14 +29,23 @@ is 6.3 against 6.6 tok/s, so hyperthreading buys nothing. Host CPU was
 
 **Why the cache explanation had to go.** A prompt cache can only return prefill,
 and prefill is 157 ms of a 33-second answer. F-P30 attributed run 5's 15–30%
-rise in medians to disabling the cache; that cannot be true at this scale. The
-honest statement is that run 5 changed two things, and the one still unattributed
-is `OLLAMA_NUM_PARALLEL` going back to its default — two slots sharing two cores.
+rise in medians to disabling the cache; that cannot be true at this scale.
+~~The honest statement is that run 5 changed two things, and the one still
+unattributed is `OLLAMA_NUM_PARALLEL` going back to its default.~~ **Corrected
+the same day, before this entry was pushed.** `OLLAMA_NUM_PARALLEL` is unset at
+every scope on this host and resolves to **1**, which the run 5 server printed
+in its own configuration line. It was never set differently in either run, so
+F-P28's hypothesis was never testable and this entry's first draft repeated the
+same mistake a third time. **F-P35.** Run 5 changed exactly one thing, the
+cache, and the 15—30% rise now has no mechanism at all: an attack request
+reaches no model, and its median still rose 133 ms.
+
 The cache stays off regardless, because it was the memory leak and it is worth a
-tenth of a second. **This is the second time a latency cause was written down
-before it was priced** — F-P28 blamed `NUM_PARALLEL` for run 4's drift and was
-wrong too. The difference this time is that the arithmetic rules the cause out,
-rather than another hour-long run failing to support it.
+tenth of a second. **This is the third time a latency cause was written down
+before it was priced** — F-P28 blamed `NUM_PARALLEL` for run 4's drift, F-P30
+blamed the cache, and this entry blamed `NUM_PARALLEL` again. What finally
+settled it was reading the server's own startup line, which had been in the log
+the whole time.
 
 **Why the drift verdict is not evidence.** The gate compares the first tenth of
 requests with the last tenth and does not control for kind, and the kinds differ
@@ -55,6 +64,23 @@ tokens the reply is five sentences and cut off mid-sentence — so the fix is to
 constrain the reply where it is generated and keep the cap as a backstop, with
 the `format` guard's block rate on ordinary traffic measured on both sides of
 the change (rule 5).
+
+**What the search outside this repository added.** Asked to look at what else is
+done about CPU inference latency: the published levers are larger prompt
+batches, iGPU offload over Vulkan or SYCL, speculative decoding with a draft
+model, and thread pinning — and **every one of them speeds prefill**, which is
+157 ms of a 33-second answer here. Speculative decoding is reported at 0.9—1.1×
+on CPU-only, because the draft and the target compete for the same memory
+bandwidth. The ceiling itself is bandwidth: 2.0 GB of weights read per token at
+6.4 tok/s is **12.8 GB/s**, against a measured 9.0 GB/s single-thread stream, on
+modules of 16 GB and 4 GB both clocked to 2667. One untried lever did come out
+of it, and it was in this host's own log rather than in any article: ollama has
+been printing `dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1`
+since run 5. Its expected value is near zero on the published generation
+figures, and it is on the list because it costs one variable to measure instead
+of reason about. **F-P36.** A larger attack corpus — 1,000 to 5,000 — changes
+the sampling and not the speed: run 5 sent 446 requests in 51.8 minutes, so an
+hour does not walk even the existing 1,000.
 
 **What this leaves open.** Step 1 of the ranked list in `status.md` is the only
 one that moves the number, and it is production configuration plus a prompt

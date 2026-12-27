@@ -5,8 +5,15 @@
 > **407 tok/s** for prefill; a guard verdict is 253 ms and a Presidio call
 > 14 ms; host CPU sat at **100.0% in every decile** of both soaks. Two
 > corrections follow. The prompt cache cannot have cost the 15-30%, because a
-> cache returns prefill and prefill is 157 ms of a 33-second answer — the
-> unattributed variable is `OLLAMA_NUM_PARALLEL`. And **the latency drift FAIL
+> cache returns prefill and prefill is 157 ms of a 33-second answer. ~~The
+> unattributed variable is `OLLAMA_NUM_PARALLEL`.~~ **Corrected hours later by
+> F-P35: that variable is unset at every scope here and resolves to 1, so it was
+> never set differently in run 4 or run 5 — the third time a latency cause was
+> written down before it was priced.** Run 5 changed exactly one thing, the
+> cache, and the rise has no mechanism left. The ceiling is **memory
+> bandwidth**: 12.8 GB/s of weight traffic against a measured 9.0 GB/s
+> single-thread stream, on mismatched modules, and every published CPU lever
+> speeds prefill instead (F-P36). And **the latency drift FAIL
 > is a defect in the gate**: it compares a run's first tenth of requests with
 > its last without controlling for kind, and per kind nothing slows down. The
 > one real defect found is that the on-prem path has **no output cap** while

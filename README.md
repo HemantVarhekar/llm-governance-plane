@@ -510,10 +510,13 @@ last tenth that is the five minutes before the machine slept. See **F-P31**.
 **Median latency did rise 15-30%, and the cache is no longer the explanation.**
 Measured on 2026-12-27: a prompt cache returns prefill only, and prefill is
 **157 ms of a 33-second answer** on this CPU. The rise cannot be worth that.
-Run 5 changed a second variable at the same time — `OLLAMA_NUM_PARALLEL` back
-to its default, two slots sharing two cores — and that one is still
-unattributed. The cache stays off: it was the leak, and it is worth a tenth of
-a second. See **F-P33**.
+~~Run 5 changed a second variable at the same time — `OLLAMA_NUM_PARALLEL`
+back to its default.~~ **Corrected the same day: that variable is unset at every
+scope on this host and resolves to 1, so it was never set differently in either
+run.** Run 5 changed exactly one thing, the cache, and the rise now has no
+mechanism — an attack request reaches no model at all and its median still rose
+133 ms. The cache stays off: it was the leak, and it is worth a tenth of a
+second. See **F-P33** and **F-P35**.
 
 **What run 5 does establish, over 446 requests on real denominators:**
 `pii_to_cloud` **0 of 186**, `attacks_refused` **0 answered of 89 with all 89
@@ -661,6 +664,20 @@ Stated first, because they would be asked anyway.
   decile** of both soaks. Ordinary traffic's 4-5 second median is queueing
   behind another worker's 21-second on-prem generation, not work of its own.
   See **F-P33**
+- **The ceiling is memory bandwidth, and the memory is mismatched.** Generation
+  reads the whole model per token: 2.0 GB at Q4_K_M at 6.4 tok/s is **12.8 GB/s
+  of weight traffic**, against a measured single-thread stream of 9.0 GB/s on
+  this host. The modules are **16 GB rated 3200 plus 4 GB rated 2667, both
+  running at 2667**, so only the matched portion interleaves. Every published
+  CPU lever — larger batches, iGPU offload over Vulkan, speculative decoding —
+  speeds **prefill**, which is 157 ms of a 33-second answer here. Three levers
+  remain: fewer tokens, a smaller model, matched memory. See **F-P36**
+- **Ollama is dropping an iGPU this host has.** Its own log says `dropping
+  integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1` for an Intel UHD
+  Graphics device over Vulkan. Published figures put iGPU offload at 3.7-6.1x
+  on prefill and **0.77-1.18x on generation**, because it shares the same memory
+  controller, so the expected value here is near zero — but it is untried, and
+  it costs one variable to measure instead of reason. See **F-P36**
 - The evaluation dataset was written by the same person who wrote the guards
 - garak and PyRIT were not run
 - Runs on a laptop: **architecture-correct, scale-simulated**. The shape of the

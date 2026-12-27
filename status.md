@@ -72,10 +72,14 @@ One slow generation on two cores delays everything in flight.
 - **The prompt cache was never a latency lever.** It saves prefill, and prefill
   is 157 ms of a 33-second answer. F-P30 attributed run 5's 15–30% rise in
   medians to disabling the cache; that attribution does not survive this
-  measurement. The open candidate is the *second* variable run 5 changed —
-  `OLLAMA_NUM_PARALLEL` back to its default, two slots on two cores. **The cache
-  stays off** either way: it was the memory leak and it is worth a tenth of a
-  second.
+  measurement. ~~The open candidate is the *second* variable run 5 changed —
+  `OLLAMA_NUM_PARALLEL` back to its default.~~ **Corrected two hours later:
+  that variable is unset at every scope on this host and resolves to 1, so it
+  was never a variable in either run — F-P35.** Run 5 changed exactly one
+  thing, the cache, and the rise it is credited with now has no mechanism that
+  survives the arithmetic: an attack request calls no model at all, and its
+  median still rose 133 ms. **The cache stays off** either way: it was the
+  memory leak and it is worth a tenth of a second.
 - **The latency drift FAIL is the request mix, not degradation.** Per kind, over
   time quartiles, nothing slows down: run 4's attack 842→911 ms, ordinary
   4,766→4,322, pii 30,736→**24,333**. The last tenth of a run simply holds two
@@ -85,6 +89,49 @@ One slow generation on two cores delays everything in flight.
   `policy.py:386` does call Presidio synchronously inside the async handler and
   that should be fixed — but it is worth 14 ms. The p99 lag of 1–2.5 s is the
   gateway's thread not being scheduled while ollama holds both cores.
+
+### What the search outside this repository added
+
+Asked to look at what else is done about CPU inference latency. The published
+levers are larger prompt batches (`-b` / `-ub`), iGPU offload over Vulkan or
+SYCL, speculative decoding with a draft model, and thread pinning. **Every one
+of them speeds prefill**, which is 157 ms of a 33-second answer here.
+Speculative decoding is reported at **0.9—1.1× on CPU-only**, because the draft
+and the target compete for the same memory bandwidth; iGPU offload at 3.7—6.1×
+on prefill and **0.77—1.18× on generation**, for the same reason.
+
+**The ceiling is memory bandwidth, and it is measured, not assumed.**
+
+| | |
+|---|---|
+| `llama3.2:3b` on disk | 2.0 GB, Q4_K_M |
+| generation | 6.4 tok/s — so **12.8 GB/s of weight traffic** |
+| measured sequential read, single thread | **9.0 GB/s** |
+| modules | 16 GB rated 3200 **+** 4 GB rated 2667, **both at 2667** |
+
+Only the matched portion of that pair interleaves across two channels, so most
+of the address space runs single-channel. Read off the module table, not
+measured per channel.
+
+**One untried lever came out of it, and it was in our own log, not in an
+article.** The run 5 server has been printing this since 23 December:
+
+```
+dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1
+  id=0 library=Vulkan name=Vulkan0 description="Intel(R) UHD Graphics"
+```
+
+Expected value near zero on the published generation figures. On the list
+anyway, ranked by its cost, because twice this month a setting here was reported
+on by reasoning instead of by reading the server's own configuration line.
+**F-P36.**
+
+**A larger attack corpus would not touch latency.** Going from 1,000 entries to
+5,000 changes which prompts are sent, not how fast the models answer — run 5
+sent **446 requests in 51.8 minutes**, so an hour does not walk even the
+existing 1,000. Worth doing as a separate diagnostic run to see whether
+particular kinds of prompt are slower than their band suggests; worth keeping
+out of the soak that has to pass.
 
 ### The one real defect found, and it costs customers today
 
@@ -104,7 +151,8 @@ four sentences need.
 | # | step | measured effect | cost | time | status |
 |---|---|---|---|---|---|
 | 1 | Ask the on-prem model for at most four sentences, and set `max_tokens` as a backstop above that | pii median 21.3 s → **~12 s** (*estimate*: 6.4 tok/s × ~80 tokens). Also removes the three 502s that cost half a minute each | one config block, one prompt line, and the `format` block rate measured on both sides | ~30 min to write, **+15 min shakedown** to prove it did not truncate replies | waits for Hemant |
-| 2 | A/B `OLLAMA_NUM_PARALLEL=1` against the default, 10 requests each, straight at the runner | attributes run 5's 15–30% rise, or clears it. **Measurement, not speed** | one restart each way | **~15 min**, no soak | waits for Hemant |
+| 2 | A/B `LLAMA_ARG_CACHE_RAM=0` against a small cap, 10 calls each way at the runner, reading tok/s from ollama's counters | attributes run 5's 15–30% rise, or clears it. **Measurement, not speed.** ~~`OLLAMA_NUM_PARALLEL`~~ was never a variable — F-P35 | one restart each way | **~15 min**, no soak | waits for Hemant |
+| 2b | `OLLAMA_IGPU_ENABLE=1` — this host's own log says ollama is dropping an Intel UHD iGPU it can see over Vulkan | published figures: prefill 3.7–6.1×, **generation 0.77–1.18×**. Expected value here near zero, cost near zero | one environment variable | **~15 min** | waits for Hemant |
 | 3 | Stratify the soak's drift gate by kind | stops the next run failing latency for F-P32's non-reason. Measurement, not speed | `soak.py` change plus its tests | ~1 h | waits for Hemant (rule 10) |
 | 4 | Leave the prompt cache off | memory: +867.1 → +2.6 MB/hour. Latency: ≤157 ms either way | none | none | **done, run 5** |
 | 5 | Make the classifier call awaitable | **14 ms**, and one less blocking call in an async handler | small, `policy.py` and the client | ~30 min with tests | not latency work; bundle it with other gateway work |
@@ -265,7 +313,7 @@ run the full hour.
 | | run 4 | run 5 |
 |---|---|---|
 | `LLAMA_ARG_CACHE_RAM` | unset — llama.cpp default **8,192 MiB per runner** | **0 — cache disabled** |
-| `OLLAMA_NUM_PARALLEL` | 1 | unset (reverted after run 4) |
+| `OLLAMA_NUM_PARALLEL` | 1 | unset (reverted after run 4) — **but see F-P35: unset resolves to 1, so this row records a change that never happened** |
 | `OLLAMA_MAX_LOADED_MODELS` | 2 | 2 |
 | `OLLAMA_KEEP_ALIVE` | 60m | 60m |
 | ollama version | 0.40.15 | 0.40.15 — **deliberately not upgraded**, see F-P29 |
@@ -378,7 +426,7 @@ measures then lands under 250 MB/hour is unmeasured. Rule 6: only a run says.
 | `OLLAMA_MAX_LOADED_MODELS` | 2 |
 | `OLLAMA_KEEP_ALIVE` | 60m |
 | `LLAMA_ARG_CACHE_RAM` | **512** — set for the measurement above, still set |
-| `OLLAMA_NUM_PARALLEL` | unset (reverted after run 4) |
+| `OLLAMA_NUM_PARALLEL` | unset — which **is** 1 on 0.40.15, see F-P35 |
 | gateway / presidio / fake cloud | unchanged, up |
 
 No run has been started. Rule 10: Hemant starts the runs.
