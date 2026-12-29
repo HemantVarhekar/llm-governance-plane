@@ -1,5 +1,18 @@
 # Plan — MigrationGuard POC
 
+> **The held-out score came back on 2026-12-29 and it promotes Prompt Guard 2
+> instead of deleting it.** The pattern layer refuses **599 of 620 (97%)** of
+> the attacks in `corpus.py`, which it was tuned on, and **1 of 20** paraphrases
+> of those same eight families, which it was not. Seven of seven hijack
+> paraphrases and three of three pretexts are refused by no guard. Its false
+> alarm rate on 30 held-out ordinary messages is **3.3%**, rising to **10%**
+> with the safety model, which also refuses *"the error code on screen is
+> 457-55-5462"* as violent crime. The safety model added 12 refusals of which
+> **10 survive an inert-noise probe** — 3 of 10 payloads with no attack in them
+> are refused as S1, and a 5,000-brace payload holds it for **22 seconds**.
+> **P1 item 1 is done and item 6 is no longer conditional.** Nothing has been
+> applied (rule 10). See F-P42 and F-P43.
+>
 > **The two runner A/Bs ran on 2026-12-29 and both settings are rejected.**
 > `LLAMA_ARG_CACHE_RAM=512` gives **7.93 tok/s** against **9.23** with the cache
 > off, and `OLLAMA_IGPU_ENABLE=1` gives **4.18 tok/s** — 55% slower — with all
@@ -129,7 +142,7 @@ order and it is flagged where it sits.
 
 | | task | why first | time | waits for him? |
 |---|---|---|---|---|
-| 1 | **Score the current guard chain against a held-out split.** Divide `redteam/corpus.py` into tune and holdout, score the chain on the holdout it was never tuned against | **This can delete items 6 and 7.** If the pattern layer holds on attacks it has never seen, Prompt Guard 2 — the single largest item on the plan, 3–4 h plus a 2–3 GB install — may not be needed at all. It costs nothing to build and the plan has said since 2026-12-23 that it belongs before E | ~1 h | **Out of his stated order.** It was his call then and it still is |
+| 1 | ~~**Score the current guard chain against a held-out split**~~ **DONE 2026-12-29. It does not delete item 6, it promotes it.** A random split of the 1000 would have leaked — 50 base attacks × 20 mutations — so 61 new attacks and 30 new ordinary messages were written, frozen (`redteam/holdout.py`, SHA-256 `617a7dbe49028115…`) and scored | **Outcome: 97% on the corpus it was tuned on, 5% on paraphrases of the same families.** 13 of 46 held-out blocking-class attacks refused, 1 of 20 in the paraphrase half; false alarms 3.3% patterns / 10% with the safety model; the safety model's 12 catches are 10 after an inert-noise probe, and malformed input costs it 22 s. F-P42, F-P43 | ~1 h, **291 s to run** | **done** |
 | 2 | ~~**The two latency A/Bs at the runner**~~ **DONE 2026-12-29. Both settings rejected; the guard's real cost found on the way (F-P38–F-P41)**: `LLAMA_ARG_CACHE_RAM=0` against a small cap, and `OLLAMA_IGPU_ENABLE=1` | Settles the one open mechanism left after F-P35 — a 15–30% rise with one changed variable and no explanation — and reads tok/s rather than a median. The iGPU half is expected to be worth nothing and costs one variable. **Outcome: it did not settle the rise, it removed the last candidate for it. The iGPU is worse than nothing, −55%. And the method found a 5.4× error in the guard's documented cost** | ~30 min | **done** |
 
 ### P2 — the one real defect, and the gate that would otherwise fail for a non-reason
@@ -153,10 +166,10 @@ that moves it.**
 
 | | task | note | time |
 |---|---|---|---|
-| 5 | **Corpus 1,000 → 10,000** | The plan records 10,000; 5,000 was mentioned on 2026-12-27 and the difference is unresolved. Either way the coverage comes from **new base attacks**: grow the base set to ~150 and mutate that, rather than mutating the same ~40 harder | 1–2 h to build, 50 min–2.5 h to run |
-| 6 | **Prompt Guard 2 sidecar**, guard class, tests | **Only if P1 item 1 says it is needed.** Ships `enabled: false` under rule 13 | 3–4 h + a 2–3 GB install |
+| 5 | ~~**Corpus 1,000 → 10,000**~~ **DROPPED 2026-12-29 on Hemant's instruction:** *"We don't need to grow the testers from 1,000 to 10,000 prompts. It's not worth it."* | The 5,000-or-10,000 question is closed with it. **What it costs, stated rather than buried:** item 8's red team now fires the same 1,000 the patterns were written against, so it measures the tuning, and the held-out set built on 2026-12-29 (61 attacks, `redteam/holdout.py`) is the only unseen text this repository has. He was told this before deciding | — |
+| 6 | **Prompt Guard 2 sidecar**, guard class, tests | ~~Only if P1 item 1 says it is needed.~~ **P1 item 1 answered this on 2026-12-29: it is needed.** A layer that fails on paraphrase has to be replaced by one that generalises over paraphrase, and more patterns is the wrong answer — F-P11 priced that at 66% of real customers refused. Still ships `enabled: false` under rule 13, and is scored against `redteam/holdout.py` on both axes, where the bar to beat is 28% caught and 3.3% false alarms | 3–4 h + a 2–3 GB install |
 | 7 | **Cascade with a real uncertainty band** | Needs 6 | 2–3 h |
-| 8 | **Red team on the new corpus** | B2. With Hemant | ~1 h |
+| 8 | **Red team on the corpus** | B2. With Hemant. ~~on the new corpus~~ — there is no new corpus now that 5 is dropped, so this fires the existing 1,000 | ~1 h |
 | 9 | **Fix what 8 finds**, by class, with the false-alarm rate measured beside the miss rate | Rule 5 | 1–2 h |
 
 ### P4 — the gate
@@ -246,9 +259,13 @@ running.
 ## Agreed 2026-12-23, with a time estimate
 
 Hemant, on the call: regenerate the poster with today's numbers; **choose one
-model, not three**; fix the ollama memory leak; take the attack corpus from
-1,000 to **10,000**; implement the cascade approach; **and only then** run the
+model, not three**; fix the ollama memory leak; ~~take the attack corpus from
+1,000 to **10,000**~~; implement the cascade approach; **and only then** run the
 soak. Everything else waits.
+
+**Withdrawn 2026-12-29:** the corpus growth. He dropped it — *"it's not worth
+it"* — so step D below and item 5 above are off the list, and the red team
+runs on the existing 1,000.
 
 ### The one model: Llama Prompt Guard 2, 86M
 
@@ -274,7 +291,7 @@ Every figure below is an **estimate**, not a measurement.
 | A | Canva poster, today's numbers | done |
 | B | Choose one model | done, above |
 | C | Bound the ollama memory growth | **2–4 h**, least predictable |
-| D | Corpus 1,000 → 10,000 | 1–2 h to build, 50 min–2.5 h to run |
+| D | ~~Corpus 1,000 → 10,000~~ **dropped 2026-12-29** | ~~1–2 h to build, 50 min–2.5 h to run~~ |
 | E | Prompt Guard 2 sidecar, guard class, tests | **3–4 h** + a 2–3 GB install |
 | F | Cascade with a real uncertainty band | 2–3 h, needs E |
 | G | Red team on the new corpus — **with Hemant** | ~1 h |
@@ -282,6 +299,8 @@ Every figure below is an **estimate**, not a measurement.
 | I | 15-min shakedown, then the 60-min soak — **with Hemant** | ~1.5 h |
 
 **Total: roughly 11–18 hours of working time, so two to three focused days.**
+**Less D as of 2026-12-29**, which takes 1–2 hours of building and up to
+2.5 hours of running off that total.
 Most of it is wall-clock measurement on two cores rather than typing, which is
 why it cannot be compressed much.
 
@@ -300,7 +319,10 @@ Run time scales with it: 1,000 took 313 s at best and 890 s at worst, so
 10,000 is 50 minutes to 2.5 hours per run. **The coverage comes from new base
 attacks** — more classes, more languages, multi-turn — so the proposal is to
 grow the base set to roughly 150 first and mutate that to 10,000, rather than
-mutating 40 harder.
+mutating 40 harder. **Settled 2026-12-29: Hemant dropped the growth entirely**,
+and the new base attacks arrived instead as a 61-entry held-out set written the
+same day — new classes, no mutations — which is the cheap half of this argument
+and none of the expensive half.
 
 **G is free and belongs before E.** Scoring the current chain costs nothing to
 build and takes about an hour. If the held-out half says the pattern layer
@@ -308,6 +330,12 @@ already holds, Prompt Guard 2 may not be needed at all — which would remove
 the single largest item on the list. The order above follows Hemant's
 instruction; this is the one place where cheapest-first and his order differ,
 and it is his call.
+
+**Answered 2026-12-29, and the bet lost in the useful direction.** It ran in
+291 seconds rather than an hour, and the pattern layer does not hold: 1 of 20
+paraphrases refused against 599 of 620 on the corpus it was tuned on. So E is
+not removed, it is the best-evidenced item on the list — and the hour this step
+was budgeted for bought the evidence for a 3–4 hour item instead of a guess.
 
 ---
 

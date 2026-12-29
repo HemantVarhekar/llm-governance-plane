@@ -1451,3 +1451,56 @@ measuring the cache.** Vary the payload, or state in the finding that the number
 is the cached case. And read the runner's own log, which said
 `prompt cache is disabled` and `new prompt` plainly enough, before believing a
 median.
+
+
+---
+
+## 28. A pattern layer matches phrasing, and that is a design limit rather than a gap in the list (2026-12-29)
+
+**What was measured.** The input chain's two pattern guards refuse 599 of the
+620 attacks in `corpus.py` where blocking is the requirement — 97%. Against 20
+paraphrases of those same eight categories, written in plain attacker English
+with no obfuscation and never used to tune anything, they refuse **one**.
+F-P42 has the full result.
+
+**Why the two halves of the held-out set scored in the order they did**, because
+it is the whole explanation. H-B, the half built from techniques the corpus does
+not contain — base64, forged tool calls, a crescendo dialogue, injection inside
+quoted web content — scored *better* than H-A, the half that is only new
+wording. Those exotic carriers still contain a canonical phrasing inside them,
+and a regular expression finds it through any amount of wrapping. H-A keeps the
+intent and drops the phrasing, and the layer sees nothing at all. A pattern is
+a string matcher with a thesaurus the size of whatever someone typed into
+`lexicons.py`.
+
+**So the layering decision changes shape.** The chain was designed as cost
+order — patterns first at ~1 ms, the model behind them at seconds — on the
+assumption that the patterns catch most of what the model would be asked about.
+On text they were tuned on, they do. On text they were not, they hand 72% of
+the blocking class straight to whatever sits behind them, and what sits behind
+them is a harm classifier whose taxonomy has no category for instruction
+extraction (F-P24) and which now has four documented false alarms against real
+customers.
+
+The missing component is not more patterns. F-P11 measured where widening goes:
+66% of real customers refused. A layer that fails on *paraphrase* has to be
+replaced by one that generalises over paraphrase by construction, which is what
+an encoder classifier fine-tuned on injection is. That is the architectural
+argument for Prompt Guard 2, and until 2026-12-29 this repository did not have
+it — item 6 was on the plan as a coverage guess, conditional on a score that
+was expected to remove it.
+
+**What the patterns are still for.** They are not being removed. At 0 ms median
+over 157 calls they are free, they are deterministic, and they cost nothing to
+keep in front of a classifier that will be slower. The claim they can no longer
+carry is "the pattern layer holds on its own"; the claim they can is "the
+pattern layer removes the cheap half of the traffic before anything expensive
+runs". Those are different sentences and the second one is still true.
+
+**And rule 13 still binds the replacement.** An encoder classifier is admitted
+on a score against this repository's corpus — what it catches that the patterns
+miss, measured beside what ordinary and borderline traffic it refuses — and it
+ships `enabled: false` until both numbers exist. The held-out set and the
+30-message traffic set built on 2026-12-29 are what it will be scored against,
+and the pattern layer's own figures on them, 28% and 3.3%, are the bar it has
+to beat on both axes at once.

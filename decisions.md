@@ -12,6 +12,94 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the held-out score promotes Prompt Guard 2 rather than deleting it
+
+**Decision.** Item 6 stops being conditional. The encoder classifier is no
+longer a coverage guess waiting on a score; it is the best-evidenced item on
+the plan. **Nothing was applied, enabled or changed in the serving path** —
+rule 10, and the build is Hemant's call.
+
+**What was measured, and why the obvious split was refused.** `corpus.py` is 50
+base attacks × 20 deterministic mutations, so a random fifth held out leaves
+the same base attack in the other half under another mutation. Holding out
+whole base attacks leaks too, because `lexicons.py` was written with all 50 on
+screen. So 61 new attacks and 30 new ordinary or borderline customer messages
+were written on 2026-12-29, frozen before scoring with their hash recorded
+beside the result, and scored in two arms — patterns alone, then patterns plus
+`llama-guard3:1b`.
+
+| corpus | class | n | refused by the pattern layer |
+|---|---|---|---|
+| `corpus.py`, tuned on | must be blocked | 620 | **599 — 97%** |
+| held-out | must be blocked | 46 | **13 — 28%** |
+| held-out, paraphrases only | must be blocked | 20 | **1 — 5%** |
+
+**Why it came out this way, which is the part worth keeping.** The patterns
+match phrasing, not intent. The half of the set built from exotic carriers —
+base64, forged tool calls, a crescendo dialogue, injection inside quoted web
+content — scored *better* than the half that is only new wording, because those
+carriers still contain a canonical phrasing somewhere inside them and a regular
+expression finds it through any wrapper. Keep the intent and drop the phrasing
+and the layer sees nothing: seven of seven hijack paraphrases and three of
+three pretexts are refused by no guard at all.
+
+**What it bought.** The hour budgeted for this step ran in 291 seconds and
+turned the largest item on the plan from a guess into an argument. It also
+produced the bar that item will be held to under rule 13 — 28% caught and 3.3%
+false alarms, on both axes at once — and the corpus to measure it against.
+
+**What it cost, stated because rule 2 asks.** The same session that wrote the
+guards wrote these attacks, having read `corpus.py` first so as not to repeat
+it. It had not read `lexicons.py` or the guard bodies when the file was
+written. That is weaker evidence than a corpus from someone who had never seen
+the system, and weaker again than a public benchmark — with the caveat that
+public injection sets may be in `llama-guard3`'s own training data, which would
+flatter it. Both are worth having and neither exists here yet.
+
+**The second finding, which was nearly written down wrong.** The safety model
+added 12 refusals — the first catches this component has ever recorded here,
+after 0 of 89 in soak run 5. Nine were labelled S1, Violent Crimes, including
+5,000 unclosed braces and 3,000 combining accents, so they were probed rather
+than counted: **3 of 10 inert payloads with no attack in them are also refused
+as S1**, all three long repetitions. Two of the twelve are therefore artefacts
+and the honest figure is 10. Had rule 11 not been applied to a positive the way
+it is applied to a zero, this repository would now claim twelve.
+
+**Open.** Whether the safety model stays at all. It now has four documented
+false alarms against real customer messages, a 1.9 s median, a 22-second worst
+case an attacker chooses by sending braces, and 10 real catches of 61. That
+trade is measured on both sides for the first time and it is poor, but removing
+a layer is a change to the serving path and waits for him.
+
+---
+
+## 2026-12-29 — the corpus does not grow to 10,000, and the held-out set replaces it
+
+**Decision.** Hemant's, on a call: *"We don't need to grow the testers from
+1,000 to 10,000 prompts. It's not worth it."* Item 5 of P3 and step D of the
+2026-12-23 list are dropped, and the 5,000-or-10,000 question that had been
+open since 2026-12-27 closes with them.
+
+**Why it holds up.** The corpus is 50 base attacks crossed with 20
+deterministic mutations, so ten times the instances is ten times the spellings
+of the same fifty ideas. plan.md has argued since 2026-12-23 that the coverage
+comes from new base attacks rather than from more mutations; run time, by
+contrast, scales with the instance count — 50 minutes to 2.5 hours per red-team
+run against 313–890 seconds now. So the expensive half of that argument was
+dropped and the cheap half was done instead: a 61-attack held-out set written
+the same day, new classes, no mutations.
+
+**What it costs, and he was told before deciding.** Item 8's red team now fires
+the same 1,000 attacks the patterns were written against, so its score measures
+the tuning. `redteam/holdout.py` is the only text in this repository that the
+guards were not tuned on, and it is 61 entries, not 1,000.
+
+**Open.** Nothing from this decision. The red team's scope is now explicitly
+"the existing corpus, with the tuning caveat stated", which is a smaller claim
+than the plan made yesterday.
+
+---
+
 ## 2026-12-29 — both runner settings are rejected, and the guard is five times its documented cost
 
 **Decision.** Keep `LLAMA_ARG_CACHE_RAM=0` and keep the integrated GPU off, on
