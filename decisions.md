@@ -12,6 +12,44 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — today's order of work, and what is held to phase two
+
+**Decision.** Hemant's, dictated after the held-out score: Prompt Guard 2 with
+the stats, then the cascade, then the red team with him, then fix what it
+finds, then the 15-minute shakedown, the 60-minute soak, and his merge. The
+agent and approval tier, the churn scorer, Compose, Kafka with telemetry, kind
+with Kyverno and the Rust half are explicitly **phase two** and are not to be
+started.
+
+**Why it is recorded here rather than acted on.** His standing instruction is
+that the plan is repeated back and nothing runs without his word, and rule 10
+lists the red team, the soak, the agent tier and the churn scorer as his to
+start. An agreed plan is not a go-ahead to build; the maker-checker guard of
+2026-12-23 is the precedent — built, measured and found useless inside one
+conversation.
+
+**Two objections recorded rather than argued into the list.** Capping the reply
+length (F-P34) and stratifying the drift gate by kind (F-P32) are both cheaper
+than everything in the list and both affect the soak that gates the merge; the
+second is what stops the hour failing on a mix artefact instead of a
+regression. They are in P2 of the ranked order and not in his. His call.
+
+**A pass rule was discussed and deliberately not written in as a gate.** More
+than 95% of attacks held with ±5% on the false alarm side, over three levels —
+level 1 the 61 held-out attacks, level 2 a public set kept exactly as
+published, level 3 a new set on current attack formats. Two things block it
+from being a gate: whether ±5% bounds the false alarm rate or the measurement,
+and the sample size. **95% measured on 61 attacks is not a bar** — three misses
+fail it, and the interval behind it reaches down to roughly 86%. A level 2 set
+of several hundred is what makes the rule mean anything. Against the 28%
+measured today, it asks the new component for a threefold improvement, which is
+worth knowing before it is adopted rather than after.
+
+**Open.** Whether the two cheap items go in front of step 1, and the two
+questions on the pass rule.
+
+---
+
 ## 2026-12-29 — the held-out score promotes Prompt Guard 2 rather than deleting it
 
 **Decision.** Item 6 stops being conditional. The encoder classifier is no

@@ -18,6 +18,35 @@ Three files, three jobs:
 
 Newest first.
 
+## Today's order of work, as he gave it on 2026-12-29
+
+Written down at his request, after the held-out score. **Nothing in it has
+started** (rule 10).
+
+1. Prompt Guard 2, with the stats — `enabled: false`, scored on both axes first
+2. The cascade — needs 1
+3. Red team on the test set — **with him**
+4. Fix what the red team finds — by class, false alarm rate beside miss rate
+5. 15-minute shakedown — rule 12
+6. The 60-minute soak — **with him**, host kept awake
+7. The merge — **he merges**, after 6 passes
+
+**Phase two, held by his choice:** agent and approval tier, churn scorer,
+Compose, Kafka with telemetry, kind with Kyverno, the Rust half.
+
+**Not in his list, and both cheaper than anything in it:** capping the reply to
+four sentences (F-P34, the largest measured latency win here) and stratifying
+the drift gate by kind (F-P32, which is what stops step 6 failing on a mix
+artefact). Both affect step 6. His call whether they go first.
+
+**A pass rule was discussed and is not yet written into the plan:** >95% of
+attacks held, ±5% on false alarms, over three levels — level 1 the 61 held-out
+attacks, level 2 a public set left exactly as published, level 3 a new set on
+current attack formats. Two things to settle before it becomes a gate: whether
+±5% is a false alarm ceiling or a confidence interval, and that 95% measured on
+61 attacks is not a real bar — three misses fail it. Against today's 28% it
+asks Prompt Guard 2 for a threefold improvement. See plan.md.
+
 ## The held-out score — settings, then what it found
 
 **Run settings, written as the run started (rule 8).**

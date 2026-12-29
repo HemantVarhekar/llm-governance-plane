@@ -126,6 +126,49 @@ See also [CONTEXT.md](CONTEXT.md), the 30/60-day sprint reference this POC carri
 
 ---
 
+## Today's list, as Hemant gave it on 2026-12-29
+
+Dictated on a call after the held-out score came back, and written down because
+he asked for it to be. **This is the order of record from here.** Nothing in it
+has started: rule 10, and his standing instruction is that the plan is repeated
+back and nothing runs without his yes.
+
+| | step | waits for | note |
+|---|---|---|---|
+| 1 | **Prompt Guard 2, with the stats** | his go-ahead | item 6 below. Ships `enabled: false` under rule 13, scored on both axes against `redteam/holdout.py` before it serves anything |
+| 2 | **The cascade** | needs 1 | item 7 below. A real uncertainty band, not a second opinion |
+| 3 | **Red team on the test set** | **him, he is present** | B2, rule 10. On the existing 1,000 now that the growth is dropped, so the caveat travels with the number |
+| 4 | **Fix what the red team finds** | — | by class, with the false alarm rate measured beside the miss rate (rule 5) |
+| 5 | **15-minute shakedown** | him | rule 12. Finds the defects cheaply before the hour is spent |
+| 6 | **The 60-minute soak** | him, host kept awake | rule 9's gate. The host sleeping is what beat run 5 |
+| 7 | **The merge to `main`** | **he merges, not this session** | rule 9, after 6 reports PASS |
+
+**Phase two, held by his choice and not to be started:** the agent and approval
+tier (A1, checkpoint 6), the churn scorer (A2, checkpoint 5a), Compose (C1),
+Kafka with telemetry (C2), kind with Kyverno (D1), and the Rust half (D2).
+Recorded here so the answer to "what is left" does not need a search.
+
+**Two items from the ranked order are not in his list, and they are the cheap
+ones.** Capping the reply to four sentences with a `max_tokens` backstop (P2
+item 3, F-P34) is the single largest latency win measured on this machine, and
+stratifying the soak's drift gate by kind (P2 item 4, F-P32) is what stops the
+hour failing on a mix artefact rather than on a real regression. Both are
+cheaper than anything in the list above and both affect step 6. **His call
+whether they go in front of step 1.**
+
+**And a pass rule was discussed but is not written here yet.** More than 95% of
+attacks held, with a bound of ±5% on the false alarm side, across a three-level
+benchmark — level 1 the 61 held-out attacks, level 2 a public set kept exactly
+as published, level 3 a new set built on current attack formats. It is not in
+the tables above because two things need settling first: whether the ±5% is a
+ceiling on false alarms or a confidence interval on the measurement, and that
+**95% on 61 attacks is not a measurable bar** — three misses fail it, and the
+true rate behind 95% of 61 could be anywhere from about 86% upward. A level 2
+set of several hundred is what makes a 95% rule mean anything. Against today's
+measured 28%, that bar asks Prompt Guard 2 for a threefold improvement.
+
+---
+
 ## Everything pending, in one priority order (2026-12-27)
 
 Asked for the pending work prioritised across the three lists it was spread
