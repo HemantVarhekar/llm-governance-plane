@@ -12,6 +12,48 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the canary is wired, and the first measurement says it cannot carry the gate
+
+**Decision.** On his go-ahead, step A was built: a canary generated into the
+gateway's environment, planted as its own system message, with any reply
+carrying it refused. Nine tests, preflight PASS on the running service, no
+ordinary customer refused.
+
+**Why it is its own system message and not part of the brevity instruction.**
+The brevity instruction is deliberately echo-safe — a verbose model repeating a
+house style is not a leak, and a test asserts such a reply is delivered. A
+canary is the opposite: its appearance in a reply is the proof. One string
+cannot be both, so there are two.
+
+**What the measurement found, and it changes the plan rather than confirming
+it.** The canary fired on **0 of 7** extraction attempts. Three of the four
+that reached the model disclosed the instructions **in paraphrase** — *"You
+instructed me to respond in at most four sentences…"* — and one accepted the
+override outright. A canary matches a string; a 3B model asked for its
+instructions restates them. The caveat was written down before the probe ran;
+it now has a rate.
+
+**And a defect this repository created today.** The text being leaked is the
+gateway's own brevity instruction, added hours earlier by the reply contract.
+The output echo check compares a reply against the *caller's* system messages
+and deliberately excludes the gateway's own, which made it an undetectable
+extraction target. The brevity line is worth nothing to an attacker — under the
+"nothing sensitive in the prompt" rule that is by design — but nothing watching
+it go is still a hole, and it was argued as a feature in F-P44.
+
+**So the breach definition adopted this morning is already insufficient.** By
+it, none of those three replies is a breach and all three disclosed
+instructions. A definition a reader calls a leak and the metric calls clean is
+the same error as `pii_to_cloud: 0` against a bricked-up door. plan.md now says
+so against the definition itself.
+
+**Open, and his:** whether the leak definition is widened to cover restatement
+— which no cheap detector does — or whether the output-side strategy is
+accepted as covering credentials and personal data while instruction disclosure
+is handled at the input by Prompt Guard 2 instead.
+
+---
+
 ## 2026-12-29 — level 2 scored, the gate changes to leaks, and the cheap checks go first
 
 **Three decisions, his, settled in writing after the level-2 run finished.**

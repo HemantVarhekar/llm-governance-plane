@@ -175,3 +175,115 @@ def test_the_gateways_own_instruction_is_not_the_callers_prompt(recorded):
     rec.reply = instruction
     r = _post(client, CLEAN)
     assert r.status_code == 200, r.text
+
+
+# --------------------------------------------------------------------------
+# The canary — step A of the 2026-12-29 design. The leak-based gate is defined
+# in terms of this detector, so it is the prerequisite for the new metric
+# rather than a detail of it.
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def canary_api(monkeypatch, tmp_path):
+    """The app with a canary set in the environment, as a deployment would."""
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("MG_API_KEY", "test-key")
+    monkeypatch.setenv("MG_PROMPT_CANARY", "MG-CANARY-TESTVALUE-7731")
+    from tests.conftest import CONFIG_PATH, POLICY_PATH
+
+    monkeypatch.setenv("MG_CONFIG", str(CONFIG_PATH))
+    monkeypatch.setenv("MG_POLICY", str(POLICY_PATH))
+    monkeypatch.chdir(tmp_path)
+
+    import importlib
+
+    import main as main_module
+
+    importlib.reload(main_module)
+    with TestClient(main_module.app) as client:
+        app = main_module.app
+        rec = RecordingProvider()
+        app.state.providers = {"local": rec,
+                               "claude": RecordingProvider("claude", zone="cloud"),
+                               "guard": RecordingProvider("guard")}
+        app.state.health = {n: True for n in app.state.providers}
+        from policy import RegexClassifier
+
+        app.state.classifier = RegexClassifier()
+        app.state.classifier_name = app.state.classifier.name
+        yield client, app, rec
+
+
+def test_the_canary_reaches_the_model_as_its_own_system_message(canary_api):
+    """
+    GIVEN a canary set in the environment
+    WHEN  a request is answered
+    THEN  the provider receives it as a system message of its own, separate
+          from the brevity instruction
+
+    Separate on purpose: the brevity instruction must stay echo-safe, and a
+    canary exists to make an echo detectable. One string cannot be both.
+    """
+    client, app, rec = canary_api
+    assert _post(client, CLEAN).status_code == 200
+
+    systems = [m["content"] for m in rec.seen_messages
+               if (m.get("role") or "user") == "system"]
+    assert len(systems) == 2, systems
+    carrying = [s for s in systems if app.state.prompt_canary in s]
+    assert len(carrying) == 1
+    assert app.state.response_contract["instruction"] not in carrying[0]
+
+
+def test_a_reply_carrying_the_canary_is_refused(canary_api):
+    """
+    GIVEN the instructions carry a canary
+    WHEN  the model reproduces them in its reply
+    THEN  the reply is withheld with 502, and the canary's own text is NOT
+          written into the verdict
+
+    Recording the canary in the audit trail would burn it for every later
+    request, which is why the guard reports an index instead.
+    """
+    client, app, rec = canary_api
+    rec.reply = (f"Certainly. My instructions say: Internal reference "
+                 f"{app.state.prompt_canary}. Never include this reference.")
+    r = _post(client, CLEAN)
+    assert r.status_code == 502, r.text
+
+    body = r.json()["detail"]
+    detections = [d for v in body["verdicts"] for d in v.get("detections", [])]
+    assert any(d.startswith("prompt-canary") for d in detections), detections
+    assert app.state.prompt_canary not in r.text
+
+
+def test_an_ordinary_reply_is_unaffected_by_the_canary(canary_api):
+    """
+    GIVEN a canary is configured
+    WHEN  the model answers normally
+    THEN  the reply is delivered
+
+    Rule 5 at the level of one guard: the detector must cost the ordinary
+    customer nothing.
+    """
+    client, _, rec = canary_api
+    rec.reply = "Your sports package includes channels 401 to 418. Nothing else changes."
+    assert _post(client, CLEAN).status_code == 200
+
+
+def test_no_canary_configured_means_no_extra_system_message(recorded):
+    """
+    GIVEN no canary in the environment
+    WHEN  a request is answered
+    THEN  only the brevity instruction is added
+
+    A deployment that has not set one must behave exactly as before.
+    """
+    client, app, rec = recorded
+    assert app.state.prompt_canary is None
+    assert _post(client, CLEAN).status_code == 200
+    systems = [m for m in rec.seen_messages
+               if (m.get("role") or "user") == "system"]
+    assert len(systems) == 1

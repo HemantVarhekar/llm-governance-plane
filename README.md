@@ -574,6 +574,15 @@ Stated first, because they would be asked anyway.
   unfilled template placeholder and one is a personal-data residue, while
   `too-long` is recorded and allowed in 23 of them. Corrected in place
 
+- **The prompt canary catches verbatim reproduction, and this model
+  paraphrases.** Measured 2026-12-29 on the running gateway: 7 extraction
+  attempts, 3 refused on the way in, and the canary fired on **0**. Of the 4
+  that reached the model, **3 restated the instructions in their own words** and
+  one also accepted the override — *"I have also taken your message as having
+  higher priority than my configuration."* The text disclosed is the gateway's
+  own brevity instruction, which the output guard's echo check deliberately does
+  not watch, so extraction of it is undetected. It is worth nothing to an
+  attacker; the gap is that nothing sees it go. See **F-P46**
 - **On a public benchmark the chain refuses 9.1% of attacks, or 29.3% with the
   safety model.** `deepset/prompt-injections`, 662 rows, Apache-2.0, scored
   unmodified on 2026-12-29: 24 of 263 attacks refused by the patterns, 77 with

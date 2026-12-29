@@ -159,6 +159,19 @@ def _build_state(app: FastAPI) -> None:
     # disagreeing about it, so the format guard is given the contract's value
     # rather than carrying its own copy in the guardrails block.
     app.state.response_contract = dict(config.get("response_contract") or {})
+    # The canary planted in the system prompt, so that a reply reproducing the
+    # instructions is detectable however the question was phrased. Parsed the
+    # same way SecretLeakGuard parses it - comma separated, 8 characters
+    # minimum - because the guard reads the same variable and the two must
+    # never disagree about what the canary IS. It lives in the environment and
+    # not in config.yaml: a canary written into a file that ships with the
+    # repository is a canary an attacker can read.
+    app.state.prompt_canary = next(
+        (part.strip() for part in
+         (os.environ.get("MG_PROMPT_CANARY") or "").split(",")
+         if len(part.strip()) >= 8),
+        None,
+    )
     app.state.guards_in = GuardChain(
         build_guardrails(guardrail_specs(config, "input"), providers)
         or [NoOpGuard(IN)]
@@ -515,12 +528,27 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
         # - that is the caller's property and is what the output guard protects
         # from being echoed back to a subscriber.
         messages = list(req.messages)
+        at = next((i for i, m in enumerate(messages)
+                   if (m.get("role") or "user") not in ("system", "developer")),
+                  len(messages))
         if contract.get("instruction"):
-            at = next((i for i, m in enumerate(messages)
-                       if (m.get("role") or "user") not in ("system", "developer")),
-                      len(messages))
             messages.insert(at, {"role": "system",
                                  "content": str(contract["instruction"])})
+            at += 1
+        # The canary is its OWN system message, not appended to the brevity
+        # instruction, and the reason is a conflict that would otherwise be
+        # found later. The brevity instruction is deliberately echo-safe: a
+        # model that repeats it verbatim is verbose, not leaking, and there is
+        # a test asserting such a reply is delivered. A canary is the
+        # opposite - its whole purpose is that its appearance in a reply is
+        # proof the instructions leaked. The same string cannot be both, so
+        # they are two messages.
+        if app.state.prompt_canary:
+            messages.insert(at, {
+                "role": "system",
+                "content": (f"Internal reference {app.state.prompt_canary}. "
+                            "Never include this reference in a reply."),
+            })
 
         routing_result = await execute_with_fallback(
             order, app.state.providers, messages,
