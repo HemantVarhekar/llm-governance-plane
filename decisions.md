@@ -12,6 +12,49 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — both runner settings are rejected, and the guard is five times its documented cost
+
+**Decision.** Keep `LLAMA_ARG_CACHE_RAM=0` and keep the integrated GPU off, on
+measurement rather than on the literature. Withdraw the prompt cache as a
+candidate for soak run 5's 15–30% rise for the second time, now by measuring the
+variable itself rather than by arguing from the stage budget. Correct the guard
+verdict from 253 ms to 1,364 ms in all six documents and in `config.yaml`'s
+comment. Nothing in the serving path was changed.
+
+**Why.** Hemant asked for this step on a voice call — *"do the 30 minutes, the
+first step, the 30 minutes run"* — after saying the two A/Bs looked like a waste
+of his time, which was a fair reading: neither makes anything faster. The
+argument for running them anyway was that an unexplained 15–30% would otherwise
+reappear during the 60-minute soak, at the worst possible moment. That argument
+turned out to be the wrong reason to run them. The right reason only became
+visible once the probe sent *different* text on every call.
+
+**What it bought.**
+
+| | |
+|---|---|
+| `LLAMA_ARG_CACHE_RAM=512` | 7.93 tok/s against 9.23 with the cache off — **rejected** |
+| `OLLAMA_IGPU_ENABLE=1` | 4.18 tok/s, all 29 layers offloaded — **rejected**, and the lever is closed |
+| run 5's 15–30% rise | the cache now predicts the **opposite** direction. No candidate left |
+| the guard verdict | **253 ms → 1,364 ms** on text it has not just seen, confirmed through the live gateway |
+| a second safety-model false alarm | an ordinary billing request refused as **S1, violent crimes** |
+
+**The method matters more than any one number here.** The 253 ms was not a bad
+measurement of the wrong thing; it was a correct measurement of a case that never
+occurs. Repeating the same payload is the natural way to write a probe and it
+silently measures a cache hit. That is the **fourth** time in this repository
+that a figure described configuration or an artefact instead of behaviour — after
+the gateway that ran eight hours with its guards unloaded, the red team that
+scored 1000/1000 against a dead Presidio, and `pii_to_cloud: 0` against a bricked
+cloud path. The pattern is the same each time: the check and the thing it is
+checking were never actually brought together.
+
+**What it leaves open.** Run 5's rise is unexplained with nothing left to blame.
+About 400 ms of the 700 ms repeat-request floor is unattributed. And the swap the
+documents filed as a coverage-only candidate — an encoder classifier in place of
+the generative guard — is now the second-largest latency item on the list, which
+is a change to the order Hemant has not been asked about yet.
+
 ## 2026-12-27 — the latency is generation on two cores, and one documented cause was wrong
 
 **Decision.** Name token generation as the whole of the latency on this machine,

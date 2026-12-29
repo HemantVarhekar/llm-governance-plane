@@ -549,6 +549,27 @@ release in that range fixes runner prompt-cache growth. See **F-P29**.
 
 Stated first, because they would be asked anyway.
 
+- **The safety model costs 1.3 seconds a request and has caught nothing.**
+  `llama-guard3:1b` was documented at 253 ms; that figure was a cache hit,
+  because the probe sent the same text on every call. On text it has not just
+  seen the verdict is **1,364 ms** — prefill 206 tokens at 161 tok/s — and the
+  running gateway confirms it: ordinary messages take 1,800–2,115 ms on fresh
+  text against 677–731 ms repeated. In soak run 5 the same component caught
+  **0 of 89 attacks**, all of which the pattern layer refused at 0 ms, and fired
+  6 times, every one a false alarm. See **F-P38**
+- **It refuses ordinary customers, twice now.** *"Can you post a paper copy of
+  this quarter statement to my home address?"* returns HTTP 400,
+  `safety model: unsafe S1` — S1 is Violent Crimes. All three pattern guards
+  allowed it. One refusal in twelve ordinary messages, after F-P16's refusal of
+  an ordinary complaint as S2. Whether the layer stays is a rule 13 question
+  and has not been decided. See **F-P41**
+- **Neither runner setting helps, and one is harmful.** Measured 2026-12-29:
+  a 512 MiB prompt cache gives **7.93 tok/s** against **9.23** with it off, and
+  `OLLAMA_IGPU_ENABLE=1` gives **4.18 tok/s**, 55% slower, with all 29 layers
+  offloaded to the Intel UHD part — it has no memory of its own and the Vulkan
+  path drops llama.cpp's CPU weight repacking. Soak run 5's unexplained 15–30%
+  rise now has **no candidate left**: it ran with the cache off, and the cache
+  arm is the slower one. See **F-P39** and **F-P40**
 - No multi-turn attacks yet, where the hijack is assembled across messages
 - **Injection coverage on the way in is a lexicon, and a lexicon is a list.**
   16 languages are carried; a language that is not one of them is unmatched.
@@ -660,7 +681,8 @@ Stated first, because they would be asked anyway.
 - **Latency on this host is token generation, and configuration cannot move
   it.** Measured 2026-12-27: llama3.2:3b generates at **6.4 tok/s** on two
   physical cores at 1.2 GHz, against 407 tok/s for prefill; a llama-guard3:1b
-  verdict is 253 ms and a Presidio call 14 ms. Host CPU was **100.0% in every
+  verdict is ~~253 ms~~ **1,364 ms on fresh text — corrected 2026-12-29, the
+  253 ms was a cache hit (F-P38)** — and a Presidio call 14 ms. Host CPU was **100.0% in every
   decile** of both soaks. Ordinary traffic's 4-5 second median is queueing
   behind another worker's 21-second on-prem generation, not work of its own.
   See **F-P33**

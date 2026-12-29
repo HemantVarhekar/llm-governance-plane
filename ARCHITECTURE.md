@@ -1236,13 +1236,13 @@ stage cost:**
 | stage | median | what it is |
 |---|---|---|
 | presidio `/analyze` | 14 ms | spaCy NER over HTTP |
-| llama-guard3:1b verdict | 253 ms | prefill 232 tok, generation 2 tok |
+| llama-guard3:1b verdict | ~~253 ms~~ **1,364 ms** | ~~prefill 232 tok, generation 2 tok~~ prefill 206 tok, generation 2 tok. **Corrected 2026-12-29: the 253 ms was a cache hit — that probe sent the same text every call. See F-P38** |
 | llama3.2:3b answer, uncapped | 32,846 ms | prefill 64 tok, generation **209 tok** |
 
 | | prefill | generation |
 |---|---|---|
 | llama3.2:3b | 407 tok/s | **6.4 tok/s** |
-| llama-guard3:1b | 1,885 tok/s | 20 tok/s |
+| llama-guard3:1b | ~~1,885 tok/s~~ **161 tok/s on fresh text** | 20 tok/s |
 
 **Generation is sixty times slower per token than prefill, and it is 99.5% of
 the answer model's wall clock.** Everything else in the budget is rounding.
@@ -1369,19 +1369,85 @@ argument visible without a separate experiment.
 
 Running the input guards **in parallel with the model call** is the standard way
 to keep a guard off the critical path. It is wrong here: the input chain is 1 ms
-of patterns plus a 253 ms verdict against a 21-second answer, and the resource
-being spent speculatively is the CPU, which is the one thing this host is short
-of. In run 5 it would have meant 89 attacks' worth of generation started and
-thrown away.
+of patterns plus a verdict — 253 ms as measured then, **1,364 ms as corrected by
+F-P38** — against a 21-second answer, and the resource being spent
+speculatively is the CPU, which is the one thing this host is short of. In run 5
+it would have meant 89 attacks' worth of generation started and thrown away.
+**The corrected guard cost does not rescue the pattern: 1.3 seconds against a
+21-second answer is still a twentieth of it, and the speculative work still
+competes for the two cores the answer is using.**
 
 Replacing the generative guard with a **small encoder classifier** is reported at
-39–286 ms on CPU against 387 ms for an 8B generative judge. Our guard already
+39–286 ms on CPU against 387 ms for an 8B generative judge. ~~Our guard already
 answers in 253 ms, because it is a 1B model emitting two tokens. The swap is a
 coverage argument under rule 13 — an injection-trained encoder fails differently
-from a harm-trained generator, which is F-P24's gap — and not a speed argument.
+from a harm-trained generator, which is F-P24's gap — and not a speed argument.~~
+**Reversed 2026-12-29.** The guard answers in **1,364 ms** on text it has not
+just seen (F-P38), so an encoder in that band is 3–35× faster on 1.3 seconds
+that every non-refused request pays. It is now **both** arguments at once: the
+coverage argument under rule 13, F-P24's gap, and the second-largest latency
+item on the list after capping the output.
 
 **Semantic caching** serves a stored answer when a new request is similar
 enough. In a gateway whose claim is that a named customer's data stays on-prem,
 a response cache keyed on similarity is a disclosure channel: it can return one
 caller's answer to another caller's question. Caching an identical request is
 defensible; caching a similar one is not, whatever it does for the median.
+
+
+---
+
+## 27. Why a probe must vary its payload, and what that cost us (2026-12-29)
+
+Two runner settings were A/B-tested at Hemant's instruction and both were
+rejected. The design note is not the rejections — they are in F-P39 and F-P40 —
+but the reason the A/B found something neither arm was looking for.
+
+### The shape of the mistake
+
+`stage_budget.py` and `token_budget.py` each sent **one fixed message** to a
+model N times and took the median. That is the obvious way to write a probe: hold
+the input constant so the only thing that varies is the thing under test. It is
+also, against a server that caches prompts, a measurement of the cache.
+
+llama.cpp keeps the last prompt in the slot's KV cache. Call 1 pays for the
+prompt; calls 2..N match it and re-evaluate a single token. The median across
+N calls is therefore the **cached** cost, and for `llama-guard3:1b` that is
+83 ms of prefill instead of 1,276 ms — a factor of 15, which propagated into
+`config.yaml`, `README.md`, this file, `status.md`, `plan.md` and
+`PERFORMANCE-FINDINGS.md` as a 253 ms verdict.
+
+The corrected probe sends **ten different messages**, which is what the gateway
+actually sends the guard: a fixed taxonomy prefix from the model's template, and
+a varying user line. The runner then logs `new prompt` for every call and
+re-evaluates all ~206 tokens.
+
+### The design consequence, which is not about probes
+
+The shared taxonomy prefix is **not** reused across different user messages, in
+either cache arm. llama.cpp reuses a prompt when it matches what the slot already
+holds, not by longest common prefix against a store of past prompts. So the one
+structural saving available to a classifier whose prompt is 95% boilerplate is
+not available here, and no value of `--cache-ram` makes it available.
+
+That is what turns the encoder-classifier swap from a coverage argument into a
+latency argument as well. A generative guard pays for its taxonomy on every
+call; an encoder classifier has no taxonomy to pay for. The 39–286 ms figures in
+section 26 were set against 253 ms and dismissed; set against 1,364 ms they are
+the second-largest latency item in the system.
+
+### The rule this is an instance of
+
+Rule 11 says a control that was never exercised has not passed, and gives three
+prior cases: guards unloaded for eight hours while every in-process test passed,
+a red team scoring 1000/1000 against a dead Presidio, `pii_to_cloud: 0` with a
+zero denominator. This is the fourth, in a new costume. The common structure is
+that **the measurement and the thing being measured were never actually brought
+together** — here, a probe measuring a cache it did not know was between it and
+the model.
+
+The practical form for this repository: **a probe that repeats its payload is
+measuring the cache.** Vary the payload, or state in the finding that the number
+is the cached case. And read the runner's own log, which said
+`prompt cache is disabled` and `new prompt` plainly enough, before believing a
+median.

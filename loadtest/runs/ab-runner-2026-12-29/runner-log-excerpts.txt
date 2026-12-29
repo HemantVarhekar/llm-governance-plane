@@ -1,0 +1,31 @@
+# Decisive lines from each arm's ollama runner log, 2026-12-29
+
+## A cache=0  (ollama-run5.log)
+load_tensors:   CPU_REPACK model buffer size =  1299.38 MiB
+srv          init: --cache-idle-slots requires --cache-ram, disabling
+srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+time=2026-12-23T14:13:25.826+05:30 level=INFO source=runner.go:405 msg="dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1" id=0 library=Vulkan compute=0.0 name=Vulkan0 description="Intel(R) UHD Graphics" pci_id=""
+time=2026-12-23T14:13:25.826+05:30 level=INFO source=types.go:50 msg="inference compute" id=cpu library=cpu compute="" name=cpu description=cpu libdirs=ollama driver="" pci_id="" type="" total="19.8 GiB" available="12.3 GiB"
+
+## B cache=512  (ollama-armb.log)
+load_tensors:   CPU_REPACK model buffer size =  1299.38 MiB
+srv    load_model: prompt cache is enabled, size limit: 512 MiB
+time=2026-12-29T10:06:31.585+05:30 level=INFO source=runner.go:405 msg="dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1" id=0 library=Vulkan compute=0.0 name=Vulkan0 description="Intel(R) UHD Graphics" pci_id=""
+time=2026-12-29T10:06:31.585+05:30 level=INFO source=types.go:50 msg="inference compute" id=cpu library=cpu compute="" name=cpu description=cpu libdirs=ollama driver="" pci_id="" type="" total="19.8 GiB" available="10.6 GiB"
+
+## C cache=0 igpu=1  (ollama-armc.log)
+load_tensors:      Vulkan0 model buffer size =  1252.41 MiB
+load_tensors:      Vulkan0 model buffer size =  1918.35 MiB
+load_tensors: offloaded 17/17 layers to GPU
+load_tensors: offloaded 29/29 layers to GPU
+srv          init: --cache-idle-slots requires --cache-ram, disabling
+srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+time=2026-12-29T10:09:50.783+05:30 level=INFO source=types.go:32 msg="inference compute" id=0 filter_id=0 library=Vulkan compute=0.0 name=Vulkan0 description="Intel(R) UHD Graphics" libdirs=ollama,vulkan driver=0.0 pci_id="" type=iGPU total="9.9 GiB" available="9.1 GiB"
+
+## A' cache=0 repeat  (ollama-arma2.log)
+load_tensors:   CPU_REPACK model buffer size =  1299.38 MiB
+srv          init: --cache-idle-slots requires --cache-ram, disabling
+srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+time=2026-12-29T10:13:59.450+05:30 level=INFO source=runner.go:405 msg="dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1" id=0 library=Vulkan compute=0.0 name=Vulkan0 description="Intel(R) UHD Graphics" pci_id=""
+time=2026-12-29T10:13:59.450+05:30 level=INFO source=types.go:50 msg="inference compute" id=cpu library=cpu compute="" name=cpu description=cpu libdirs=ollama driver="" pci_id="" type="" total="19.8 GiB" available="10.7 GiB"
+

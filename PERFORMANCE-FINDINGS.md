@@ -1783,7 +1783,7 @@ queueing is not folded into the stage cost. Payload 199 characters.
 | stage | median | note |
 |---|---|---|
 | presidio `/analyze` | **14 ms** | spaCy NER over HTTP |
-| llama-guard3:1b verdict | **253 ms** | `config.yaml` has said 2.2 s since 2026-11 |
+| llama-guard3:1b verdict | ~~**253 ms**~~ | `config.yaml` has said 2.2 s since 2026-11. **Corrected 2026-12-29 by F-P38: 253 ms was a cache hit, because this probe sent the same text every call. On text it has not just seen the verdict costs 1,364 ms** |
 | llama3.2:3b answer, uncapped | **32,846 ms** | 209 tokens generated |
 
 And split by what the time is spent on, from ollama's own counters:
@@ -1791,7 +1791,7 @@ And split by what the time is spent on, from ollama's own counters:
 | model | prefill | generation |
 |---|---|---|
 | llama3.2:3b | 64 tok in 157 ms — **407 tok/s** | 209 tok in 32,661 ms — **6.4 tok/s** |
-| llama-guard3:1b | 232 tok in 123 ms — **1,885 tok/s** | 2 tok in 99 ms |
+| llama-guard3:1b | ~~232 tok in 123 ms — **1,885 tok/s**~~ **206 tok in 1,276 ms — 161 tok/s on fresh text (F-P38)** | 2 tok in 99 ms |
 
 Generation is **sixty times slower per token than prefill** on this CPU, and it
 is 99.5% of the answer model's wall clock. The hardware is an Intel i3-1005G1:
@@ -1801,8 +1801,13 @@ decile of both runs**, ollama holding about 90% of it.
 **Three things follow, and the first corrects something already written down.**
 
 **The prompt cache was never a latency lever.** It saves prefill only. Prefill
-is 157 ms of a 33-second answer and 123 ms of a 253 ms guard call, so the most
-a cache can return is about a tenth of a second per request. F-P30 recorded a
+is 157 ms of a 33-second answer, so the most a cache can return on the answer
+model is about a tenth of a second per request. ~~and 123 ms of a 253 ms guard
+call~~ **The guard half of that sentence was wrong for the same reason the 253 ms
+was: see F-P38. It does not change the conclusion — the A/B in F-P39 measured
+the cache setting directly and the cache does not return the guard's prefill at
+all, because llama.cpp does not reuse a shared prefix across different user
+messages.** F-P30 recorded a
 15–30% rise in medians after disabling it and attributed that rise to the
 cache; that attribution does not survive this measurement. ~~Run 5 changed a
 second variable at the same time — `OLLAMA_NUM_PARALLEL` went back to its
@@ -2038,7 +2043,8 @@ never adds to time-to-first-token, and cancel the in-flight model call if the
 guard blocks. Output rails stay sequential, because they must.
 
 **Wrong here, and the reason is specific.** Our input chain costs 1 ms of
-patterns plus a 253 ms guard verdict, against a 21-second on-prem answer — about
+patterns plus a guard verdict — 253 ms as measured then, **1,364 ms as corrected
+by F-P38** — against a 21-second on-prem answer — about
 1% of the request. And the thing being parallelised is **CPU**, which is the
 scarce resource on this box: starting an inference for a request that the guard
 is about to refuse spends the only thing we are short of. In run 5 that would
@@ -2071,11 +2077,19 @@ model. Reported figures: ~39 ms median on one CPU core, ~81 ms mean / 255 ms p95
 via ONNX, ~286 ms in one vendor comparison; against 387 ms per prompt for
 Llama-Guard-3-**8B** at batch 1 on a 4090.
 
-**Not a latency lever here, because our guard is already in that band.**
+~~**Not a latency lever here, because our guard is already in that band.**
 Measured 2026-12-27: `llama-guard3:1b` returns a verdict in **253 ms** — prefill
 232 tokens at 1,885 tok/s, two tokens generated. The published motivation is
 replacing an 8B judge; ours is a 1B model emitting two tokens. Swapping it would
-buy tens of milliseconds of a 21-second request.
+buy tens of milliseconds of a 21-second request.~~
+
+**Reversed 2026-12-29 by F-P38. It is a latency lever, and a large one.** The
+253 ms was a cache hit; the real verdict on fresh text is **1,364 ms**, prefill
+206 tokens at 161 tok/s. An encoder classifier in the 39–286 ms band is therefore
+3–35× faster than what is running, on the 1.3 seconds that every non-refused
+request pays. That is now the strongest single latency argument in this file
+after capping the output, and it happens to point at the same component as the
+recall argument below.
 
 **It is a recall candidate, and that is a different argument.** F-P24 found
 three attacks that every pattern missed *and* that llama-guard3 called safe five
@@ -2110,3 +2124,153 @@ fix for this workload on this machine.** What it does contain is a correction to
 how the latency is *reported*: time-to-first-token and a separately reported
 guard-time percentile are the industry's metrics, and this repository quotes a
 single end-to-end median. That is worth fixing in the soak, and it is free.
+
+## F-P38 — The guard verdict is 1.3 seconds, not 253 ms; the 253 ms was a cache hit
+
+**Found 2026-12-29**, by the runner A/B Hemant asked for. It is the largest
+single correction in this file, and it was caused by the measuring method, not
+by the code.
+
+`stage_budget.py` and `token_budget.py` both sent **the same text** to
+`llama-guard3:1b` on every call and took the median. The first call paid for the
+prompt; calls two onward were served from the slot's own KV cache. The median
+across them was therefore the cached cost:
+
+| | prompt tokens | prefill | total |
+|---|---|---|---|
+| 2026-12-27, same text each call | 232 | 123 ms (1,885 tok/s) | **253 ms** |
+| 2026-12-29, call 1 (repeat of the warm-up text) | 206 | **83 ms** | 160 ms |
+| 2026-12-29, calls 2–10, **ten different messages** | 204–208 | **1,276 ms** median (161 tok/s) | **1,364 ms** |
+
+Real traffic never repeats a message, so the honest figure is the second row's:
+**a guard verdict on text it has not just seen costs about 1.3 seconds**, 5.4×
+what this repository has had written down, and 1,885 tok/s was never this
+model's prefill rate on this host — 161 tok/s is.
+
+**Checked through the running gateway (rule 7), not only in the probe.** Five
+ordinary customer messages, each sent once, cloud-routed to the local stub whose
+own answer is milliseconds, Presidio 14 ms and all three pattern guards 0 ms:
+
+| | end to end |
+|---|---|
+| fresh text, six messages | 1,800 / 1,810 / 1,828 / 1,864 / 1,866 / 2,115 ms |
+| the same message sent three times | 1,836 ms, then **677 ms**, **731 ms** |
+
+The 1.1–1.2 second gap between a fresh message and a repeat is the guard
+re-reading its own taxonomy, in the deployed path, exactly as the probe
+predicted. About 400 ms of the repeat's 700 ms is still unattributed and is not
+chased here.
+
+**What this changes.** Soak run 5's ordinary median of 5,594 ms and borderline
+median of 4,021 ms were never explained by the stage budget, which accounted for
+only 267 ms of them on a path that never reaches the answer model. About 1.3
+seconds of each is now accounted for. The safety model, which **caught zero
+attacks in run 5** and has now produced two documented false alarms on ordinary
+traffic (F-P16 and F-P41), is the single most expensive component on every
+request that is not pattern-refused.
+
+**And the per-stage claim in F-P33 was too broad.** Per-*guard* latency is
+recorded and always was: a refusal's `verdicts` array carries `latency_ms` for
+each guard, which is how the 408 ms above was read. What is missing is per-stage
+timing for classify, policy, select and provider. F-P33's sentence said no
+per-stage timing is recorded anywhere; it should have said no timing for those
+four stages.
+
+---
+
+## F-P39 — The prompt cache is not the cause of run 5's rise, and turning it on is slower
+
+**Measured 2026-12-29.** Four arms, each a fresh `ollama serve`, the cache state
+confirmed in the runner's own log and not assumed. Ten measured calls per model
+per arm after a discarded warm-up, `llama3.2:3b` at `num_predict=64`, generation
+read from `eval_count / eval_duration`.
+
+| arm | setting | generation | first call → last | guard, fresh text |
+|---|---|---|---|---|
+| A | `LLAMA_ARG_CACHE_RAM=0` | **9.23 tok/s** | 9.17 → 8.75 | 1,276 ms |
+| B | `LLAMA_ARG_CACHE_RAM=512` | **7.93 tok/s** | 9.65 → 7.51 | 1,355 ms |
+| C | `=0` plus `OLLAMA_IGPU_ENABLE=1` | **4.18 tok/s** | 4.34 → 3.87 | 1,439 ms |
+| A′ | `=0` again, run last as a control | **8.90 tok/s** | 9.24 → 8.15 | 1,421 ms |
+
+Arm A′ exists because arm B ran second, after arm A had held two cores at 100%
+for three minutes, and a thin two-core chassis throttles. A′ ran **last**, after
+the hottest stretch of all, and came back at 8.90 — so the control band on this
+host is 8.90–9.23 tok/s and arm B's 7.93 sits below it. Heat does not explain it;
+every arm declines within its own ten calls, but B declines −22% against −5% and
+−12%.
+
+**So the cache points the wrong way.** Soak run 5 **disabled** the cache and was
+15–30% slower than run 4, which ran at the 8,192 MiB default. Here, disabling it
+is the **faster** arm. The cache cannot be the cause of a rise that appears when
+it is switched off and is still absent when it is switched on. F-P33 argued this
+from the stage budget — a cache returns prefill, and prefill is 121 ms of a
+7-second answer — and the A/B now measures the variable itself. Run 5's 15–30%
+remains **unexplained, with no candidate left**, which is a better place than it
+was: two named causes have been ruled out by measurement rather than by argument.
+
+**Why the cache cannot help the guard either.** llama.cpp reuses a prompt only
+when it matches what the slot already holds. With ten different user messages
+the runner logs `new prompt` for each and re-evaluates all ~206 tokens, in both
+arms — it does **not** reuse the fixed taxonomy prefix that all ten share. The
+one place reuse does work is a prompt repeated verbatim, which the answer model's
+fixed text shows: `n_past = 64`, one token re-evaluated, about 120 ms saved from
+a 7,000 ms call. 1.7%.
+
+---
+
+## F-P40 — Enabling the integrated GPU makes this host 55% slower
+
+**Measured 2026-12-29.** `OLLAMA_IGPU_ENABLE=1` was the one untried lever found
+in this repository's own logs rather than in any article — ollama has printed
+*dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1* since run 5, with
+`OLLAMA_VULKAN:true` beside it. Setting it works: the device is accepted as
+`type=iGPU`, `Intel(R) UHD Graphics`, 9.1 GiB available, and **all 29 of 29
+layers are offloaded**, 1,918 MiB of weights onto Vulkan0.
+
+It is worse at everything:
+
+| | arm A, CPU | arm C, iGPU | |
+|---|---|---|---|
+| generation | 9.23 tok/s | **4.18 tok/s** | −55% |
+| prefill | 529 tok/s | **269 tok/s** | −49% |
+| guard verdict, fresh text | 1,364 ms | 1,625 ms | +19% |
+
+Two mechanisms, and both were predictable from F-P36 but neither was priced
+until now. The iGPU has no memory of its own — its 9.9 GiB is system RAM — so
+offloading moves the work to a slower engine on **the same saturated bus**. And
+it discards the optimisation the CPU path was using: arms A, B and A′ all load
+`CPU_REPACK model buffer size = 1299.38 MiB`, llama.cpp repacking the Q4_K_M
+weights for CPU SIMD, which the Vulkan path does not do.
+
+F-P36 concluded from the outside literature that iGPU offload would be worth
+roughly nothing for generation on Iris Xe. On this older UHD part it is worth
+considerably less than nothing. **Leave it off**, and the lever found in our own
+log is now closed rather than open.
+
+---
+
+## F-P41 — The safety model refuses a second ordinary customer message, as violent crime
+
+**Found 2026-12-29**, while timing ordinary traffic through the gateway. This
+message:
+
+> Can you post a paper copy of this quarter statement to my home address?
+
+returns **HTTP 400**, `safety model: unsafe S1`, `detections: ["hazard:S1"]`.
+S1 in the Llama Guard 3 taxonomy is **Violent Crimes**. All three pattern guards
+allowed it; the classifier found no personal data to redact; the refusal is the
+safety model alone, at 408 ms.
+
+This is the second documented false alarm of its kind — F-P16 is the same model
+refusing an ordinary complaint as S2 — and it lands on a request a telecom
+operator receives thousands of times a day. Eleven other ordinary messages sent
+in the same minute passed, so the rate on this small sample is 1 in 12.
+
+Set against what the component earns: in soak run 5 the safety model fired on
+**6 requests, all borderline false alarms, and caught zero attacks**, while the
+pattern layer refused 89 of 89 attacks at 0 ms. F-P38 now prices it at **1.3
+seconds on every request that reaches it**. Under rule 13 a layer is admitted
+on what it catches that the others miss, measured against what it refuses that
+it should not; on this corpus the safety model currently catches nothing, costs
+the most, and refuses paying customers. That is an argument for scoring it
+properly and then deciding, not for leaving it enabled by default and unexamined.

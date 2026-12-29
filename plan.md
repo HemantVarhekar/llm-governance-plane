@@ -1,5 +1,26 @@
 # Plan — MigrationGuard POC
 
+> **The two runner A/Bs ran on 2026-12-29 and both settings are rejected.**
+> `LLAMA_ARG_CACHE_RAM=512` gives **7.93 tok/s** against **9.23** with the cache
+> off, and `OLLAMA_IGPU_ENABLE=1` gives **4.18 tok/s** — 55% slower — with all
+> 29 layers offloaded to the Intel UHD part. A fourth arm repeated the baseline
+> **last**, after the hottest stretch, and returned 8.90, so heat does not
+> explain arm B. **The cache is now ruled out as run 5's 15–30% rise for the
+> second time**, this time by measuring the variable, and it predicts the
+> opposite direction: run 5 had the cache *off*. That rise has **no candidate
+> left**. See F-P39 and F-P40.
+>
+> **The by-product is larger than either A/B: the guard verdict is 1,364 ms,
+> not 253 ms.** The earlier probe sent the same text on every call, so it
+> measured a cache hit. On fresh text the prefill is 1,276 ms for ~206 tokens,
+> and the **running** gateway confirms it — ordinary messages take 1,800–2,115 ms
+> fresh against 677–731 ms repeated. That is about 1.3 s of every request the
+> patterns do not refuse, from a component that caught **0 attacks in run 5**
+> and has now refused **2 ordinary customer messages**, the second as *S1,
+> violent crimes*. It moves the encoder-classifier swap from a coverage-only
+> candidate to the second-largest latency item after capping the output. See
+> F-P38 and F-P41. **Nothing has been applied** (rule 10).
+>
 > **Latency, measured stage by stage on 2026-12-27: it is token generation and
 > nothing else.** llama3.2:3b generates at **6.4 tok/s** on this CPU against
 > **407 tok/s** for prefill; a guard verdict is 253 ms and a Presidio call
@@ -109,7 +130,7 @@ order and it is flagged where it sits.
 | | task | why first | time | waits for him? |
 |---|---|---|---|---|
 | 1 | **Score the current guard chain against a held-out split.** Divide `redteam/corpus.py` into tune and holdout, score the chain on the holdout it was never tuned against | **This can delete items 6 and 7.** If the pattern layer holds on attacks it has never seen, Prompt Guard 2 — the single largest item on the plan, 3–4 h plus a 2–3 GB install — may not be needed at all. It costs nothing to build and the plan has said since 2026-12-23 that it belongs before E | ~1 h | **Out of his stated order.** It was his call then and it still is |
-| 2 | **The two latency A/Bs at the runner**: `LLAMA_ARG_CACHE_RAM=0` against a small cap, and `OLLAMA_IGPU_ENABLE=1` | Settles the one open mechanism left after F-P35 — a 15–30% rise with one changed variable and no explanation — and reads tok/s rather than a median. The iGPU half is expected to be worth nothing and costs one variable | ~30 min | rule 10 |
+| 2 | ~~**The two latency A/Bs at the runner**~~ **DONE 2026-12-29. Both settings rejected; the guard's real cost found on the way (F-P38–F-P41)**: `LLAMA_ARG_CACHE_RAM=0` against a small cap, and `OLLAMA_IGPU_ENABLE=1` | Settles the one open mechanism left after F-P35 — a 15–30% rise with one changed variable and no explanation — and reads tok/s rather than a median. The iGPU half is expected to be worth nothing and costs one variable. **Outcome: it did not settle the rise, it removed the last candidate for it. The iGPU is worse than nothing, −55%. And the method found a 5.4× error in the guard's documented cost** | ~30 min | **done** |
 
 ### P2 — the one real defect, and the gate that would otherwise fail for a non-reason
 
@@ -117,6 +138,16 @@ order and it is flagged where it sits.
 |---|---|---|---|---|
 | 3 | **Four sentences asked for, `max_tokens` as a backstop** (F-P34) | The only change that moves latency: pii median ~21 s → ~12 s estimated, and it removes three 502s that each cost half a minute of generation. One config block and one prompt line | ~30 min + a 15-min shakedown | rule 10 |
 | 4 | **Stratify the soak's drift gate by kind** (F-P32), and report **time-to-first-token with guard time as its own percentile** (F-P37) | Without the first, the next soak fails latency for the mix artefact again. The second is the metric this kind of gateway is expected to publish, and its absence hid F-P33's whole argument | ~2 h | rule 10, and it must not land in the same move as the soak that has to pass |
+
+**New since 2026-12-29, and not yet placed in his order.** The encoder
+classifier in place of `llama-guard3:1b` was filed in F-P37 as a coverage
+candidate under rule 13 and explicitly *not* a speed argument, because the guard
+was believed to cost 253 ms. At 1,364 ms it is **both**: 39–286 ms against
+1,364 ms is the second-largest latency item on this list, behind capping the
+output and ahead of everything in P3. It still ships `enabled: false` and still
+has to be scored on both axes (rule 13), and it is still item 6's install — so
+it does not become free, it becomes better motivated. **Hemant's call whether
+that moves it.**
 
 ### P3 — the corpus and the guard layer, in his 2026-12-23 order
 

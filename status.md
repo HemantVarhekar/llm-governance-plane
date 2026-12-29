@@ -14,7 +14,109 @@ Three files, three jobs:
 
 ---
 
-# Today — 2026-12-27
+# Today — 2026-12-29
+
+Newest first.
+
+## Results — the two A/Bs, and the thing they turned up on the way
+
+**Both A/Bs answered, and neither is the win. The by-product is.** Four arms,
+each a fresh `ollama serve` with the setting confirmed in the runner's own log,
+ten measured calls per model per arm after a discarded warm-up. Raw JSON in
+`loadtest/runs/ab-runner-2026-12-29/`.
+
+| arm | setting | generation | verdict |
+|---|---|---|---|
+| A | `LLAMA_ARG_CACHE_RAM=0` (= soak run 5) | **9.23 tok/s** | baseline |
+| B | `LLAMA_ARG_CACHE_RAM=512` | **7.93 tok/s** | **11–14% slower.** Do not enable |
+| C | `=0` plus `OLLAMA_IGPU_ENABLE=1` | **4.18 tok/s** | **55% slower.** Leave it off |
+| A′ | `=0` again, run **last** as a heat control | **8.90 tok/s** | control band is 8.90–9.23 |
+
+Arm A′ is why the arm B figure can be believed: B ran second and a two-core
+chassis throttles, so A′ was run after the hottest stretch of all and still came
+back at 8.90. **The cache points the wrong way.** Run 5 disabled the cache and
+was 15–30% slower than run 4, which ran at the 8,192 MiB default; here disabling
+it is the faster arm. So the cache cannot be the cause of run 5's rise, and that
+rise now has **no candidate left** — two named causes ruled out by measurement
+rather than argument. See **F-P39**.
+
+Arm C is clean and final: the iGPU is accepted (`type=iGPU`, Intel UHD, 9.1 GiB
+available) and **all 29 of 29 layers offload**, and everything gets worse —
+generation −55%, prefill −49%. It has no memory of its own, so the work moves to
+a slower engine on the same saturated bus, and the Vulkan path drops the
+`CPU_REPACK` of the Q4_K_M weights that all three CPU arms load. The one lever
+found in our own log rather than in an article is now **closed**. See **F-P40**.
+
+### The by-product, which is bigger than either A/B
+
+**The guard verdict is 1,364 ms, not 253 ms.** The 2026-12-27 probe sent the
+*same* text on every call, so calls two onward were served from the slot's KV
+cache and the median was the cached cost. On ten *different* messages the
+prefill is **1,276 ms for ~206 tokens — 161 tok/s**, not 1,885.
+
+Checked through the **running** gateway, not only in the probe (rule 7). Twelve
+ordinary customer messages, cloud-routed to the local stub whose own answer is
+milliseconds:
+
+| | end to end |
+|---|---|
+| fresh text | 1,800 / 1,810 / 1,828 / 1,864 / 1,866 / 1,887 / 1,901 / 2,115 ms |
+| the same message three times | 1,836 ms, then **677 ms**, **731 ms** |
+
+That 1.1–1.2 second gap is the guard re-reading its own taxonomy in the deployed
+path. It accounts for about 1.3 s of soak run 5's 5,594 ms ordinary median and
+4,021 ms borderline median, which the stage budget had explained only 267 ms of.
+See **F-P38**, and the corrections it forces in six files.
+
+### And a second false alarm, found while timing
+
+*"Can you post a paper copy of this quarter statement to my home address?"* →
+**HTTP 400, `safety model: unsafe S1`** — S1 is **Violent Crimes**. All three
+pattern guards allowed it. One refusal in twelve ordinary messages, and the
+second of its kind after F-P16.
+
+Set against what the component earns: 0 attacks caught in run 5, 6 firings all
+false, against the pattern layer's 89 of 89 at 0 ms — and now 1.3 seconds on
+every request that reaches it. That is a rule 13 question, not a defect to patch.
+See **F-P41**.
+
+### What this changes in the priority order
+
+Nothing is applied and nothing is proposed (rule 10). But **item 2 is done**, and
+the list it fed into has moved: the encoder-classifier swap was filed as a
+coverage candidate only, and is now the second-largest latency item after capping
+the output. The two together — a cap, and a guard that costs 39–286 ms instead
+of 1,364 ms — are most of the difference between a 5.6-second ordinary median
+and something under two seconds.
+
+## Run settings — the two latency A/Bs at the runner (started 2026-12-29)
+
+Written before the run produces anything (rule 8). Hemant asked for this step on
+a voice call: "do the 30 minutes, the first step, the 30 minutes run".
+
+| | |
+|---|---|
+| **What is measured** | generation throughput and prefill time, read from ollama's own counters (`eval_count`, `eval_duration`, `prompt_eval_count`, `prompt_eval_duration`), not a gateway median |
+| **Where** | straight at `http://127.0.0.1:11434/api/chat`. The gateway, Presidio and the cloud stub stay up but are **not** exercised |
+| **Arm A** | `LLAMA_ARG_CACHE_RAM=0` — exactly soak run 5's setting, the baseline |
+| **Arm B** | `LLAMA_ARG_CACHE_RAM=512` — the small cap; one variable changed from A |
+| **Arm C** | `LLAMA_ARG_CACHE_RAM=0` **plus** `OLLAMA_IGPU_ENABLE=1` — one variable changed from A, the other way |
+| **Models** | `llama3.2:3b` at `num_predict=64`, `num_ctx=2048`; `llama-guard3:1b` at `num_predict=24`, `num_ctx=2048` |
+| **Calls** | 1 warm-up discarded, then **10 measured** per model per arm — **60 measured calls** expected |
+| **Corpus** | one fixed customer message for the answer model; **ten different** short messages for the guard, so a reused taxonomy prefix shows up as a fall in `prompt_eval_duration` |
+| **Constant** | `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=60m`, `OLLAMA_NUM_PARALLEL` unset (resolves to 1, F-P35) in every arm |
+| **Duration** | about 20 minutes of calls plus two ollama restarts |
+
+**The question each arm answers.** Arm B tests the one mechanism left standing
+after F-P35: run 5 changed the cache and nothing else, and latency rose 15–30%
+on legs that never reach the answer model. The guard's taxonomy prefix is 232
+prompt tokens of the 253 ms verdict, so if disabling the cache forces that
+prefix to be re-read every call, `prompt_eval_duration` is where it shows.
+Arm C tests the line ollama has printed in its own log since run 5 — *dropping
+integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1* — which no article
+mentions and which F-P36 expects to be worth nothing for generation.
+
+# 2026-12-27
 
 Newest first.
 
@@ -64,7 +166,7 @@ the current setup. **Analysis only. Nothing in the serving path was changed**
 | stage | median | was documented as |
 |---|---|---|
 | presidio `/analyze` | **14 ms** | — |
-| llama-guard3:1b verdict | **253 ms** | 2.2 s (`config.yaml`, 2026-11) |
+| llama-guard3:1b verdict | ~~**253 ms**~~ **1,364 ms** | 2.2 s (`config.yaml`, 2026-11). **Corrected 2026-12-29 — 253 ms was a cache hit, this probe sent the same text every call (F-P38)** |
 | llama3.2:3b answer, uncapped | **32,846 ms** (209 tokens) | 6.3 s / 8.5 tok/s (2026-11-09) |
 
 Split by what the time buys, from ollama's own counters:
@@ -72,7 +174,7 @@ Split by what the time buys, from ollama's own counters:
 | model | prefill | generation |
 |---|---|---|
 | llama3.2:3b | 64 tok in 157 ms — **407 tok/s** | 209 tok in 32,661 ms — **6.4 tok/s** |
-| llama-guard3:1b | 232 tok in 123 ms — **1,885 tok/s** | 2 tok in 99 ms |
+| llama-guard3:1b | ~~232 tok in 123 ms — **1,885 tok/s**~~ **206 tok in 1,276 ms — 161 tok/s on fresh text (F-P38)** | 2 tok in 99 ms |
 
 **Generation is 99.5% of the answer model's wall clock and sixty times slower
 per token than prefill.** `num_thread=2` gives 6.3 tok/s and `num_thread=4`
@@ -158,9 +260,9 @@ to this box, and the fourth this design deliberately forgoes.**
 
 | pattern | reported | here |
 |---|---|---|
-| input guards **in parallel** with the model call | keeps the guard off time-to-first-token | **wrong** — the chain is 1 ms + a 253 ms verdict against a 21 s answer, and the thing spent speculatively is the CPU we are short of. In run 5: 89 attacks' worth of generation started and binned |
+| input guards **in parallel** with the model call | keeps the guard off time-to-first-token | **wrong** — the chain is 1 ms + a verdict of ~~253 ms~~ **1,364 ms (F-P38)** against a 21 s answer, and the thing spent speculatively is the CPU we are short of. In run 5: 89 attacks' worth of generation started and binned |
 | **stream**, report time-to-first-token | buffer each chunk (AWS) or release and check behind (Microsoft) | **the real lever, and forgone by design.** Prefill is 157 ms, so a first token could land in under a second — but every output guard is a whole-reply guard: sentence count, a 60-character prompt echo, a canary, and identifiers in the reply that were not in the request |
-| small **encoder classifier** instead of the generative guard | 39—286 ms on CPU against 387 ms for an 8B judge | **not a latency lever** — ours already answers in 253 ms, being a 1B model emitting two tokens. It is a **coverage** candidate under rule 13, because an injection-trained encoder fails differently from a harm-trained one (F-P24) |
+| small **encoder classifier** instead of the generative guard | 39—286 ms on CPU against 387 ms for an 8B judge | ~~**not a latency lever** — ours already answers in 253 ms~~ **Reversed 2026-12-29: ours answers in 1,364 ms on fresh text, so an encoder in that band is 3–35× faster on 1.3 s that every non-refused request pays (F-P38). It is now both a latency lever and** a **coverage** candidate under rule 13, because an injection-trained encoder fails differently from a harm-trained one (F-P24) |
 | **semantic cache** of responses | hits at 3—8 ms, hit rates 20—70%, worse than no cache below ~25% | **wrong twice** — the embedding model reads through the same saturated memory controller, and a cache keyed on *similarity* can return one caller's answer to another's question. Identical-request caching is defensible; similar-request is not |
 
 Every one of those patterns assumes a GPU, spare compute or repeating traffic,

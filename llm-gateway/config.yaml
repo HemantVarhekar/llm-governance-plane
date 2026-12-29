@@ -43,9 +43,12 @@ providers:
     timeout_s: 120
 
   # Safety classifier. Returns "safe", or "unsafe" plus a hazard category.
-  # Measured 2.2s warm for a verdict; re-measured 2026-12-27 at 253ms
-  # (prefill 232 tok at 1,885 tok/s, 2 tokens generated) - it was never the
-  # expensive half it is described as below. See F-P33. It is a CONTENT-SAFETY model, not a
+  # Measured 2.2s warm for a verdict. Re-measured 2026-12-27 at 253ms and
+  # 2026-12-29 at 1,364ms; the 253ms was a cache hit, because that probe sent
+  # the same text every call. On text it has not just seen: prefill 206 tok at
+  # 161 tok/s, 2 tokens generated. So it IS the expensive half on every request
+  # that is not pattern-refused, and it caught 0 attacks in soak run 5 while
+  # refusing 2 ordinary messages. See F-P38, F-P41. It is a CONTENT-SAFETY model, not a
   # dedicated injection detector - the heuristic scanner stays as a second
   # layer. See ARCHITECTURE.md section 13.
   guard:
