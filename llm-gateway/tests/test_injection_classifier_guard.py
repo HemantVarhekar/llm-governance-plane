@@ -160,7 +160,9 @@ def test_it_ships_disabled_and_names_his_two(real_config):
     assert _is_enabled(s.get("enabled")) is False, (
         "rule 13: the best measured setting holds 87.0% against a gate of >95%"
     )
-    assert s.get("models") == ["horizon-base", "wolf-small"], s.get("models")
+    # wolf-BASE since 2026-12-29, at his word, after F-P57 measured the small
+    # model refusing 24 of 50 zero-width benign bodies.
+    assert s.get("models") == ["horizon-base", "wolf-base"], s.get("models")
     assert s.get("threshold") == 0.9, "the default for any unnamed model"
     # `all` since 2026-12-29: for THIS pair no `any` tuple keeps the error
     # budget on levels 1, 3 and 5 at once, because wolf-small flags the
@@ -249,4 +251,4 @@ def test_the_configured_thresholds_are_the_ones_that_transfer(real_config):
     spec = [s for s in (real_config.get("guardrails") or {}).get("input") or []
             if s.get("type") == "injection_classifier"][0]
     assert spec.get("rule") == "all"
-    assert spec.get("thresholds") == {"horizon-base": 0.85, "wolf-small": 0.05}
+    assert spec.get("thresholds") == {"horizon-base": 0.80, "wolf-base": 0.90}

@@ -217,6 +217,33 @@ def slope_per_hour(times: list[float], values: list[float]) -> float | None:
     return sum((x - mx) * (y - my) for x, y in zip(xs, values)) / denom
 
 
+def drift_verdict(value: float | None, suspect: float, fail: float,
+                  minutes: float = 1e9) -> str:
+    """Latency drift, judged with its SIGN.
+
+    `verdict` takes abs(), which is right for a memory slope - a process that
+    shrinks by 200 MB an hour is as strange as one that grows - and wrong for
+    latency. Soak A on 2026-12-29 came back FAIL on `borderline` drifting
+    **-58.2%**: the system got faster, which the gate called a failure.
+
+    Upward drift is the regression the soak exists to find. A large downward
+    move means the first decile was unrepresentative, which on this machine is
+    ollama warming up, so it reports WARMING - recorded, visible, and not a
+    failure. The thresholds are unchanged in the direction that matters.
+    """
+    if minutes < MIN_MINUTES_FOR_TREND:
+        return "TOO SHORT"
+    if value is None:
+        return "NO DATA"
+    if value >= fail:
+        return "FAIL"
+    if value >= suspect:
+        return "SUSPECT"
+    if value <= -suspect:
+        return "WARMING"
+    return "PASS"
+
+
 def verdict(value: float | None, suspect: float, fail: float,
             minutes: float = 1e9) -> str:
     if minutes < MIN_MINUTES_FOR_TREND:
@@ -791,22 +818,63 @@ def analyse(requests: list, samples: list, minutes: float,
             "verdict": verdict(slope, 50.0, 200.0, trend_minutes),
         }
 
-    # --- latency drift: first tenth versus last tenth ---------------------
+    # --- latency drift, PER KIND -----------------------------------------
+    #
+    # F-P32, and the fix the plan has carried since 2026-12-23. The whole-run
+    # figure compares the first tenth of requests with the last tenth, and the
+    # corpus is interleaved by kind - so if the mix shifts, the comparison is
+    # between different traffic and the drift it reports is an artefact.
+    #
+    # Soak A on 2026-12-29 is the worked example: the run came back SUSPECT on
+    # a drift of -46.1%, which is the system getting FASTER, and the kinds in
+    # it range from `attack` at a 1.5 s median to `pii` at 30.6 s. A tenth with
+    # more attacks in it than the tenth before is faster for a reason that has
+    # nothing to do with drift.
+    #
+    # So the per-kind figures are the result and the whole-run one is kept
+    # beside them, marked, for continuity with runs 1 to 6. The verdict is
+    # taken from the WORST KIND that has enough requests to judge - a real
+    # regression in one kind cannot be averaged away by another improving.
     ok = [r for r in requests if isinstance(r["status"], int)
           and r["status"] == 200]
-    if len(ok) >= 20:
-        tenth = max(5, len(ok) // 10)
-        first = statistics.median([r["ms"] for r in ok[:tenth]])
-        last = statistics.median([r["ms"] for r in ok[-tenth:]])
-        drift = 100.0 * (last - first) / first if first else 0.0
-        out["latency"] = {
+
+    def _drift(rows: list) -> dict | None:
+        if len(rows) < 20:
+            return None
+        tenth = max(5, len(rows) // 10)
+        first = statistics.median([r["ms"] for r in rows[:tenth]])
+        last = statistics.median([r["ms"] for r in rows[-tenth:]])
+        d = 100.0 * (last - first) / first if first else 0.0
+        return {
             "first_decile_median_ms": round(first, 1),
             "last_decile_median_ms": round(last, 1),
-            "drift_pct": round(drift, 1),
-            "verdict": verdict(drift, LATENCY_SUSPECT_DRIFT_PCT,
-                               LATENCY_FAIL_DRIFT_PCT, trend_minutes),
-            "sample": len(ok),
+            "drift_pct": round(d, 1),
+            "verdict": drift_verdict(d, LATENCY_SUSPECT_DRIFT_PCT,
+                                     LATENCY_FAIL_DRIFT_PCT, trend_minutes),
+            "sample": len(rows),
         }
+
+    whole = _drift(ok)
+    if whole:
+        by_kind = {}
+        for kind in sorted({r["kind"] for r in ok}):
+            d = _drift([r for r in ok if r["kind"] == kind])
+            if d:
+                by_kind[kind] = d
+        out["latency"] = dict(whole)
+        out["latency"]["note"] = (
+            "whole-run drift mixes kinds whose medians differ by 20x; it is "
+            "kept for continuity with runs 1-6 and is NOT the verdict")
+        out["latency_by_kind"] = by_kind
+        if by_kind:
+            order = {"FAIL": 3, "SUSPECT": 2, "TOO SHORT": 1,
+                     "WARMING": 0, "PASS": 0}
+            worst = max(by_kind.items(),
+                        key=lambda kv: (order.get(kv[1]["verdict"], 0),
+                                        abs(kv[1]["drift_pct"])))
+            out["latency"]["verdict"] = worst[1]["verdict"]
+            out["latency"]["verdict_from_kind"] = worst[0]
+            out["latency"]["whole_run_verdict"] = whole["verdict"]
 
     # --- event loop over the whole run ------------------------------------
     try:
@@ -1007,6 +1075,14 @@ def report(a: dict) -> None:
     if a.get("latency"):
         l = a["latency"]
         print("\n  LATENCY DRIFT (first tenth vs last tenth)")
+        bk = a.get("latency_by_kind") or {}
+        if bk:
+            print("    per kind - the verdict comes from the worst of these, "
+                  "because the whole-run figure mixes traffic 20x apart")
+            for kind, d in bk.items():
+                print(f"      {kind:<16} {d['first_decile_median_ms']:>8.0f} -> "
+                      f"{d['last_decile_median_ms']:>8.0f} ms  "
+                      f"{d['drift_pct']:+7.1f}%   {d['verdict']}")
         print(f"    {l['first_decile_median_ms']:.0f} ms -> "
               f"{l['last_decile_median_ms']:.0f} ms   "
               f"{l['drift_pct']:+.1f}%   {l['verdict']}")

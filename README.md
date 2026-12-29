@@ -610,6 +610,13 @@ Stated first, because they would be asked anyway.
 - **The nearest any configuration comes to the gate is 95.0% on level 5, and
   the gate is *more than* 95%.** 475 of 500, failing by one body — a margin
   inside the noise of a templated grid, not a near miss to celebrate
+- **The personal-data path slows 29.8% over an hour, and nothing explains it.**
+  Soak A, 2026-12-29, the first hour measured with the drift gate stratified by
+  kind: `pii` went 28,836 â 37,416 ms first decile to last while `ordinary`
+  and `borderline` each got about 50% faster. The whole-run figure averaged
+  those into â46.1% and reported a number that happened to no traffic at all.
+  That path already sheds 23 of 118 requests at the 40-second deadline. See
+  **F-P59**
 - **No soak has passed. Run 6 is SUSPECT and was never sixty minutes.** Started
   as `--minutes 60`, it reports 37.5 minutes and 299 requests, with **133
   minutes between two consecutive samples** and about 171 minutes of wall clock

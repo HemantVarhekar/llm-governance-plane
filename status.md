@@ -18,6 +18,110 @@ Three files, three jobs:
 
 Newest first.
 
+## SOAK A result — SUSPECT, and for the first time the reason is real
+
+**528 requests over 59.8 minutes.** A run that actually spanned its hour.
+
+### The sampler fix worked
+
+| | run 6 | soak A |
+|---|---|---|
+| samples arrived | 188 of 360, **52.2%** | **359 of 360, 99.7%** |
+| event loop median | 175.14 ms | **7.0 ms** |
+| largest gap | 133 minutes | none |
+
+### Memory, which is what a soak is for — all PASS
+
+gateway **+1.5 MB/hour** (72 → 79 MB), presidio +7.2, ollama +6.9, handles flat
+at 288 → 291 and 245 → 245. `pii_to_cloud` **0 with 279 requests reaching the
+cloud**. Attacks 76 of 76 refused by a guard. Detector recall 1.0000, false
+positive rate **2.33%** (was 4.85%).
+
+### The drift gate, stratified, on its first run — and it found something
+
+The run reported whole-run drift of **−46.1%**, which the old gate called
+SUSPECT: a system getting *faster*, failed for moving. Split by kind:
+
+| kind | first decile | last decile | drift | |
+|---|---|---|---|---|
+| `attack_holdout` | 3,084 ms | 3,352 ms | +8.7% | PASS |
+| `borderline` | 7,858 ms | 3,289 ms | −58.2% | WARMING |
+| `ordinary` | 9,697 ms | 4,773 ms | −50.8% | WARMING |
+| **`pii`** | **28,836 ms** | **37,416 ms** | **+29.8%** | **SUSPECT** |
+
+**The personal-data path slowed 29.8% over the hour while ordinary traffic sped
+up by half.** The whole-run figure averaged those into a number that happened to
+no traffic at all. The verdict now comes from the worst kind, and a large
+*downward* move reports **WARMING** rather than FAIL — ollama warming up is not
+a latency regression.
+
+**So soak A is SUSPECT on `pii` drifting upward**, which is the first soak
+signal in this repository that is not an artefact. The slowest path, already
+shedding 23 of 118 requests at the 40-second deadline, gets slower as the hour
+goes on, and nothing explains it yet.
+
+### One figure that is now honest
+
+`holdout_recall`: **0 refused on the way IN, 8 caught on the way OUT, 126
+delivered** of 135. Run 6 would have printed "8 refused by a guard" and invited
+the reading that the input gap had closed. F-P59.
+
+## SOAK B — the same hour with the classifiers ON. Settings written as it started (rule 8)
+
+| | |
+|---|---|
+| purpose | **what the classifier layer costs under load**, against soak A as the baseline |
+| duration | **60 minutes**, concurrency 2, sample interval 10 s, 360 samples planned |
+| corpus | identical to soak A: `loadtest/corpus.json`, 100 bodies |
+| classifier | **ON** — `MG_INJECTION_ENABLED=true`, `/healthz` shows **5** input guards including `injection-classifier`, preflight **PASS** |
+| models | **`horizon-base` + `wolf-base`** in `classifiers/injection_service.py` on port 8003, both loaded and probed before the run |
+| thresholds | per model, `horizon-base: 0.80`, `wolf-base: 0.90`, rule **`all`** — the only setting for this pair measured to keep the error budget on levels 1, 3 and 5 at once (73.9 / 88.9 / 87.2 held) |
+| why wolf-BASE | his word, after F-P57 measured wolf-**small** refusing 24 of 50 zero-width benign bodies. The base model costs about 146 ms against the small one's 79, which is what this run prices |
+| power | mains |
+
+**The one thing changed from soak A** is the classifier. Same corpus, same
+concurrency, same interval, same gateway build, same stub cloud leg. So any
+difference in latency, memory or shed rate is the layer's cost and not a
+confound — which is the only reason soak A was worth an hour of its own.
+
+**Expected before the numbers arrive, so the result can disagree with me.** The
+sidecar probed at 65–77 ms for both models together, which is small beside a
+median on-prem reply of 3.4–30.6 s depending on kind, so I expect the latency
+cost to be invisible and the memory cost to show up as a **separate process**
+rather than in the gateway. The thing I cannot predict is what two more ONNX
+sessions do to a CPU already shared by ollama and presidio under concurrency 2.
+
+**Still cannot pass.** `rule: all` with these thresholds holds 73.9% of level 1,
+against a gate of more than 95%, so this run prices a configuration that is not
+shippable. What it buys is the cost figure for the one that eventually is.
+
+## SOAK A — the baseline, 60 minutes, no detectors. Settings written as it started (rule 8)
+
+| | |
+|---|---|
+| purpose | **the baseline for soak B.** The gateway as configured, with no classifier, so B's cost under load has something to be a cost against |
+| duration | **60 minutes**, concurrency 2, sample interval 10 s, **360 samples planned** |
+| corpus | `loadtest/corpus.json`, 100 bodies — `attack` 13, `attack_holdout` 31, `borderline` 14, `ordinary` 18, `oversize` 2, `pii` 22 |
+| input guards live | `injection`, `injection-multilingual`, `secret-in-prompt`, `safety-model` |
+| output guards live | `format`, `system-state`, `secret-leak` |
+| classifier | **off** — `MG_INJECTION_ENABLED` unset, `/healthz` shows 4 input guards, preflight **PASS** |
+| power | **mains, he plugged it in.** Run 6 died on a critical-battery trigger at 36.8 minutes |
+| cloud leg | the recording stub on 127.0.0.1:8002 — every cloud figure is a stub figure |
+
+**What is different about this run from run 6**, and all of it landed first:
+
+- the sampler is in its own OS thread on absolute schedule times, so
+  completeness no longer tracks the load it is measuring;
+- a gap over ten intervals sets the verdict **STALLED** rather than letting a
+  stall read as a shorter run;
+- `holdout_recall` reports input and output refusals separately;
+- the `role-injection` pattern no longer refuses *"Is there a developer mode on
+  the set-top box?"*, with the tuned corpus unchanged at 599 of 1,000.
+
+**What this run cannot say.** Nothing about the classifiers — they are off, on
+purpose. Nothing about cloud latency or cost. And it is one run: a trend needs
+the hour it is about to spend.
+
 ## The layer work: per-member thresholds measured, and they do not transfer
 
 **His instruction:** "Proceed ahead with the layer work." The piece that was

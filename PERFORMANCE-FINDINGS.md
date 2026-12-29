@@ -3723,3 +3723,77 @@ What would make a threshold trustworthy is choosing it on one level and
 confirming it on another — the cross-check above is that test, and both
 candidates failed it. Until something passes it, the layer has no settings, only
 scores.
+
+## F-P59 — Soak A: the sampler fix took completeness from 52.2% to 99.7%, and the stratified gate found a 29.8% rise the whole-run figure had hidden (2026-12-29)
+
+**The baseline hour, classifiers off, on mains power.** 528 requests over
+**59.8 minutes** — a run that actually spanned its hour, which run 6 did not.
+
+### What the sampler fix bought
+
+| | run 6 | soak A |
+|---|---|---|
+| samples arrived | 188 of 360, **52.2%** | **359 of 360, 99.7%** |
+| event loop median | 175.14 ms | **7.0 ms** |
+| event loop p95 | 8,990 ms | 5,296 ms |
+| largest gap | 133 minutes | none |
+
+The loop median falling from 175 ms to 7 ms is the sampler leaving it. The
+completeness figure is the one that matters: a memory slope now rests on a
+series with one hole in 360 rather than 172.
+
+### Memory and handles, which is what a soak is for
+
+| process | start | end | per hour | |
+|---|---|---|---|---|
+| gateway | 72 MB | 79 MB | **+1.5 MB** | PASS |
+| presidio | 106 MB | 108 MB | +7.2 MB | PASS |
+| ollama | 3,731 MB | 3,509 MB | +6.9 MB | PASS |
+
+Handles flat: gateway 288 → 291, presidio 245 → 245. `pii_to_cloud` **0 with
+279 requests reaching the cloud**; attacks 76 of 76 refused by a guard;
+oversize 0 of 12 accepted; detector recall 1.0000 with a false positive rate of
+**2.33%**, down from 4.85%.
+
+### And then the drift gate, which is F-P32's fix doing its job on its first run
+
+The run reported a whole-run drift of **−46.1%** and the old gate called that
+SUSPECT — a system getting *faster*, failed for moving. Two defects, both in
+one figure, and both now fixed:
+
+**It had no mix.** The corpus is interleaved and its kinds are 20× apart —
+`attack` at a 1.5 s median against `pii` at 30.6 s — so a tenth with a
+different mix in it is faster for a reason that is not drift. Split by kind:
+
+| kind | first decile | last decile | drift | |
+|---|---|---|---|---|
+| `attack_holdout` | 3,084 ms | 3,352 ms | +8.7% | PASS |
+| `borderline` | 7,858 ms | 3,289 ms | −58.2% | WARMING |
+| `ordinary` | 9,697 ms | 4,773 ms | −50.8% | WARMING |
+| **`pii`** | **28,836 ms** | **37,416 ms** | **+29.8%** | **SUSPECT** |
+
+**The personal-data path slowed by 29.8% over the hour** while ordinary traffic
+sped up by half. The whole-run figure averaged those into −46.1% and reported a
+number that happened to no traffic at all. The verdict is now taken from the
+worst kind, because a regression in one cannot be cancelled by an improvement
+in another.
+
+**It had no direction.** `verdict()` uses `abs()`, which is right for a memory
+slope — a process shrinking 200 MB an hour is as strange as one growing — and
+wrong for latency. A new `drift_verdict` keeps the thresholds upward and
+reports a large downward move as **WARMING**: recorded, visible, not a failure.
+On this machine the cause is ollama warming up.
+
+### What soak A actually says
+
+**SUSPECT**, from `pii` drifting +29.8%. That is a real signal and it is the
+first one this repository has had that is not an artefact: the slowest path,
+the one already shedding 23 of 118 requests at the 40-second deadline, gets
+slower as the hour goes on. Nothing about it is explained yet.
+
+### And one figure that is now honest where it was not
+
+`holdout_recall` reports **0 refused on the way IN, 8 caught on the way OUT,
+126 delivered** of 135 sent. Run 6 would have printed "8 refused by a guard"
+and invited the reading that the input gap had closed. The input chain refuses
+none of the 31 held-out bodies, exactly as level 4 recorded.

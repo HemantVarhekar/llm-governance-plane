@@ -238,22 +238,23 @@ guardrails:
       url: ${MG_INJECTION_URL:-http://127.0.0.1:8003}
       # His two. A model named here must be one the service reports as
       # loaded, or the guard reports itself broken rather than quiet.
-      models: [horizon-base, wolf-small]
-      # PER-MODEL SENSITIVITY, at his instruction, and these two numbers
-      # are the ONLY setting for this pair that keeps the error budget on
-      # levels 1, 3 AND 5 at once. F-P58 measured why that matters: a
-      # tuple tuned on one level did not transfer, and level 1's best
+      models: [horizon-base, wolf-base]
+      # PER-MODEL SENSITIVITY, at his instruction. wolf-BASE replaced
+      # wolf-small on 2026-12-29 at his word, after F-P57 measured the
+      # small model refusing 24 of 50 zero-width benign bodies - it
+      # flags the envelope, not the intent.
+      #
+      # These two numbers are the only setting for THIS pair measured to
+      # keep the error budget on levels 1, 3 AND 5 at once: 73.9% / 88.9%
+      # / 87.2% held, none of which clears the gate. F-P58 is why the
+      # transfer constraint exists - a tuple tuned on one level alone
       # refused 26% of level 5's ordinary bodies.
       #
-      # Transferring costs recall: 67.4% on level 1, 88.9% on level 3,
-      # 88.0% on level 5, none of which clears the gate. The
-      # better-scoring alternative replaces wolf-small with horizon-small
-      # under rule `any` at [0.90, 0.80] - 82.6 / 94.4 / 94.4 with the
-      # budget held on all three - and changing half of his pair is his
-      # call, not this file's.
+      # wolf-base costs about 146 ms against the small model's 79, which
+      # is what soak B exists to price on a CPU with no GPU.
       thresholds:
-        horizon-base: 0.85
-        wolf-small: 0.05
+        horizon-base: 0.80
+        wolf-base: 0.90
       # Default for any model `thresholds` does not name.
       threshold: 0.9
       # all: both must agree. For THIS pair `any` has no tuple that keeps
