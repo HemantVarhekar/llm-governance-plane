@@ -18,6 +18,95 @@ Three files, three jobs:
 
 Newest first.
 
+## SOAK C — the final run. Settings written as it started (rule 8)
+
+| | |
+|---|---|
+| purpose | **does the classifier layer survive an hour once its own cost is fixed** — the question soak B could not answer because it refused a quarter of its traffic |
+| duration | **60 minutes**, concurrency 2, sample interval 10 s, 360 samples planned |
+| corpus | identical to soaks A and B: 100 bodies |
+| classifier | **ON**, `horizon-base` + `wolf-base`, thresholds 0.80 / 0.90, rule `all` |
+| changed since soak B | the sidecar scores its two models **concurrently**; the guard's timeout is **8.0 s** instead of 2.0, taken from soak B's measured p95; and **`availability` is a verdict** — 10% shed SUSPECT, 25% FAIL |
+| checked before it started | `/healthz` shows 5 input guards, the sidecar reports both models loaded, preflight **PASS**, 487 tests pass, dashboard 45 of 45 |
+| power | mains |
+
+**What this run has to beat, stated before it produces anything.** Soak B shed
+**26.2%** of its traffic and 101 of those refusals were the classifier timing
+out. Soak A, with no classifier, shed 7.8%. **Soak C has to land near soak A's
+figure, not soak B's**, or the layer is not affordable on this machine at this
+concurrency and the honest answer is to say so.
+
+**The number that would make this a pass is not the one I want to watch.**
+Memory and handles were clean in both earlier runs and will probably be clean
+again. The three figures that decide whether the layer stays are
+**`availability`**, **`pii` drift**, and the **classifier's own latency** read
+from `events.jsonl` rather than from an idle probe — which said 65–77 ms before
+soak B and was wrong by 25×.
+
+**What it still cannot do.** It cannot pass his gate: `rule: all` at these
+thresholds holds 73.9% of level 1 against a bar of more than 95%. This run
+prices a configuration that is not shippable, so that the one which eventually
+is has a cost attached to it.
+
+## SOAK B — it printed PASS. It is a FAIL, and the gate was why it did not say so
+
+**993 requests over 60.0 minutes with the classifiers on. 260 of them never
+served.** Memory clean, drift inside budget per kind, every compliance absolute
+at zero — and a quarter of the hour's traffic refused.
+
+| | soak A | soak B |
+|---|---|---|
+| served | 393 | 387 |
+| refused by design (400/413) | 94 | 346 |
+| **shed — sent, never served** | 41 (**7.8%**) | **260 (26.2%)** |
+| verdict as the gate stood | SUSPECT | **PASS** |
+| verdict with availability counted | SUSPECT | **FAIL** |
+
+**A shed request makes the trend figures look better**, because the requests
+that die are the slow ones. Soak B's `pii` drift reads +7.3% PASS against soak
+A's +29.8% SUSPECT — and the difference is that 95 of its 222 personal-data
+requests were never served at all. `availability` is now a verdict: 10% shed
+SUSPECT, 25% FAIL.
+
+### What shed them, attributed from `events.jsonl`
+
+Of 338 classifier verdicts: 159 allowed, 78 blocked on a real detection, and
+**101 `classifier-unreachable`**.
+
+| | |
+|---|---|
+| classifier latency in the run | median **1,861 ms**, p95 **3,193 ms** |
+| the timeout it had | **2,000 ms** |
+| `fail_mode` | closed, by design |
+| result | 101 ordinary requests refused 503 |
+
+**The idle probe had said 65–77 ms.** Two models scored one after the other, on
+a CPU already shared by ollama and presidio — the solo probe measured the best
+case and called it the case. F-P38's defect in a new place.
+
+### Fixed before soak C
+
+1. **`availability` is a verdict.** Soak B re-judged **FAIL**; soak A re-judged
+   SUSPECT with availability PASS at 7.8%.
+2. **The sidecar scores its models concurrently**, one thread each — ONNX
+   releases the GIL, so they overlap instead of adding.
+3. **The guard timeout 2.0 s → 8.0 s**, taken from the measured p95 rather than
+   guessed.
+
+**The idle probe after the change says 75 ms, which is what it said before and
+is therefore worth nothing.** Only another hour under the same contention can
+say whether the layer is affordable.
+
+### The half that is genuinely good news
+
+`holdout_recall` with direction: **187 of 292 held-out attacks refused ON THE
+WAY IN**, 10 caught on the way out, 63 delivered. Level 4 recorded **0 of these
+as caught by any input arm.** The classifier closes about two thirds of the gap
+the pattern layer and the safety model together could not touch — measured
+under live load through the real HTTP path.
+
+It cost 26% of the hour's traffic to learn that. F-P60.
+
 ## SOAK A result — SUSPECT, and for the first time the reason is real
 
 **528 requests over 59.8 minutes.** A run that actually spanned its hour.

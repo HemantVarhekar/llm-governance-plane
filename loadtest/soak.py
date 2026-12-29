@@ -166,6 +166,11 @@ SHED_STATUS = {429, 503, 504}
 # A linear trend smaller than this is noise on a laptop that is also
 # running a desktop. Chosen BEFORE the run, so the threshold cannot be
 # fitted to the result afterwards.
+# Availability thresholds. 10% of traffic shed is already a bad hour for a
+# customer; 25% is soak B, where the classifier's fail-closed timeout turned a
+# slow guard into a quarter-hour outage and the run still reported PASS.
+SHED_SUSPECT_PCT = 10.0
+SHED_FAIL_PCT = 25.0
 RSS_SUSPECT_MB_PER_HOUR = 50.0
 RSS_FAIL_MB_PER_HOUR = 250.0
 LATENCY_SUSPECT_DRIFT_PCT = 20.0
@@ -888,7 +893,40 @@ def analyse(requests: list, samples: list, minutes: float,
     except Exception:
         pass
 
+    # AVAILABILITY, which the gate did not look at until 2026-12-30.
+    #
+    # `shed` is a request that was sent and never served: no 200, so no
+    # latency, no zone, no classification. It is invisible in every trend
+    # figure and it is the thing a customer notices first.
+    total_sent = len(requests)
+    unavailable = sum(1 for r in requests
+                      if isinstance(r["status"], int)
+                      and r["status"] in (502, 503, 504))
+    served_ok = sum(1 for r in requests
+                    if isinstance(r["status"], int) and r["status"] == 200)
+    refused_ok = sum(1 for r in requests
+                     if isinstance(r["status"], int) and r["status"] in (400, 413))
+    shed = total_sent - served_ok - refused_ok
+    if total_sent:
+        out["availability"] = {
+            "sent": total_sent,
+            "served": served_ok,
+            "refused_by_design": refused_ok,
+            "shed": shed,
+            "shed_pct": round(100.0 * shed / total_sent, 1),
+            "unavailable_5xx": unavailable,
+            "unavailable_pct": round(100.0 * unavailable / total_sent, 1),
+            "verdict": verdict(100.0 * shed / total_sent,
+                               SHED_SUSPECT_PCT, SHED_FAIL_PCT, trend_minutes),
+            "means": "a shed request was sent and never served. It has no "
+                     "latency and no zone, so it is invisible in every trend "
+                     "figure above - and shedding makes those figures look "
+                     "BETTER, which is why this is a verdict and not a note",
+        }
+
     verdicts = [v["verdict"] for v in out.get("memory", {}).values()]
+    if "availability" in out:
+        verdicts.append(out["availability"]["verdict"])
     verdicts += [v["verdict"] for v in out.get("handles", {}).values()]
     if "latency" in out:
         verdicts.append(out["latency"]["verdict"])
@@ -918,6 +956,13 @@ def analyse(requests: list, samples: list, minutes: float,
 def report(a: dict) -> None:
     print("\n" + "=" * 74)
     print(f"  SOAK RESULT: {a.get('verdict')}")
+    av = a.get("availability")
+    if av:
+        print(f"  AVAILABILITY: {av['served']} served, "
+              f"{av['refused_by_design']} refused by design, "
+              f"{av['shed']} SHED ({av['shed_pct']}%), "
+              f"{av['unavailable_5xx']} answered 5xx "
+              f"({av['unavailable_pct']}%)   {av['verdict']}")
     if a.get("stalled"):
         print(f"  STALLED: {a.get('verdict_note')}")
     print("=" * 74)

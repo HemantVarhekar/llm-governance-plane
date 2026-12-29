@@ -262,7 +262,15 @@ guardrails:
       # envelope rather than the intent (F-P57) and `any` lets that
       # through unchallenged. `all` makes horizon-base the second vote.
       rule: all
-      timeout_s: 2.0
+      # 8 s, from a MEASUREMENT and not a guess. In soak B the guard
+      # was given 2.0 s against a classifier whose median under load
+      # was 1,861 ms and whose p95 was 3,193 - so fail-closed fired on
+      # 101 ordinary requests, 26% of the hour's traffic was never
+      # served, and the run still reported PASS because the gate did
+      # not look at availability. Both halves of that are now fixed:
+      # the service scores its models concurrently, and this is above
+      # the p95 it had when it was serial.
+      timeout_s: 8.0
     - type: safety_model
       provider: guard
       enabled: true

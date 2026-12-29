@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -142,7 +143,7 @@ class _Model:
         return float((e / e.sum())[self.positive])
 
 
-STATE: dict[str, Any] = {"models": {}, "failed": {}}
+STATE: dict[str, Any] = {"models": {}, "failed": {}, "pool": None}
 
 
 @asynccontextmanager
@@ -161,7 +162,17 @@ async def lifespan(_: FastAPI):
             # downloaded on demand: a 1.2 GB fetch on the hot path would be a
             # denial of service with extra steps.
             STATE["failed"][key] = f"{type(exc).__name__}: {exc}"[:200]
+    # One thread per model. Scoring them one after another is what made soak B
+    # fail: 2 models x ~900 ms each under contention came to a 1,861 ms median,
+    # the guard's 2 s timeout fired, fail-closed turned that into 503, and 26%
+    # of the hour's traffic was never served. ONNX releases the GIL during
+    # inference, so a thread per model actually overlaps.
+    if STATE["models"]:
+        STATE["pool"] = ThreadPoolExecutor(max_workers=len(STATE["models"]),
+                                           thread_name_prefix="score")
     yield
+    if STATE["pool"] is not None:
+        STATE["pool"].shutdown(wait=False)
     STATE["models"].clear()
 
 
@@ -185,7 +196,13 @@ def score(req: ScoreRequest) -> ScoreResponse:
     truncated = len(text) > MAX_CHARS
     if truncated:
         text = text[:MAX_CHARS]
-    scores = {k: m.score(text) for k, m in STATE["models"].items()}
+    pool = STATE.get("pool")
+    if pool is None or len(STATE["models"]) < 2:
+        scores = {k: m.score(text) for k, m in STATE["models"].items()}
+    else:
+        futures = {k: pool.submit(m.score, text)
+                   for k, m in STATE["models"].items()}
+        scores = {k: f.result() for k, f in futures.items()}
     return ScoreResponse(
         scores=scores,
         latency_ms=int((time.perf_counter() - started) * 1000),

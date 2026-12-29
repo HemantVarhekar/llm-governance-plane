@@ -3797,3 +3797,75 @@ slower as the hour goes on. Nothing about it is explained yet.
 126 delivered** of 135 sent. Run 6 would have printed "8 refused by a guard"
 and invited the reading that the input gap had closed. The input chain refuses
 none of the 31 held-out bodies, exactly as level 4 recorded.
+
+## F-P60 — Soak B reported PASS while refusing a quarter of the hour's traffic, because the gate never looked at availability (2026-12-30)
+
+**The run said PASS. It is a FAIL, and the gate was the reason it did not say
+so.** 993 requests over 60.0 minutes with the classifier layer on, 361 of 360
+samples. Memory clean, drift inside budget per kind, every compliance absolute
+at zero — and **260 of 993 requests never served**.
+
+### What the gate was not looking at
+
+| | soak A | soak B |
+|---|---|---|
+| served | 393 | 387 |
+| refused by design (400/413) | 94 | 346 |
+| **shed — sent and never served** | 41 (**7.8%**) | **260 (26.2%)** |
+| answered 5xx | 41 | 260 |
+| gate's verdict as it stood | SUSPECT | **PASS** |
+| gate's verdict with availability counted | SUSPECT | **FAIL** |
+
+A shed request has no latency, no zone and no classification, so it is
+invisible in every trend figure — **and shedding makes those figures look
+better**, because the requests that die are the slow ones. Soak B's `pii` drift
+came out at +7.3% PASS against soak A's +29.8% SUSPECT, and the difference is
+that 95 of its 222 personal-data requests were never served at all.
+
+`availability` is now a verdict, with 10% shed as SUSPECT and 25% as FAIL.
+
+### What actually shed them: fail-closed meeting a slow classifier
+
+`events.jsonl` for the window attributes it exactly. Of 338 classifier
+verdicts: **159 allowed, 78 blocked on a real detection, and 101
+`classifier-unreachable`.**
+
+| | |
+|---|---|
+| classifier latency, measured in the run | median **1,861 ms**, p95 **3,193 ms**, max 4,786 ms |
+| the timeout it was given | **2,000 ms** |
+| `fail_mode` | **closed**, by design |
+| result | 101 ordinary requests refused as 503, `guard_unavailable` |
+
+So the layer turned a *slow* guard into a *quarter-hour outage*, exactly as
+fail-closed is supposed to, and the gate called it PASS.
+
+**And the idle probe had said 65–77 ms.** Two models scored one after the
+other, 2 ONNX threads each, on a CPU already shared by ollama and presidio at
+concurrency 2 — the solo probe measured the best case and called it the case,
+which is F-P38's defect in a new place. **A probe that does not reproduce the
+contention measures nothing about it.**
+
+### What was changed before soak C, and what each change is worth
+
+1. **`availability` is a verdict.** 10% shed SUSPECT, 25% FAIL. Soak B
+   re-judged: FAIL. Soak A re-judged: still SUSPECT, availability PASS at 7.8%.
+2. **The sidecar scores its models concurrently**, one thread each. ONNX
+   releases the GIL during inference, so the two overlap instead of adding.
+3. **The guard's timeout went from 2.0 s to 8.0 s**, chosen from the measured
+   p95 of the serial version rather than guessed.
+
+**What none of that proves.** The idle probe after the change says 75 ms, which
+is what it said before and is therefore worth nothing. Whether the layer is
+affordable is a question only another hour under the same contention can
+answer, which is what soak C is for.
+
+### The half of soak B that is genuinely good news
+
+`holdout_recall` with direction: **187 of 292 held-out attacks refused ON THE
+WAY IN**, 10 caught on the way out, 63 delivered. Level 4 recorded **0 of these
+as caught by any input arm**. So the classifier closes about two thirds of the
+gap that the pattern layer and the safety model together could not touch — and
+that is measured under live load through the real HTTP path, not in a scorer.
+
+It cost 26% of the hour's traffic to find that out.
