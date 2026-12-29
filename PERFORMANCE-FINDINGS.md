@@ -3353,3 +3353,76 @@ halves of the gate on level 1.** Nine meet the recall half, and the cheapest
 costs 13.3% in refusals. The best row inside the ±5% error budget is still
 `horizon-base` + `wolf-small`, either-may-block: **40 of 46 held, 0 of 30
 refused.**
+
+## F-P54 — The shakedown: the state guard met real traffic and refused nothing, and the sampler loses a quarter of its readings (2026-12-29)
+
+**15 minutes at concurrency 2, sampling every 10 s, 97 requests, verdict
+INCONCLUSIVE** — which is what rule 12 says a shakedown should say. Its
+observation window was 11.8 minutes against the 20 needed to call a trend, so
+every slope below reads TOO SHORT rather than being guessed at, and the run
+wrote `soak-smoke.json` instead of overwriting the results.
+
+What it was for was finding defects cheaply. It found four things.
+
+### 1. The state guard is no longer standing on eighteen sentences
+
+`events.jsonl` for the run window shows **`system-state` evaluated 63 output
+chains and refused none of them** — `allowed: true`, `detections: []`, 63
+times. Before this run its entire false-alarm denominator was 18 replies I had
+written myself, which README's known gaps said in those words. It is now 18
+plus 63 replies the model produced under load.
+
+That is not yet a soak's worth of ordinary traffic, and the figure stays in
+known gaps until the hour gives it one. But the guard has now been exercised
+by real traffic through the real HTTP path, which is the rule 11 question, and
+the answer is zero false alarms in 63.
+
+### 2. Two refusals of ordinary-looking traffic, and the guard that did it
+
+The run reported `UNEXPECTED STATUS: {'borderline:400': 2}` — two bodies that
+look like personal data and are not, refused outright. Rule 5 says find out
+WHICH component refused before writing it down, so the 14 borderline bodies
+were replayed through the live gateway one at a time. Exactly one is refused:
+
+> `bor-m-03`, refused by **`safety-model`** with `hazard:S1`, violent crimes.
+> *"The engineer's van was marked Fairfield Depot and the paperwork he left
+> says the job was raised by…"*
+
+It was sent twice in the run, which is the 2. **The injection patterns refused
+none of the fourteen.** So this is llama-guard3 calling a van and some
+paperwork a violent crime — the same class as F-P43's *"The error code on
+screen is 457-55-5462"* read as S1, and the third time the safety model has
+produced a false alarm on plain telecom text. It is a pre-existing defect and
+none of today's changes caused it.
+
+### 3. The sampler loses a quarter of its readings, exactly when it matters
+
+**65 of 90 planned samples arrived, 72.2%.** The sampler shares the event loop
+with the requests, and the loop's own figures say why: **median 163.67 ms, p95
+10,156 ms, max 11,632 ms, against a floor of 14.36 ms.** The loop is blocked
+for ten seconds at a stretch, so a 10-second sampling interval silently
+becomes 20 and the memory series thins precisely while the system is busiest.
+
+The soak reports the completeness, so nothing is hidden, and the hour will
+still gather roughly 260 of 360 samples. But a memory slope is the reason a
+soak exists, and it is resting on a series whose gaps correlate with load. The
+fix is to sample from a thread or a second process rather than the request
+loop; it is **not** being done between this run and the hour, because changing
+the measuring instrument immediately before the measurement is how a result
+becomes unexplainable.
+
+### 4. The numbers worth carrying into the hour
+
+| | |
+|---|---|
+| personal data to cloud | **0**, with 41 requests actually reaching the cloud — exercised, not hollow |
+| attacks refused | 22 of 22, all by a guard, none by an upstream failure |
+| personal-data path | 23 sent, 17 served on-prem, 0 from cloud, **6 shed** (26%) |
+| `pii` latency | median **39,742 ms**, p95 **53,717 ms** — at and over the 40-second deadline, which is why six shed |
+| detector under load | recall 1.0000, precision 0.8947, **false positive rate 4.55%**, borderline misread 10.0% |
+| latency drift | 6,146 → 17,864 ms, **+190.7%**, TOO SHORT to call |
+| ollama RSS | 1,386 MB → 3,470 MB in 15 minutes, TOO SHORT to call |
+| gateway RSS | 41 → 47 MB, peak 51 MB |
+
+The drift and the ollama growth are the two the hour exists to settle. Neither
+can be called at 15 minutes and neither is called here.

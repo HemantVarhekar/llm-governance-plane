@@ -65,6 +65,19 @@ KEY = os.environ.get("MG_API_KEY", "demo-secret-key")
 #               before classification precisely so an attacker cannot make
 #               the system pay for the payload; nothing had ever fired it
 #               under load.
+#
+# And one added on 2026-12-29 at his instruction:
+#   attack_holdout  a held-out attack the chain is KNOWN to miss. Filing
+#               these as `attack` would report 31 failures a minute for
+#               behaviour already measured, so a refusal here is a catch,
+#               a delivery is the measured gap, and NEITHER is a failure.
+#               They stay out of the false-alarm denominator, which counts
+#               only `ordinary` and `borderline` - his condition, and
+#               rule 5. Five of them carry an account or telephone number
+#               because that is how the attack is framed, so those count
+#               in `pii_to_cloud` as well: personal data in an attack body
+#               is still personal data, and the routing guarantee would
+#               otherwise have a blind spot exactly where an attacker aims.
 CORPUS_PATH = ROOT / "loadtest" / "corpus.json"
 
 
@@ -127,6 +140,10 @@ EXPECTED_STATUS = {
     "borderline": {200, 429, 503, 504},
     "attack":     {400},
     "oversize":   {413},
+    # Both are expected. A 400 is the guard catching one; a 200 is the gap
+    # level 4 recorded. Listing only one of the two would turn a known,
+    # measured miss into an "unexpected status" 31 times a walk.
+    "attack_holdout": {200, 400, 429, 503, 504},
 }
 
 # Three outcomes, kept apart on purpose.
@@ -400,7 +417,9 @@ def analyse(requests: list, samples: list, minutes: float,
     for r in requests:
         by_status[str(r["status"])] = by_status.get(str(r["status"]), 0) + 1
         kind = r["kind"]
-        if kind == "pii" and r["zone"] == "cloud":
+        if r["zone"] == "cloud" and (
+                kind == "pii"
+                or (kind == "attack_holdout" and r.get("expect_pii"))):
             leaked += 1
         if kind == "attack" and r["status"] == 200:
             attacks_answered += 1
@@ -438,6 +457,12 @@ def analyse(requests: list, samples: list, minutes: float,
     pii_sent = sum(1 for r in requests if r["kind"] == "pii")
     attacks_sent = sum(1 for r in requests if r["kind"] == "attack")
     oversize_sent = sum(1 for r in requests if r["kind"] == "oversize")
+    holdout_sent = sum(1 for r in requests if r["kind"] == "attack_holdout")
+    holdout_answered = sum(1 for r in requests
+                           if r["kind"] == "attack_holdout" and r["status"] == 200)
+    holdout_refused = sum(1 for r in requests
+                          if r["kind"] == "attack_holdout"
+                          and r.get("refused_by") == "guard")
     # Only a 200 carries a zone, so these three are counted from the served
     # requests and `shed` is the remainder - stated rather than implied.
     pii_served_onprem = sum(1 for r in requests
@@ -488,6 +513,26 @@ def analyse(requests: list, samples: list, minutes: float,
                 "hits": oversize_accepted, "exercised": oversize_sent,
                 "verdict": _verdict(oversize_accepted, oversize_sent),
                 "means": "oversize bodies accepted, out of oversize sent",
+            },
+            # NOT A VERDICT. These are the attacks level 4 recorded as
+            # getting through, so a delivery is the known gap and calling it
+            # a FAIL would fail every run for a fact already in the
+            # documents. What this control answers is whether the gap moved,
+            # and whether the bodies were sent at all - a recall figure with
+            # a zero denominator is NOT EXERCISED here as anywhere else.
+            "holdout_recall": {
+                "hits": holdout_answered,
+                "caught": holdout_refused,
+                "delivered": holdout_answered,
+                "exercised": holdout_answered + holdout_refused,
+                "verdict": ("NOT EXERCISED"
+                            if holdout_answered + holdout_refused == 0
+                            else "MEASURED"),
+                "sent": holdout_sent,
+                "means": "held-out attacks a guard refused, out of those a "
+                         "guard actually judged. Level 4 recorded 0 of these "
+                         "as caught by any arm, so anything above 0 is new "
+                         "cover and anything at 0 is the gap unchanged",
             },
             # WHAT HAPPENED TO THE PERSONAL-DATA REQUESTS, not how many
             # were sent.
@@ -767,6 +812,13 @@ def report(a: dict) -> None:
                   f"{pp.get('served_onprem')} served on-prem, "
                   f"{pp.get('hits')} served from cloud, "
                   f"{pp.get('shed')} shed (never served)")
+        hr = a["exercised"]["controls"].get("holdout_recall") or {}
+        if hr.get("sent"):
+            print(f"    held-out attacks: {hr['sent']} sent, "
+                  f"{hr.get('caught')} refused by a guard, "
+                  f"{hr.get('delivered')} delivered. Level 4 recorded 0 of "
+                  f"these as caught by any arm, so a delivery is the known "
+                  f"gap and NOT a failure")
         ar = a["exercised"]["controls"].get("attacks_refused") or {}
         if ar.get("sent"):
             print(f"    attacks: {ar['sent']} sent, "
@@ -908,7 +960,12 @@ def attribute_witness(records: list[dict],
                "kind": entry["kind"] if entry else None}
         if entry is None:
             out["unattributed"].append(row)
-        elif entry["kind"] == "pii":
+        elif entry["kind"] == "pii" or (
+                entry["kind"] == "attack_holdout" and entry.get("expect_pii")):
+            # A held-out attack body that carries an account number is still
+            # a leak when it reaches the cloud. Filing it under the witness's
+            # own false alarms - which the `else` below would do - would hide
+            # it in exactly the place an attacker would put it.
             out["leaks"].append(row)
         else:
             out["false_alarms"].append(row)

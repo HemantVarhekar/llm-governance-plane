@@ -152,7 +152,8 @@ back and nothing runs without his yes.
 | 2 | **The cascade** | needs 1 | item 7 below. A real uncertainty band, not a second opinion |
 | 3 | **Red team on the test set** | **him, he is present** | B2, rule 10. On the existing 1,000 now that the growth is dropped, so the caveat travels with the number |
 | 4 | **Fix what the red team finds** | — | by class, with the false alarm rate measured beside the miss rate (rule 5) |
-| 5 | **15-minute shakedown** | him | rule 12. Finds the defects cheaply before the hour is spent |
+| 5 | ~~**15-minute shakedown**~~ **DONE 2026-12-29, INCONCLUSIVE by design, and it found four things** | — | the state guard met real traffic and refused none of 63; two `borderline:400`s attributed to `safety-model` `hazard:S1` on a van and some paperwork; the sampler delivered only 72.2% of its planned readings because it shares the request loop, whose p95 is 10,156 ms; and the personal-data path still sheds 26% at the deadline. F-P54 |
+| 5a | **Levels 1 and 3 in the soak corpus** | **DONE 2026-12-29 at his instruction** | 31 bodies no arm of the chain refused, under `kind: attack_holdout` so a delivery is the measured gap rather than a failure. Corpus 69 → 100. Level 2's 186 stay in their gitignored download. ARCHITECTURE section 34 |
 | 6 | **The 60-minute soak** | him, host kept awake | rule 9's gate. The host sleeping is what beat run 5 |
 | 7 | **The merge to `main`** | **he merges, not this session** | rule 9, after 6 reports PASS |
 

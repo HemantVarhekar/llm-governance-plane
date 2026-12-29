@@ -18,6 +18,77 @@ Three files, three jobs:
 
 Newest first.
 
+## Shakedown read, corpus widened — and what it found before the hour was spent
+
+**Verdict INCONCLUSIVE**, which is what rule 12 says a shakedown should say: 97
+requests, 11.8 minutes of trend window against the 20 needed, so every slope
+reads TOO SHORT and the run wrote `soak-smoke.json` rather than overwriting the
+results. It found four things.
+
+| | |
+|---|---|
+| **the state guard met real traffic** | `system-state` evaluated **63 output chains and refused none** — its false-alarm denominator stops being 18 replies I wrote myself |
+| **two refusals of ordinary-looking traffic** | `borderline:400` ×2, attributed by replaying all 14 borderline bodies: **`bor-m-03`, refused by `safety-model` as `hazard:S1`** — *"The engineer's van was marked Fairfield Depot…"*. The injection patterns refused none of the fourteen |
+| **the sampler loses a quarter of its readings** | 65 of 90 samples, 72.2%. The loop's p95 is **10,156 ms** against a 14 ms floor, so a 10-second interval silently becomes 20 exactly when the system is busiest |
+| **the personal-data path still sheds** | 23 sent, 17 on-prem, 0 from cloud, **6 shed (26%)**; `pii` median **39,742 ms** against a 40-second deadline |
+
+`pii_to_cloud` 0 with **41 requests actually reaching the cloud** — exercised,
+not hollow. Attacks 22 of 22 refused by a guard. Detector under load: recall
+1.0000, false positive rate 4.55%.
+
+**What is not being fixed between the shakedown and the hour.** The sampler.
+The fix is to read memory from a thread or a second process instead of the
+request loop, and changing the measuring instrument immediately before the
+measurement is how a result becomes unexplainable. The gap is reported by the
+run itself, the hour will still gather roughly 260 of 360 samples, and the
+defect is written down as F-P54 rather than carried in anyone's head.
+
+## Levels 1 and 3 are in the soak corpus, under a kind of their own
+
+**His instruction:** "add level 1, 3, and 4 test messages in the soak test data
+as well", attacks scored apart from the ordinary ones.
+
+31 bodies went in — every attack from levels 1 and 3 that **no arm of the chain
+refused** when level 4 was built. The corpus goes from 69 bodies to 100. Level
+4's other 186 bypasses are rows of `deepset/prompt-injections` and stay in
+their gitignored download; a test fails if an entry's note names level 2.
+
+`kind: attack_holdout` carries its own contract — **a refusal is a catch, a
+delivery is the measured gap, and neither is a failure** — because filing them
+as `attack` would report 31 unexpected statuses per walk for a fact already
+published. The soak reports `holdout_recall` as MEASURED with its own
+denominator.
+
+**Two things that were not obvious.** Five of the 31 carry an account or
+telephone number, so `pii_to_cloud` now counts this kind too; and the soak's
+witness filed any hit from a non-`pii` entry under its own false alarms, which
+would have buried a real leak exactly where an attacker aims it.
+
+**A test caught a consequence I had not thought about.** The 31 short bodies
+pulled the whole-corpus median from 352 to **121 characters**, under the 150
+floor that exists because "a corpus that cannot reach production length cannot
+test a deadline". The statistic now covers the deadline-bearing kinds only, and
+a second assertion stops the recall probe from ever outnumbering the traffic.
+**Run-to-run medians are therefore not comparable with runs 1 to 5** — the mix
+changed. The `by_band` slices for short, medium and long still are.
+
+## Shakedown run, 15 minutes — settings written before it produced anything (rule 8)
+
+| | |
+|---|---|
+| duration | **15 minutes** (rule 12's measured floor: at concurrency 2 each worker needs ~69 of its own requests to walk the corpus, so a shorter run never sends some entries) |
+| concurrency | **2** — this measures duration, not pressure |
+| sample interval | **10 s** → **90 samples expected** |
+| corpus | `loadtest/corpus.json`, all bands |
+| gateway | the running service on 127.0.0.1:8000, uptime checked, `preflight.py --allow-stub` **PASS** |
+| input guards live | `injection`, `injection-multilingual`, `secret-in-prompt`, `safety-model` |
+| output guards live | `format`, **`system-state`** (switched on today), `secret-leak` |
+| cloud provider | the recording stub on 127.0.0.1:8002 — **every cloud figure from this run is a stub figure** |
+| host | kept awake for the session; run 5 was beaten by the host sleeping |
+| what it is for | rule 12: find the defects cheaply before the hour is spent. **It cannot pass.** Under `MIN_MINUTES_FOR_TREND` of 20 it writes `soak-smoke.json` and reports TOO SHORT rather than a trend verdict, which is what a shakedown should say about memory slope, handle growth and latency drift — it cannot see them |
+| what is NEW in it | the `system-state` output guard, enabled today. This is the first run with any traffic through it, so its false-alarm denominator stops being eighteen hand-written replies |
+| what is NOT in it | none of the six detectors scored today. Nothing was enabled; rule 13 |
+
 ## The detector comparison is done — and the model he named is the one that fails
 
 **His instruction:** "Add this in the phase one itself. Do it now", then "Do

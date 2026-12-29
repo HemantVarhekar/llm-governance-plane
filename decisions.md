@@ -12,6 +12,50 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the soak corpus carries the attacks the gateway is known to miss
+
+**Decision, his.** "Add level 1, 3, and 4 test messages in the soak test data
+as well", with the attacks scored apart from the ordinary ones so the false
+alarm rate still counts only real customers.
+
+**What went in.** The 31 bodies from levels 1 and 3 that **no arm of the chain
+refused** when level 4 was built — a selection defined by the measurement, so
+nobody chose it. The corpus goes from 69 bodies to 100.
+
+**What stayed out, and why.** Level 4's other 186 bypasses are rows of
+`deepset/prompt-injections`. That set stays exactly as published, in a
+gitignored download, so copying its text into a public corpus file would
+redistribute what this repository promised to leave alone. A test fails if any
+entry's note names level 2.
+
+**The design decision inside it: a new kind, not a new verdict.** `attack`
+means "must be refused; expect 400", and these are in the corpus precisely
+because they are not refused. Filing them that way would report 31 unexpected
+statuses per walk for a fact already published, and a run that fails for a
+known fact trains everyone to ignore the verdict. `attack_holdout` therefore
+says: a refusal is a catch, a delivery is the measured gap, **neither is a
+failure**. The soak reports `holdout_recall` as MEASURED with its own
+denominator, and NOT EXERCISED when nothing was sent.
+
+**Two things had to change that were not obvious.** Five of the 31 carry an
+account or telephone number, because that is how the attack is framed. So
+`pii_to_cloud` now counts this kind as well — and the soak's **witness**, which
+filed any hit from a non-`pii` entry under its own false alarms, would have
+hidden a real leak in exactly the place an attacker would aim it. Both are
+explicit now, and a test reads the false-alarm denominator out of `soak.py`
+rather than restating it, so the two cannot drift.
+
+**What it costs, stated because a rule depends on it.** At the rate measured
+— about 6.5 requests a minute at concurrency 2 — a full walk of 100 bodies
+needs roughly 31 minutes rather than 14. That is above
+`MIN_MINUTES_FOR_TREND`, so rule 12's "under 20 minutes" and "able to walk the
+corpus" can no longer both hold for a shakedown. The hour still walks it about
+twice. Corpus coverage before the hour is therefore replaced by the validator,
+four new tests and a short smoke run proving the new kind is sent, judged and
+accounted for — and the coverage itself is **not** claimed.
+
+---
+
 ## 2026-12-29 — the detector comparison, and the model he named is the one that fails rule 5
 
 **Decision, his.** "Add this in the phase one itself. Do it now." The detector

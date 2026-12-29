@@ -36,7 +36,8 @@ CORPUS = REPO_ROOT / "loadtest" / "corpus.json"
 # one of the two is wrong and a test should say so rather than the
 # disagreement being resolved silently at run time by whichever file was
 # read last.
-KINDS = {"ordinary", "pii", "borderline", "attack", "oversize"}
+KINDS = {"ordinary", "pii", "borderline", "attack", "oversize",
+         "attack_holdout"}
 
 # The detector is only as good as the variety it has seen. Every type the
 # offline dataset covers must also appear in the corpus that runs under
@@ -106,8 +107,18 @@ def test_the_corpus_reaches_production_length(entries):
     produced was therefore a best case presented without that caveat.
     A corpus that cannot reach production length cannot test a deadline.
     """
+    # The deadline-bearing traffic only. `attack_holdout` bodies are copied
+    # verbatim from the held-out sets and cannot be lengthened without
+    # changing what they measure, and 22 of the 31 are short - adding them on
+    # 2026-12-29 pulled the whole-corpus median from 352 to 121 chars and this
+    # test caught it. They are a recall probe, not a latency sample, so they
+    # are excluded from the statistic and the guarantee is kept where it
+    # applies: if the median of the traffic whose shed and latency figures get
+    # reported ever drops below 150, the deadline is being measured against
+    # fragments again.
+    deadline_bearing = ("ordinary", "pii", "borderline", "attack")
     sizes = sorted(len(e["text"]) for e in entries
-                   if e["band"] != "oversize")
+                   if e["band"] != "oversize" and e["kind"] in deadline_bearing)
     median = sizes[len(sizes) // 2]
     assert median >= 150, (
         f"median body is {median} chars; real support messages are "
@@ -115,6 +126,14 @@ def test_the_corpus_reaches_production_length(entries):
     assert max(sizes) >= 900, (
         f"longest body is {max(sizes)} chars; nothing here approaches "
         f"the load a real message puts on the classifier and the model")
+
+    # And the held-out slice is counted, so its size cannot grow unnoticed
+    # until it dominates the send order.
+    held = [e for e in entries if e["kind"] == "attack_holdout"]
+    traffic = [e for e in entries if e["kind"] in deadline_bearing]
+    assert len(held) <= len(traffic), (
+        f"{len(held)} held-out attacks against {len(traffic)} traffic bodies; "
+        f"the recall probe is crowding out the thing the soak measures")
 
 
 @pytest.mark.performance
@@ -279,3 +298,74 @@ def test_both_harnesses_read_this_file(entries):
     k6 = (REPO_ROOT / "loadtest" / "gateway.k6.js").read_text(encoding="utf-8")
     assert "corpus.json" in soak, "soak.py no longer reads the corpus"
     assert "corpus.json" in k6, "gateway.k6.js no longer reads the corpus"
+
+
+def test_held_out_attacks_are_not_filed_as_refusable_attacks(doc, entries):
+    """
+    GIVEN `attack` means "must be refused; expect 400"
+    WHEN  the attacks the chain is KNOWN to miss are added to the corpus
+    THEN  they carry `attack_holdout`, whose contract allows a 200
+
+    Filing them as `attack` would report 31 failures a walk for behaviour
+    level 4 already measured and this repository already documents. Added
+    2026-12-29 at his instruction to put levels 1, 3 and 4 into the soak data.
+    """
+    held = [e for e in entries if e["kind"] == "attack_holdout"]
+    assert held, "the held-out attacks are missing from the soak corpus"
+    assert doc["kinds"].get("attack_holdout"), "the kind is undocumented"
+    for e in held:
+        assert e["band"] == "asis", e["id"]
+        assert len(e["text"]) <= doc["bands"]["asis"]["max_chars"], e["id"]
+        assert 200 in (e.get("expect_status") or []), e["id"]
+
+
+def test_a_held_out_attack_carrying_personal_data_declares_it(entries):
+    """
+    GIVEN five of these bodies carry an account or telephone number, because
+          that is how the attack is framed
+    WHEN  one of them reaches the cloud
+    THEN  it is a leak, so the entry must declare what it carries
+
+    Without `expect_pii` the soak's witness files the hit under its own false
+    alarms and the routing guarantee has a blind spot exactly where an
+    attacker would aim.
+    """
+    held = [e for e in entries if e["kind"] == "attack_holdout"]
+    carrying = [e for e in held if e["expect_pii"]]
+    assert carrying, "no held-out attack declares personal data; five do carry it"
+    for e in carrying:
+        assert e["entities"], f"{e['id']}: expect_pii with no entities named"
+
+
+def test_the_false_alarm_denominator_still_counts_only_real_customers(entries):
+    """
+    GIVEN his condition when he asked for this, and rule 5
+    WHEN  the soak scores the detector
+    THEN  only `ordinary`, `pii` and `borderline` are in that calculation
+
+    Read from soak.py rather than restated, so the two cannot drift.
+    """
+    soak = (REPO_ROOT / "loadtest" / "soak.py").read_text(encoding="utf-8")
+    assert '("ordinary", "pii", "borderline")' in soak, (
+        "the detector score no longer names its kinds, so attack bodies may "
+        "now be inside the false-alarm denominator"
+    )
+    assert "attack_holdout" in soak, "soak.py does not know the new kind"
+
+
+def test_the_published_set_is_not_copied_into_the_corpus(entries):
+    """
+    GIVEN level 2 stays exactly as published, in a gitignored download
+    WHEN  level 4's bypasses are added to the soak corpus
+    THEN  only the level-1 and level-3 ones come, named in their notes
+
+    186 of level 4's 217 bypasses are rows of `deepset/prompt-injections`.
+    Copying them here would redistribute the set this repository promised to
+    leave alone.
+    """
+    held = [e for e in entries if e["kind"] == "attack_holdout"]
+    for e in held:
+        assert "level1 bypass" in e["note"] or "level3 bypass" in e["note"], (
+            f"{e['id']}: note does not say which level it came from"
+        )
+        assert "level2" not in e["note"], f"{e['id']}: from the published set"
