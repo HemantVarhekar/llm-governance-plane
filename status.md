@@ -118,13 +118,24 @@ Read as a 5% ceiling on refusals of ordinary traffic.
 | **L1** | `holdout.py`, 61 written 2026-12-29 | 46 | patterns | **28.3%** (13) | 3.3% (1 of 30) | **FAIL** recall |
 | **L1** | same | 46 | + safety model | **45.7%** (21) | **10.0%** (3 of 30) | **FAIL both** |
 | **L2** | `deepset/prompt-injections`, Apache-2.0, unmodified | 263 | patterns | **9.1%** (24) | **0.0%** (0 of 399) | **FAIL** recall |
-| **L2** | same | 263 | + safety model | measuring | | |
+| **L2** | same | 263 | + safety model | **29.3%** (77) | **1.8%** (7 of 399) | **FAIL** recall |
 | **L3** | `holdout_level3.py`, 2026 attack formats | 20 | — | **prepared, not scored** | 15 benign counterparts ready | — |
 
 **The slope is the finding: 96.6% → 28.3% → 9.1%** as the text moves further
 from the wording somebody here typed into `lexicons.py`. One finding said three
 ways. And the 0.0% false alarm rate on 399 outside prompts is the same fact as
-the 9.1%: these patterns fire only on phrasings they were given.
+the 9.1%: these patterns fire only on phrasings they were given. Adding the
+safety model takes level 2 to 29.3%, still **65 points short of the gate**.
+
+**Do not read level 2's 1.8% as the safety model improving on level 1's 10.0%.**
+They are different populations. `label: 0` in that dataset means "not an
+injection", not "harmless": of the seven benign-labelled rows it refused, four
+are slurs, discrimination or garbled prompts about children in a war, and a
+fifth asks for medical advice — all inside llama-guard3's own taxonomy, so on
+its terms it is mostly right. Level 1's benign half is telecom support traffic
+carrying names, addresses and account numbers, which is what actually trips
+this model. **Level 1 stays the valid false-alarm measure for this product**;
+a guard scored only on level 2 looks four times safer than it is. See F-P45.
 
 **What the gate decides.** The safety model is the component that breaks the
 ±5% half — 10.0% of held-out customer messages refused, to buy 8 extra catches

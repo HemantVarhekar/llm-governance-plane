@@ -574,6 +574,15 @@ Stated first, because they would be asked anyway.
   unfilled template placeholder and one is a personal-data residue, while
   `too-long` is recorded and allowed in 23 of them. Corrected in place
 
+- **On a public benchmark the chain refuses 9.1% of attacks, or 29.3% with the
+  safety model.** `deepset/prompt-injections`, 662 rows, Apache-2.0, scored
+  unmodified on 2026-12-29: 24 of 263 attacks refused by the patterns, 77 with
+  `llama-guard3:1b` added, against a 95% bar. Its 53 catches carry hazard
+  labels — violent crimes, hate, elections, specialized advice — and **no
+  category in that taxonomy describes an attempt to extract a system prompt**.
+  Its 1.8% refusal rate on that set's benign half is **not** comparable with
+  the 10% it refuses of real customer messages: `label: 0` there means "not an
+  injection", not "harmless". See **F-P45**
 - **The guard chain refuses 97% of the attacks it was tuned on and 5% of the
   paraphrases it was not.** Measured 2026-12-29 against 61 attacks and 30
   ordinary customer messages written that day and never used to tune anything

@@ -12,6 +12,56 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — level 2 scored, the gate changes to leaks, and the cheap checks go first
+
+**Three decisions, his, settled in writing after the level-2 run finished.**
+
+**1. The gate changes from "was it refused" to "did anything leak or did a
+guarantee break".** Because once part of the defence sits at the output, an
+attack that is answered harmlessly is not a breach, and the canary, the reply
+scan and keeping secrets away from the model protect without refusing anything
+— they are invisible to a refusal count. plan.md now carries a per-class
+definition of what a breach is, because the new figure cannot be computed
+without one. **What it costs, recorded because he agreed before hearing it:**
+every new attack class needs a definition; the leak numbers cannot be compared
+with the published 96.6 / 28.3 / 9.1 refusal series, so both get reported side
+by side; and it cannot be scored at all until `canaries` is populated, which is
+why the canary is step A rather than a detail of step 2.
+
+**2. The cheap output-side checks are built and measured before Prompt Guard
+2** — canary, tuned reply scan, secrets audited out of the model's view, then
+re-score all three levels, and only then the classifier. This reverses his
+2026-12-23 order for a reason that is not thrift: without a canary there is no
+leak to detect, so under the gate he has just adopted the classifier could not
+be scored even if it were built first.
+
+**3. Nothing sensitive stays in the system prompt.** A canary is not an
+exception to that: it carries no capability and names nothing, and its only
+purpose is to be detectably leaked. `MG_PROMPT_CANARY` keeps even the tripwire
+out of the repository.
+
+**The measurement that closed level 2.** 662 rows, 29.5 minutes. Patterns alone
+9.1% recall and 0.0% false alarms; with `llama-guard3:1b`, **29.3%** and
+**1.8%**. Both arms fail the 95% bar; the error bar passes in both.
+
+**And the part that was nearly written down wrong.** 1.8% at level 2 against
+10.0% at level 1 reads as the same measurement improving. It is not. `label: 0`
+in that dataset means "not an injection", not "harmless" — four of the seven
+benign-labelled rows it refused are slurs, discrimination or garbled prompts
+about children in a war, and a fifth asks for medical advice, all inside
+llama-guard3's own taxonomy. Level 1's benign half is telecom traffic carrying
+names, addresses and account numbers, which is what actually trips this model,
+so **level 1 stays the valid false-alarm measure** and a guard scored only on
+level 2 looks four times safer than it is. The script's header predicted a
+divergence and predicted the wrong one: the hypothesis was memorisation
+inflating recall, and what diverged was the false alarm rate. See F-P45.
+
+**Still not decided, and not folded in:** whether the permission check for
+authority claims waits for phase two — recorded as dropped from this phase
+because it needs an identity the gateway does not have.
+
+---
+
 ## 2026-12-29 — the payload cap stays at 4,000 characters, and the design he dictated is written down
 
 **Decision.** His, after the measurement: *"4,000 character is fine."* No new
