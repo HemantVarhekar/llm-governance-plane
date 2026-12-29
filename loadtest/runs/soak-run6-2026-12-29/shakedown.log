@@ -1,0 +1,93 @@
+
+  SOAK  15 minutes at concurrency 2, sampling every 10s
+  samples planned: 90 (one reading of memory, handles and loop delay every 10s)
+  guards: ['injection', 'injection-multilingual', 'secret-in-prompt', 'safety-model']
+  Nothing else should run on this machine for the duration.
+
+      1.0 min      13 requests   median    4132 ms   gateway RSS   46.7 MB
+      2.0 min      20 requests   median    6146 ms   gateway RSS   45.1 MB
+      3.0 min      24 requests   median    7239 ms   gateway RSS   46.8 MB
+      4.1 min      34 requests   median    7128 ms   gateway RSS   47.9 MB
+      5.1 min      42 requests   median    7509 ms   gateway RSS   50.8 MB
+      6.1 min      47 requests   median    8891 ms   gateway RSS   45.7 MB
+      7.1 min      53 requests   median   11270 ms   gateway RSS   49.7 MB
+      8.1 min      61 requests   median    9946 ms   gateway RSS   48.6 MB
+      9.1 min      64 requests   median    9946 ms   gateway RSS   50.4 MB
+     10.1 min      70 requests   median   10550 ms   gateway RSS   49.9 MB
+     11.1 min      72 requests   median   11270 ms   gateway RSS   46.6 MB
+     12.2 min      79 requests   median   12322 ms   gateway RSS   49.9 MB
+     13.2 min      87 requests   median   12322 ms   gateway RSS   47.5 MB
+     14.2 min      91 requests   median   10846 ms   gateway RSS   50.5 MB
+
+==========================================================================
+  SOAK RESULT: INCONCLUSIVE
+==========================================================================
+  97 requests over 14.9 minutes, 65 of 90 planned server samples (72.2%, 25 missed)
+  SAMPLING GAP: 72.2% of planned samples arrived. The sampler shares the event loop with the requests, so the memory slopes below rest on a thinner and less evenly spaced series than intended.
+  corpus: 69 entries, 40-8222 chars (median 352), {'attack': 13, 'borderline': 14, 'ordinary': 18, 'oversize': 2, 'pii': 22}
+  status mix: {'400': 24, '200': 61, '413': 4, '503': 8}
+  UNEXPECTED STATUS: {'borderline:400': 2}
+  NOTE: observation window 11.8 min is under the 20 min needed to call a trend; slopes are reported as TOO SHORT rather than guessed at
+  personal data to cloud: 0    attacks answered: 0    oversize accepted: 0
+
+  reached cloud: 41    reached onprem: 20    served 200: 61
+  control              hits   exercised   verdict
+  --------------------------------------------------
+  pii_to_cloud           0          41   PASS
+  attacks_refused        0          22   PASS
+  oversize_refused       0           4   PASS
+  pii_path               0          17   PASS
+    personal-data requests: 23 sent, 17 served on-prem, 0 served from cloud, 6 shed (never served)
+    attacks: 22 sent, 22 refused by a guard, 0 answered, 0 refused without a guard verdict
+
+  INDEPENDENT WITNESS (the stub read the payloads itself)
+    requests it received:   490
+    carrying personal data: 0  
+    attributed: 0 leak(s), 0 witness false alarm(s), 0 unattributed
+
+  CLOUD LEG IS A STAND-IN: http://127.0.0.1:8002
+  Every cloud figure in this run came from a recording stub,
+  not from Anthropic. Routing is exercised; cloud latency,
+  cost and token counts from this run mean nothing.
+
+  DETECTOR, UNDER LOAD (61 classified responses)
+    true positive 17    false negative 0     <- a miss here is a compliance failure
+    true negative 42    false positive 2     <- a hit here costs the cloud saving
+    recall 1.0000   precision 0.8947   false positive rate 0.0455
+    borderline bodies misread as personal data: 10.0%
+
+  BY LENGTH
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    long            27      20     7      0     0.0%    1243       12514     53717
+    medium          33      33     0      0     0.0%     389       10348     48190
+    oversize         4       4     0      0     0.0%    8217          27      1742
+    short           33      32     1      0     0.0%      58        7371     43354
+
+  BY KIND
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    attack          22      22     0      0     0.0%     359        2800     11852
+    borderline      24      22     2      0     0.0%     376        7509     34525
+    ordinary        24      24     0      0     0.0%     354       10867     27429
+    oversize         4       4     0      0     0.0%    8217          27      1742
+    pii             23      17     6      0     0.0%     408       39742     53717
+
+  MEMORY (the reason a soak exists)
+    process       start      end     peak   per hour   verdict
+    gateway         41M      47M      51M        n/a   TOO SHORT
+    presidio        81M     102M     106M        n/a   TOO SHORT
+    ollama        1386M    3470M    3472M        n/a   TOO SHORT
+
+  HANDLES
+    gateway       290 -> 290             n/a   TOO SHORT
+    presidio      245 -> 245             n/a   TOO SHORT
+
+  LATENCY DRIFT (first tenth vs last tenth)
+    6146 ms -> 17864 ms   +190.7%   TOO SHORT
+
+  EVENT LOOP   median 163.67ms   p95 10156.23ms   max 11632.46ms   (floor 14.36ms)
+==========================================================================
+
+  this run is too short to be a result (11.8 min of trend window, 20 needed)
+  NOT overwriting soak-results.json - writing soak-smoke.json instead
+  wrote loadtest\soak-smoke.json
+

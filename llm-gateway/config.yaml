@@ -219,6 +219,34 @@ guardrails:
       provider: local
       enabled: false
       max_tokens: 24
+    # The encoder classifiers, chosen by measurement on 2026-12-29 and
+    # SWITCHED OFF. He picked the pair - "go ahead with the two" - after
+    # F-P53 scored six candidates and F-P55 showed NeuralTrust adding no
+    # cover to them while refusing one customer they do not.
+    #
+    # It stays off under rule 13, and not out of caution: nothing measured
+    # meets his gate. The best setting holds 87.0% of level 1 with 0.0% of
+    # ordinary customers refused, against a gate of more than 95% held.
+    #
+    # Enabling it makes classifiers/injection_service.py a HARD DEPENDENCY:
+    # fail_mode is closed, so an unreachable sidecar blocks traffic rather
+    # than waving it through. That is deliberate - this repository has
+    # already run a gateway for eight hours with its guards unloaded while
+    # every test passed - and loadtest/preflight.py is where it is checked.
+    - type: injection_classifier
+      enabled: false
+      url: ${MG_INJECTION_URL:-http://127.0.0.1:8003}
+      # His two. A model named here must be one the service reports as
+      # loaded, or the guard reports itself broken rather than quiet.
+      models: [horizon-base, wolf-small]
+      # 0.9 is the only setting measured that beat the shipping chain on
+      # both axes at once. At 0.5 the same pair holds 93.5% and refuses
+      # 6.7%, which is outside the +/-5% error budget.
+      threshold: 0.9
+      # any: either model blocks. all: both must agree, which collapsed
+      # recall to 39% on this corpus (F-P53).
+      rule: any
+      timeout_s: 2.0
     - type: safety_model
       provider: guard
       enabled: true

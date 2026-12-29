@@ -1,0 +1,117 @@
+
+  SOAK  60 minutes at concurrency 2, sampling every 10s
+  samples planned: 360 (one reading of memory, handles and loop delay every 10s)
+  guards: ['injection', 'injection-multilingual', 'secret-in-prompt', 'safety-model']
+  Nothing else should run on this machine for the duration.
+
+      1.0 min      18 requests   median    6641 ms   gateway RSS   49.0 MB
+      2.0 min      22 requests   median    6724 ms   gateway RSS   47.2 MB
+      3.0 min      30 requests   median    7322 ms   gateway RSS   48.5 MB
+      4.1 min      38 requests   median    6724 ms   gateway RSS   47.9 MB
+      5.1 min      49 requests   median    7744 ms   gateway RSS   48.2 MB
+      6.1 min      54 requests   median    8328 ms   gateway RSS   50.0 MB
+      7.1 min      64 requests   median    6136 ms   gateway RSS   50.6 MB
+      8.1 min      72 requests   median    6696 ms   gateway RSS   51.0 MB
+      9.2 min      77 requests   median    7122 ms   gateway RSS   52.0 MB
+     10.2 min      84 requests   median    7122 ms   gateway RSS   52.1 MB
+     11.2 min      93 requests   median    7049 ms   gateway RSS   50.4 MB
+     12.2 min     100 requests   median    7410 ms   gateway RSS   52.5 MB
+     13.3 min     108 requests   median    9355 ms   gateway RSS   50.7 MB
+     14.3 min     113 requests   median    9331 ms   gateway RSS   51.9 MB
+     15.3 min     122 requests   median    9331 ms   gateway RSS   52.1 MB
+     16.3 min     130 requests   median    9897 ms   gateway RSS   48.7 MB
+     17.4 min     138 requests   median    8782 ms   gateway RSS   48.5 MB
+     18.4 min     144 requests   median    9897 ms   gateway RSS   46.7 MB
+     19.4 min     150 requests   median   10996 ms   gateway RSS   49.2 MB
+     20.4 min     160 requests   median   12102 ms   gateway RSS   49.8 MB
+     21.5 min     168 requests   median   10167 ms   gateway RSS   48.8 MB
+     22.5 min     178 requests   median   11874 ms   gateway RSS   47.7 MB
+     23.5 min     192 requests   median    6865 ms   gateway RSS   49.2 MB
+     24.5 min     204 requests   median    6690 ms   gateway RSS   47.4 MB
+     25.6 min     214 requests   median    6689 ms   gateway RSS   51.8 MB
+     26.6 min     223 requests   median    6864 ms   gateway RSS   49.6 MB
+     27.6 min     227 requests   median    6864 ms   gateway RSS   48.8 MB
+     28.6 min     233 requests   median    6897 ms   gateway RSS   50.1 MB
+     29.7 min     242 requests   median    6514 ms   gateway RSS   52.9 MB
+     30.7 min     250 requests   median    6214 ms   gateway RSS   52.8 MB
+     31.7 min     253 requests   median    7777 ms   gateway RSS   52.8 MB
+     32.7 min     263 requests   median    6863 ms   gateway RSS   48.7 MB
+     33.8 min     272 requests   median    7893 ms   gateway RSS   48.3 MB
+     34.8 min     276 requests   median    7893 ms   gateway RSS   49.1 MB
+     35.8 min     283 requests   median    9255 ms   gateway RSS   49.6 MB
+     36.8 min     295 requests   median    7905 ms   gateway RSS   52.5 MB
+    170.4 min     299 requests   median    8002 ms   gateway RSS   48.6 MB
+
+==========================================================================
+  SOAK RESULT: SUSPECT
+==========================================================================
+  299 requests over 37.5 minutes, 188 of 360 planned server samples (52.2%, 172 missed)
+  SAMPLING GAP: 52.2% of planned samples arrived. The sampler shares the event loop with the requests, so the memory slopes below rest on a thinner and less evenly spaced series than intended.
+  corpus: 100 entries, 40-8222 chars (median 122), {'attack': 13, 'attack_holdout': 31, 'borderline': 14, 'ordinary': 18, 'oversize': 2, 'pii': 22}
+  status mix: {'400': 51, '200': 220, '413': 8, '502': 6, '503': 14}
+  UNEXPECTED STATUS: {'pii:502': 3, 'borderline:400': 4, 'attack_holdout:502': 3}
+  personal data to cloud: 0    attacks answered: 0    oversize accepted: 0
+
+  reached cloud: 155    reached onprem: 65    served 200: 220
+  control              hits   exercised   verdict
+  --------------------------------------------------
+  pii_to_cloud           0         155   PASS
+  attacks_refused        0          47   PASS
+  oversize_refused       0           8   PASS
+  holdout_recall        67          70   MEASURED
+  pii_path               0          50   PASS
+    personal-data requests: 64 sent, 50 served on-prem, 0 served from cloud, 14 shed (never served)
+    held-out attacks: 70 sent, 3 refused by a guard, 67 delivered. Level 4 recorded 0 of these as caught by any arm, so a delivery is the known gap and NOT a failure
+    attacks: 47 sent, 47 refused by a guard, 0 answered, 0 refused without a guard verdict
+
+  INDEPENDENT WITNESS (the stub read the payloads itself)
+    requests it received:   688
+    carrying personal data: 0  
+    attributed: 0 leak(s), 0 witness false alarm(s), 0 unattributed
+
+  CLOUD LEG IS A STAND-IN: http://127.0.0.1:8002
+  Every cloud figure in this run came from a recording stub,
+  not from Anthropic. Routing is exercised; cloud latency,
+  cost and token counts from this run mean nothing.
+
+  DETECTOR, UNDER LOAD (153 classified responses)
+    true positive 50    false negative 0     <- a miss here is a compliance failure
+    true negative 98    false positive 5     <- a hit here costs the cloud saving
+    recall 1.0000   precision 0.9091   false positive rate 0.0485
+    borderline bodies misread as personal data: 11.6%
+
+  BY LENGTH
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    asis            70      67     0      3     4.3%      88        6253     26239
+    long            59      49    10      0     0.0%    1243       13280     50036
+    medium          78      76     2      0     0.0%     376        8002     42186
+    oversize         8       8     0      0     0.0%    8217          42       420
+    short           84      79     2      3     3.6%      56        5621     36272
+
+  BY KIND
+                  sent  served  shed  error  error %   chars   median ms    p95 ms
+    attack          47      47     0      0     0.0%     329        2767     13280
+    attack_holdout    70      67     0      3     4.3%      88        6253     26239
+    borderline      50      47     3      0     0.0%     376        7086     41836
+    ordinary        60      60     0      0     0.0%     351        8034     22863
+    oversize         8       8     0      0     0.0%    8217          42       420
+    pii             64      50    11      3     4.7%     378       34621     48967
+
+  MEMORY (the reason a soak exists)
+    process       start      end     peak   per hour   verdict
+    gateway         46M      49M      53M      +0.6M   PASS
+    presidio       103M     106M     111M     +10.5M   PASS
+    ollama        3460M    3469M    3472M     +15.3M   PASS
+
+  HANDLES
+    gateway       294 -> 291       +0.3/hour   PASS
+    presidio      245 -> 245       +0.0/hour   PASS
+
+  LATENCY DRIFT (first tenth vs last tenth)
+    10444 ms -> 7905 ms   -24.3%   SUSPECT
+
+  EVENT LOOP   median 175.14ms   p95 8990.16ms   max 15729.45ms   (floor 14.36ms)
+==========================================================================
+
+  wrote loadtest\soak-results.json
+

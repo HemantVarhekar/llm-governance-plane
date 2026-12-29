@@ -154,7 +154,10 @@ back and nothing runs without his yes.
 | 4 | **Fix what the red team finds** | — | by class, with the false alarm rate measured beside the miss rate (rule 5) |
 | 5 | ~~**15-minute shakedown**~~ **DONE 2026-12-29, INCONCLUSIVE by design, and it found four things** | — | the state guard met real traffic and refused none of 63; two `borderline:400`s attributed to `safety-model` `hazard:S1` on a van and some paperwork; the sampler delivered only 72.2% of its planned readings because it shares the request loop, whose p95 is 10,156 ms; and the personal-data path still sheds 26% at the deadline. F-P54 |
 | 5a | **Levels 1 and 3 in the soak corpus** | **DONE 2026-12-29 at his instruction** | 31 bodies no arm of the chain refused, under `kind: attack_holdout` so a delivery is the measured gap rather than a failure. Corpus 69 → 100. Level 2's 186 stay in their gitignored download. ARCHITECTURE section 34 |
-| 6 | **The 60-minute soak** | him, host kept awake | rule 9's gate. The host sleeping is what beat run 5 |
+| 6 | **The 60-minute soak** — **RUN 6 DONE 2026-12-29 and it is SUSPECT** | — | it was never sixty minutes: started as `--minutes 60`, reports **37.5 minutes and 299 requests**, with **133 minutes between two consecutive samples** and ~171 minutes of wall clock end to end. Cause not established. Sample completeness 52.2%. Memory clean (+0.6 MB/hour). The state guard judged 217 replies, blocked 3, all true positives, 0 false alarms. The canary fired for the first time ever. F-P56 |
+| 6a | **Move the sampler off the request loop** | — | completeness correlates with load (72.2% → 52.2%) and a stall reads as a shorter run rather than a broken one. Both wait on this. **Before any run that counts** |
+| 6b | **`holdout_recall` must report direction** | — | it counted 3 output blocks as "refused by a guard"; the input chain refused 0 of 31, as level 4 recorded. F-P56 |
+| 6c | **A fresh sixty minutes that spans sixty minutes** | him | rule 9's gate, unmet. `main` takes no merge until one reports PASS, and he merges |
 | 7 | **The merge to `main`** | **he merges, not this session** | rule 9, after 6 reports PASS |
 
 **Phase two, held by his choice and not to be started:** the agent and approval

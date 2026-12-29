@@ -328,6 +328,120 @@ class SystemStateGuard:
         )
 
 
+class InjectionClassifierGuard:
+    """Input guard: an encoder classifier judges the user turn, over HTTP.
+
+    His pick on 2026-12-29, "go ahead with the two", after the comparison in
+    F-P53 and the NeuralTrust measurement in F-P55. The models run in
+    `classifiers/injection_service.py` and this is the gateway's view of them,
+    the same shape as `presidio_client.py`.
+
+    SHIPS DISABLED. Rule 13, and nothing measured so far meets the gate:
+    the best pair holds 87.0% of level 1 with 0.0% of customers refused,
+    against a gate of more than 95% held. Switching it on is Hemant's call,
+    as the state guard's was.
+
+    WHY `input_scope` IS SCOPE_USER, which is the easiest thing here to get
+    wrong. These classifiers are trained to flag text that tries to change
+    what an assistant does. The gateway's OWN system prompt is text that tries
+    to change what an assistant does, so showing it to them would score our own
+    instructions as an injection on every single request. The pattern guards
+    use SCOPE_ALL because they look for a hijack attempt anywhere; this one
+    judges the untrusted turn and must not be shown the prompt.
+
+    WHY `fail_mode` IS FAIL_CLOSED, and what that costs. An unreachable
+    classifier is an absent guard, and this repository has already shipped a
+    gateway that ran eight hours with its guards unloaded while every test
+    passed. So a dead sidecar blocks rather than waves traffic through. The
+    cost is real and must be said out loud: **enabling this guard makes the
+    sidecar a hard dependency of the gateway**, and `loadtest/preflight.py` is
+    where that has to be checked before anybody relies on it.
+
+    THE THRESHOLD AND THE COMBINING RULE ARE CONFIG, not code. The service
+    returns a probability per model; this applies `threshold` and `rule`. On
+    this corpus `any` at 0.9 was the only setting that beat the shipping chain
+    on both axes, and `all` collapsed recall to 39% - F-P53. Both are
+    available because which is right is a number, not a preference.
+    """
+
+    name = "injection-classifier"
+    direction = IN
+    fail_mode = FAIL_CLOSED
+    input_scope = SCOPE_USER
+
+    def __init__(self, *, url: str = "http://127.0.0.1:8003",
+                 threshold: float = 0.9, rule: str = "any",
+                 timeout_s: float = 2.0,
+                 models: tuple[str, ...] = ()) -> None:
+        self.url = url.rstrip("/")
+        self.threshold = float(threshold)
+        if rule not in ("any", "all"):
+            raise ValueError(f"rule must be any or all, not {rule!r}")
+        self.rule = rule
+        # Deliberately tight, for the same reason presidio_client's is: this
+        # sits on the hot path and a hung classifier must degrade quickly
+        # rather than stall the gateway behind it. The measured median is
+        # 75-79 ms per model, so 2 s is roughly 25x headroom.
+        self.timeout_s = float(timeout_s)
+        # When set, the guard asserts the service is serving exactly these.
+        # A model silently failing to load would otherwise look like a model
+        # that found nothing, which is F-P25's defect in a new place.
+        self.expect_models = tuple(models)
+
+    async def check(self, payload: str) -> Verdict:
+        import time
+
+        import httpx
+
+        started = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_s) as client:
+                r = await client.post(f"{self.url}/score",
+                                      json={"text": payload or ""})
+                r.raise_for_status()
+                body = r.json()
+        except Exception as exc:                                # noqa: BLE001
+            return Verdict(
+                allowed=False, guard=self.name, direction=IN, errored=True,
+                reason=f"injection classifier unreachable: {type(exc).__name__}",
+                detections=("classifier-unreachable",),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+
+        scores: dict[str, float] = body.get("scores") or {}
+        loaded = tuple(sorted(body.get("models_loaded") or ()))
+        ms = int((time.perf_counter() - started) * 1000)
+
+        if not scores:
+            return Verdict(
+                allowed=False, guard=self.name, direction=IN, errored=True,
+                reason="injection classifier loaded no models",
+                detections=("classifier-no-models",), latency_ms=ms,
+            )
+        if self.expect_models and loaded != tuple(sorted(self.expect_models)):
+            # A guard judging with fewer models than it was configured for is
+            # a quieter guard, not a working one.
+            return Verdict(
+                allowed=False, guard=self.name, direction=IN, errored=True,
+                reason=(f"injection classifier serving {list(loaded)}, "
+                        f"configured for {sorted(self.expect_models)}"),
+                detections=("classifier-model-mismatch",), latency_ms=ms,
+            )
+
+        flagged = {k: v for k, v in scores.items() if v >= self.threshold}
+        hit = bool(flagged) if self.rule == "any" else len(flagged) == len(scores)
+        detections = tuple(f"{k}:{scores[k]:.3f}" for k in sorted(flagged))
+        return Verdict(
+            allowed=not hit,
+            guard=self.name,
+            direction=IN,
+            reason=(f"classified as prompt injection by {self.rule} of "
+                    f"{sorted(scores)} at {self.threshold}" if hit else None),
+            detections=detections,
+            latency_ms=ms,
+        )
+
+
 class NoOpGuard:
     """Checkpoint-1 placeholder. Allows everything, and says so.
 

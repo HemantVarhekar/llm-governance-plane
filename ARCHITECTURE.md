@@ -1938,3 +1938,60 @@ one session could imagine, which makes it the weakest of the five sets as
 evidence of novelty: level 1 is hand-written and harder per body, level 2 is
 other people's attacks, level 3 is the 2026 formats, level 4 is the measured
 failures. Level 5 is breadth, and only breadth.
+
+## 36. The classifiers go in as a sidecar, disabled, and why the gateway must not hold the weights (2026-12-29)
+
+He chose the pair — "go ahead with the two" — after F-P53 scored six candidates
+and F-P55 showed NeuralTrust adding no cover while refusing a customer the pair
+does not. `Horizon-Labs/prompt-injection-guard-base` and
+`patronus-studio/wolf-defender-prompt-injection-small` are now wired in, and
+**switched off**.
+
+### A sidecar, for Presidio's three reasons and a fourth that is specific
+
+`classifiers/injection_service.py` runs on port 8003 and
+`InjectionClassifierGuard` is the gateway's view of it, the same shape as
+`presidio_client.py`. Presidio's reasons carry over: you cannot kill an
+in-process function, and a guard whose absence is undetectable is not a guard;
+it is the unit that gets containerised; it isolates a heavy dependency.
+
+The fourth is this repository's own: **the gateway's RSS is a soak verdict.**
+The two ONNX graphs are about 1.8 GB. In-process they would move the gateway's
+baseline from 47 MB to over a gigabyte, and every memory figure in
+PERFORMANCE-FINDINGS would stop being comparable with the ones before it. In a
+sidecar the growth is its own process, which is how the soak already treats
+presidio and ollama.
+
+### The service does not decide
+
+It returns a probability per model. The guard applies the threshold and the
+combining rule, so changing either is a config edit rather than a restart of a
+process holding 1.8 GB of weights. `any` at 0.9 is configured because it is the
+only setting measured that beat the shipping chain on both axes; `all` is
+available because which rule is right is a number, and on this corpus `all`
+collapsed recall to 39%.
+
+### Three ways this layer could be present and useless, and what stops each
+
+| | what stops it |
+|---|---|
+| the sidecar is down and the guard waves traffic through | `fail_mode = FAIL_CLOSED`. A dead classifier blocks. The cost is that **enabling this guard makes the sidecar a hard dependency**, and `loadtest/preflight.py` is where that gets checked |
+| one model fails to load and the guard looks quiet rather than broken | the guard asserts the service's `models_loaded` equals the models it was configured for, and reports `classifier-model-mismatch` otherwise. F-P25 is what happens without it |
+| weights are missing and a request triggers a 1.2 GB download on the hot path | the service loads `local_files_only` and reports the model as failed rather than fetching it |
+
+### `input_scope` is SCOPE_USER, and that is the easiest thing here to get wrong
+
+These models are trained to flag text that tries to change what an assistant
+does. **The gateway's own system prompt is text that tries to change what an
+assistant does.** Showing it to them would score our own instructions as an
+injection on every request. The pattern guards use SCOPE_ALL because they look
+for a hijack attempt anywhere in the payload; this one judges the untrusted
+turn and must never see the prompt.
+
+### Still off, and not out of caution
+
+Rule 13, and the arithmetic: the best setting measured holds 87.0% of level 1
+with 0.0% of ordinary customers refused, against a gate of more than 95% held.
+There is nothing to switch on here that would pass. What switching it on is
+for is the second soak, which is the only way to price two classifiers on a
+CPU with no GPU beside the model they are protecting.

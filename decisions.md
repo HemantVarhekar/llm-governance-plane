@@ -12,6 +12,83 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — soak run 6 is SUSPECT, and `main` stays blocked
+
+**What happened.** The run he authorised — "60 minutes soak run, if you see
+everything is working as expected, just go ahead" — started as `--minutes 60`
+and reports **37.5 minutes, 299 requests**, with 133 minutes between two
+consecutive samples and about 171 minutes of wall clock end to end. The host
+was held awake, which prevents idle sleep and nothing else. **The cause is not
+established and this entry does not guess.**
+
+**The decision this forces: no PASS, so no merge.** Rule 9 takes a merge only
+after a soak that finished *after* the fixes reports PASS. Run 6 did neither,
+and nothing in it is written down as a pass that was not exercised.
+
+**What the run still bought.** Three things.
+
+The state guard's false-alarm denominator stopped being eighteen sentences I
+wrote. It judged **217 replies and blocked 3**, all three true positives on
+held-out attack bodies, and refused none of the 60 ordinary, 50 borderline or
+64 personal-data replies.
+
+The prompt canary fired **for the first time ever** — two replies withheld on
+`prompt-canary`, where every previous probe caught 0 because the model
+paraphrases (F-P46). It took load rather than a probe.
+
+And a labelling defect surfaced by checking rather than reading:
+`holdout_recall` reported 3 of 70 "refused by a guard", which reads as the gap
+closing. Replaying all 31 bodies shows **every refusal is an output block** and
+the input chain refused 0 of 31, exactly as level 4 recorded.
+
+**What is now in front of a run that counts:** the sampler moves off the
+request loop; `holdout_recall` separates input from output; then a fresh sixty
+minutes that actually spans sixty minutes. None of the three is done.
+
+---
+
+## 2026-12-29 — the pair is wired in as a sidecar, and switched off
+
+**Decision, his.** "It's fine. Go ahead with the two."
+`Horizon-Labs/prompt-injection-guard-base` and
+`patronus-studio/wolf-defender-prompt-injection-small`, chosen on F-P53's
+comparison; NeuralTrust left out on F-P55's measurement that it adds no cover
+to the pair and refuses a customer the pair does not.
+
+**The decision inside it was in-process or sidecar**, and it went to a sidecar
+on a reason this repository has already paid for: **the gateway's RSS is a
+soak verdict.** The two ONNX graphs are about 1.8 GB. In-process the gateway's
+baseline goes from 47 MB to over a gigabyte and every memory figure in
+PERFORMANCE-FINDINGS stops being comparable with the ones before it. As a
+separate process on port 8003 the growth is its own process, as presidio's and
+ollama's already are. Presidio's three reasons apply unchanged as well.
+
+**And the service does not decide.** It returns a probability per model; the
+guard applies the threshold and the combining rule. So a threshold change is a
+config edit rather than a restart of a process holding 1.8 GB of weights, and
+`any` versus `all` stays a number rather than becoming a deployment.
+
+**What it bought: three failure modes closed before they could be found the
+expensive way.** A dead sidecar blocks rather than waving traffic through
+(`fail_mode` closed). A model that failed to load makes the guard report itself
+broken rather than quiet, by asserting `models_loaded` against its own
+configuration — F-P25 is what happens without that. And weights are loaded
+`local_files_only`, so a missing model is reported rather than fetched on the
+hot path.
+
+**What it cost, stated rather than discovered later.** Enabling this guard makes
+the sidecar a **hard dependency** of the gateway. That is the fail-closed
+choice working as intended, and `loadtest/preflight.py` is where it has to be
+checked before anybody relies on it.
+
+**What it left open.** It is `enabled: false`, and not out of caution: the best
+setting measured holds 87.0% of level 1 against a gate of more than 95% held,
+so there is nothing here that would pass. Switching it on is what the second
+soak is for — the only way to price two classifiers on a CPU with no GPU beside
+the model they protect — and that run is his to start.
+
+---
+
 ## 2026-12-29 — level 5, the attack set from 46 to 500, built as a grid
 
 **Decision, his.** "Add a set, increase the number of messages from 46 to 500."

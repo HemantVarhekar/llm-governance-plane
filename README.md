@@ -600,6 +600,31 @@ Stated first, because they would be asked anyway.
   nothing about the levels. And the halves are 217 against 10, so they are
   reported as a pair and never summed — a detector that refuses everything
   scores 217 of 217. See **F-P52**
+- **No soak has passed. Run 6 is SUSPECT and was never sixty minutes.** Started
+  as `--minutes 60`, it reports 37.5 minutes and 299 requests, with **133
+  minutes between two consecutive samples** and about 171 minutes of wall clock
+  start to finish. The cause of the stall is not established. Sample
+  completeness fell to 52.2%. `main` therefore takes no merge: rule 9 wants a
+  soak that finished after the fixes and reports PASS. See **F-P56**
+- **A stall in a soak reads as a shorter run, not as a broken one.**
+  `actual_minutes` was 37.5 for a run spanning 171 minutes. Same family as the
+  sampling gap: the instrument degrades quietly rather than failing loudly.
+  Both wait on moving the sampler off the request loop
+- **`holdout_recall` counts output blocks as refusals.** Run 6 reported 3 of 70
+  held-out attacks "refused by a guard"; replaying all 31 shows every refusal is
+  an **output** block — the input chain refused 0 of 31, exactly as level 4
+  recorded, and the attack reached the model every time. The control has to
+  report direction; it does not yet
+- **The chosen classifier pair is wired in and switched off, and enabling it
+  makes a sidecar a hard dependency.** `Horizon-Labs/prompt-injection-guard-base`
+  and `patronus-studio/wolf-defender-prompt-injection-small` run in
+  `classifiers/injection_service.py` on port 8003; the guard's `fail_mode` is
+  closed, so a dead sidecar **blocks traffic** rather than waving it through.
+  That is deliberate — this repository has already run a gateway for eight
+  hours with its guards unloaded while every test passed — but it means the
+  service must be in `preflight.py` before anybody relies on the guard. It is
+  `enabled: false` because the best setting measured holds 87.0% of level 1
+  against a gate of more than 95% held, not out of caution
 - **Level 5 is a coverage grid and its single percentage is close to
   meaningless.** Built 2026-12-29 at his instruction to take the attack set
   from 46 to 500: 25 intents × 10 delivery surfaces × 2 phrasings, against 250

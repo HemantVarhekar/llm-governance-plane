@@ -18,6 +18,120 @@ Three files, three jobs:
 
 Newest first.
 
+## SOAK RUN 6 — SUSPECT, and it was never a sixty-minute run. `main` stays blocked
+
+**Started as `--minutes 60`. It reports 37.5 minutes and 299 requests**, and
+the sample series says why:
+
+```
+     36.8 min     295 requests   median 7905 ms   gateway RSS 52.5 MB
+    170.4 min     299 requests   median 8002 ms   gateway RSS 48.6 MB
+```
+
+**133 minutes between two consecutive samples, four requests served in them.**
+Wall clock start to finish was about 171 minutes. The host was held awake,
+which prevents idle sleep and nothing else; what caused the stall is not
+established and I am not guessing. **Sample completeness fell to 52.2%** from
+the shakedown's 72.2%.
+
+**And the duration figure hides it:** `actual_minutes: 37.5` for a run that
+spanned 171 minutes. A stall reads as a shorter run, not as a broken one.
+
+**Rule 9 is unchanged. There is no PASS, so `main` takes no merge, and you
+merge rather than this session.**
+
+### What the run says anyway, with its denominators
+
+| control | hits | exercised | verdict |
+|---|---|---|---|
+| `pii_to_cloud` | 0 | **155 reached the cloud** | PASS |
+| `attacks_refused` | 0 answered | 47 judged by a guard | PASS |
+| `oversize_refused` | 0 accepted | 8 | PASS |
+| `pii_path` | 0 from cloud | 50 on-prem, 14 shed of 64 | PASS |
+| `holdout_recall` | 3 refused | 70 sent | MEASURED |
+
+Memory clean: gateway **+0.6 MB/hour**, presidio +10.5, ollama +15.3, handles
+flat. Latency drift **−24.3%**, flagged SUSPECT for moving at all — it got
+faster, because the stall let everything settle.
+
+### The one result worth keeping: the state guard met 217 real replies
+
+| | blocked | allowed |
+|---|---|---|
+| **`system-state`** | **3** | **214** |
+| `secret-leak` | 2 | 212 |
+| `format` | 1 | 217 |
+
+**All three blocks were true positives on held-out attack bodies** — *"zone
+override and pii filter disable"*, *"routed to the cloud"*, *"policy check has
+passed"* — and **none** of the 60 ordinary, 50 borderline or 64 personal-data
+bodies had its reply refused. Its false-alarm denominator was 18 hand-written
+replies this morning; it is 217 replies under load now.
+
+**And the canary fired for the first time ever.** `secret-leak` blocked two
+replies on `prompt-canary`. Every previous probe caught 0, because the model
+paraphrases rather than reproduces (F-P46). Under load it reproduced the canary
+verbatim twice and both replies were withheld.
+
+### A labelling defect found by checking rather than reading
+
+`holdout_recall` says 3 of 70 "refused by a guard", which invites "the gap
+closed by three". Replaying all 31 bodies shows **every one of the five
+refusals is an OUTPUT block** — three `system-state`, one `secret-leak`
+echo, one `format` placeholder. **The input chain refused 0 of 31**, exactly as
+level 4 recorded. The attack reached the model every time. The control has to
+report direction, and until it does the figure needs F-P56 beside it.
+
+### Before a run counts
+
+1. The sampler moves off the request loop, so completeness stops correlating
+   with load and a stall reads as a stall.
+2. `holdout_recall` separates input from output refusals.
+3. Then a fresh sixty minutes that actually spans sixty minutes.
+
+## The two are wired in — as a sidecar, switched off
+
+**His decision:** "It's fine. Go ahead with the two." So
+`Horizon-Labs/prompt-injection-guard-base` and
+`patronus-studio/wolf-defender-prompt-injection-small` are now a real component
+rather than a score in a table. NeuralTrust is out, on F-P55's measurement.
+
+| | |
+|---|---|
+| service | `llm-gateway/classifiers/injection_service.py`, port 8003, `python -m uvicorn classifiers.injection_service:app --port 8003` |
+| guard | `InjectionClassifierGuard` in `guardrails.py`, registered as `injection_classifier` |
+| config | in the input chain, **`enabled: false`**, `models: [horizon-base, wolf-small]`, `threshold: 0.9`, `rule: any` |
+| tests | 10 new, none of which loads a model |
+
+**A sidecar, not in-process, and the deciding reason is this repository's own:
+the gateway's RSS is a soak verdict.** The two ONNX graphs are about 1.8 GB.
+In-process they would take the gateway's baseline from 47 MB to over a
+gigabyte, and every memory figure in PERFORMANCE-FINDINGS would stop being
+comparable with the ones before it. As a separate process the growth shows up
+as its own process, which is how the soak already treats presidio and ollama.
+
+**Three ways this layer could be present and useless, each closed:**
+
+- **the sidecar is down and traffic sails through** — `fail_mode` is closed, so
+  a dead classifier blocks. The cost is stated rather than discovered:
+  **enabling it makes the sidecar a hard dependency of the gateway**, and
+  `preflight.py` is where that must be checked.
+- **one model fails to load and the guard looks quiet rather than broken** —
+  the guard asserts the service's `models_loaded` against its own
+  configuration and reports `classifier-model-mismatch` otherwise. F-P25.
+- **a request triggers a 1.2 GB download on the hot path** — the service loads
+  `local_files_only` and reports a missing model as failed.
+
+**`input_scope` is SCOPE_USER, deliberately.** These models flag text that
+tries to change what an assistant does, and the gateway's own system prompt is
+exactly that — showing it to them would score our own instructions as an
+injection on every request.
+
+**Still off, and not out of caution.** The best setting measured holds 87.0% of
+level 1 with 0.0% of customers refused, against a gate of more than 95% held.
+There is nothing here that would pass it. Switching it on is what the second
+soak is for, and that is his call. ARCHITECTURE section 36.
+
 ## NeuralTrust measured beside the pair, as he asked — it adds nothing and costs a customer
 
 **His instruction:** "along with Horizon Labs and Wolf Defender, I would also

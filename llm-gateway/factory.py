@@ -396,6 +396,25 @@ def _build_system_state(cfg: ProviderConfig, providers: Any = None) -> Any:
     )
 
 
+def _build_injection_classifier(cfg: ProviderConfig, providers: Any = None) -> Any:
+    """The encoder classifiers, over HTTP to classifiers/injection_service.py.
+
+    `models` is asserted by the guard against what the service says it loaded,
+    so a model that silently failed to load reads as a broken guard rather
+    than as a guard that found nothing. F-P25 is what happens otherwise.
+    """
+    from guardrails import InjectionClassifierGuard
+
+    models = cfg.get("models") or ()
+    return InjectionClassifierGuard(
+        url=cfg.get("url", "http://127.0.0.1:8003"),
+        threshold=float(cfg.get("threshold", 0.9)),
+        rule=str(cfg.get("rule", "any")),
+        timeout_s=float(cfg.get("timeout_s", 2.0)),
+        models=tuple(str(m) for m in models),
+    )
+
+
 def _build_noop(cfg: ProviderConfig, providers: Any = None) -> Any:
     from guardrails import IN, NoOpGuard
 
@@ -410,6 +429,7 @@ _GUARD_BUILDERS.update({
     "injection_maker_checker": _build_maker_checker,
     "format": _build_format,
     "system_state": _build_system_state,
+    "injection_classifier": _build_injection_classifier,
     "noop": _build_noop,
 })
 
