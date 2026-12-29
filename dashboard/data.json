@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T18:48:06+00:00",
+  "generated_at": "2026-12-29T19:53:15+00:00",
   "business": {
     "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
@@ -939,17 +939,17 @@
     "rerun": "curl /ledger",
     "by_zone": {
       "cloud": {
-        "calls": 2004,
-        "tokens": 590122,
-        "cost_usd": 1.754595
+        "calls": 2186,
+        "tokens": 626803,
+        "cost_usd": 1.864638
       },
       "onprem": {
-        "calls": 1391,
-        "tokens": 273421,
+        "calls": 1513,
+        "tokens": 305009,
         "cost_usd": 0.0
       },
       "refused": {
-        "calls": 5280,
+        "calls": 5486,
         "tokens": 0,
         "cost_usd": 0.0
       }

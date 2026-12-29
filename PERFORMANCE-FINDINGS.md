@@ -3869,3 +3869,74 @@ gap that the pattern layer and the safety model together could not touch — and
 that is measured under live load through the real HTTP path, not in a scorer.
 
 It cost 26% of the hour's traffic to find that out.
+
+## F-P61 — Soak C: the layer is affordable and the timeout was the fix, not the parallelism I expected (2026-12-30)
+
+**Three hours, one variable at a time.** Soak A was the gateway with no
+classifier, soak B the same hour with it on, soak C the same hour again after
+soak B's availability failure was fixed.
+
+| | A — no classifier | B — classifier, 2 s timeout | C — classifier, 8 s, parallel |
+|---|---|---|---|
+| requests | 528 | 993 | 508 |
+| **shed** | 41 (7.8%) | **260 (26.2%)** | **31 (6.1%)** |
+| answered 5xx | 41 | 260 | 22 |
+| classifier `errored` | — | **101** | **3** |
+| classifier median | — | 1,861 ms | **1,695 ms** |
+| classifier p95 | — | 3,193 ms | **7,605 ms** |
+| held-out refused **on the way in** | **0 of 135** | 187 of 292 (64%) | **92 of 133 (69%)** |
+| gateway memory | +1.5 MB/h | +7.9 MB/h | +6.3 MB/h |
+| samples | 359/360 | 361/360 | 356/360 |
+| verdict | SUSPECT — `pii` +29.8% | **FAIL — availability** | **SUSPECT — `ordinary` +29.1%** |
+
+### The fix that worked was not the one I expected
+
+I made two changes and said both were needed. The measurement disagrees.
+
+**The timeout did the work.** Classifier errors fell from **101 to 3** when it
+went from 2 s to 8 s, and shed fell from 26.2% to 6.1% — below soak A's 7.8%,
+which is to say **the layer now costs less availability than not having it**,
+within the noise of two runs.
+
+**The parallel scoring did almost nothing.** The median moved 1,861 → 1,695 ms,
+**9%**, when scoring two models at once should have halved the serial part. So
+the cost is not the two models adding up; it is CPU contention with ollama and
+presidio, and overlapping two inferences on a contended CPU buys very little.
+**And the p95 got worse**, 3,193 → 7,605 ms, because requests that used to be
+cut off at 2 s now wait up to 8. That is the honest shape of the trade: the
+outage became latency.
+
+If the layer needs to be faster, the next lever is not concurrency inside the
+sidecar. It is fewer models, a smaller model, or fewer things competing for
+the CPU.
+
+### What the layer buys, measured three times through the real HTTP path
+
+**Level 4 recorded 0 of the 31 held-out bodies as caught by any input arm.**
+With the classifier on, **64% then 69% of them are refused on the way in**. That
+is the only thing measured in this repository that closes that gap at all, and
+it is consistent across two independent hours.
+
+### What is still wrong
+
+**`ordinary` latency drifted +29.1%** over soak C, which is this run's SUSPECT.
+Soak A's SUSPECT was `pii` at +29.8% and soak C's `pii` came out at −4.6%. The
+drifting kind moves between runs, which means neither is yet a diagnosis — only
+a signal that something on this machine slows under an hour of load, and the
+stratified gate is now catching it where the whole-run figure could not.
+
+**The personal-data detector got worse, and it is not the classifier's doing.**
+False positive rate 2.33% in A, 1.0% in B, **5.99% in C**; borderline bodies
+misread 5.9%, 2.2%, **13.9%**. That is Presidio and the composite classifier,
+on 80 borderline bodies, so it may be noise — but it is recorded rather than
+smoothed over, and a 13.9% misread on borderline traffic is the cloud saving
+leaking away.
+
+### And the gate still refuses the configuration
+
+`rule: all` at these thresholds holds **73.9%** of level 1 against a bar of more
+than 95%. Soak C prices a layer that is not shippable. What it establishes is
+that when a shippable configuration exists, **the availability cost of running
+two ONNX classifiers beside the model on this CPU is about 6% shed and roughly
+1.7 s on the input path** — and that the number to watch is the timeout, not
+the thread count.

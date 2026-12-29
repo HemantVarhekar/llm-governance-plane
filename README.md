@@ -610,6 +610,21 @@ Stated first, because they would be asked anyway.
 - **The nearest any configuration comes to the gate is 95.0% on level 5, and
   the gate is *more than* 95%.** 475 of 500, failing by one body — a margin
   inside the noise of a templated grid, not a near miss to celebrate
+- **A soak could report PASS while refusing a quarter of its traffic.** Soak B,
+  2026-12-30: 260 of 993 requests never served, and the gate called it PASS
+  because it looked only at memory, handles and drift — and a shed request has
+  no latency, so shedding made those figures look *better*. `availability` is
+  now a verdict (10% shed SUSPECT, 25% FAIL) and soak B re-judges as FAIL. See
+  **F-P60**
+- **The classifier layer costs about 6% shed and ~1.7 s on the input path, and
+  the timeout is what makes it survivable.** Soaks A/B/C, 2026-12-30: with a
+  2 s timeout against a 1,861 ms median, fail-closed refused 101 ordinary
+  requests and shed 26.2% of the hour; at 8 s it shed 6.1%, below the 7.8% of
+  the hour with no classifier at all. Scoring the two models concurrently moved
+  the median 9% and made the p95 worse (3,193 → 7,605 ms) — the cost is CPU
+  contention, not serial addition. See **F-P61**
+- **An idle probe of a classifier measures nothing about it under load.** 65–77
+  ms solo, 1,861 ms median in soak B. F-P38's defect in a new place
 - **The personal-data path slows 29.8% over an hour, and nothing explains it.**
   Soak A, 2026-12-29, the first hour measured with the drift gate stratified by
   kind: `pii` went 28,836 â 37,416 ms first decile to last while `ordinary`

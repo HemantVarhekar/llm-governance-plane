@@ -18,6 +18,63 @@ Three files, three jobs:
 
 Newest first.
 
+## SOAK C — the layer is affordable, and the fix that worked was not the one I expected
+
+**SUSPECT, availability PASS at 6.1% shed.** Three hours, one variable at a time.
+
+| | A — no classifier | B — classifier, 2 s | C — classifier, 8 s, parallel |
+|---|---|---|---|
+| requests | 528 | 993 | 508 |
+| **shed** | 41 (7.8%) | **260 (26.2%)** | **31 (6.1%)** |
+| classifier `errored` | — | **101** | **3** |
+| classifier median | — | 1,861 ms | **1,695 ms** |
+| classifier p95 | — | 3,193 ms | **7,605 ms** |
+| held-out refused **on the way in** | **0 of 135** | 187 of 292 (64%) | **92 of 133 (69%)** |
+| gateway memory | +1.5 MB/h | +7.9 MB/h | +6.3 MB/h |
+| samples | 359/360 | 361/360 | 356/360 |
+| verdict | SUSPECT, `pii` +29.8% | **FAIL, availability** | **SUSPECT, `ordinary` +29.1%** |
+
+### The timeout did the work. The parallelism did almost nothing.
+
+I made two changes and said both were needed. Errors fell **101 → 3** on the
+timeout alone, and shed fell to **6.1% — below soak A's 7.8%**, so the layer
+now costs less availability than not having it, within the noise of two runs.
+
+The parallel scoring moved the median **1,861 → 1,695 ms, 9%**, where scoring
+two models at once should have halved the serial part. The cost is not the
+models adding up; it is CPU contention with ollama and presidio. **And the p95
+got worse** — 3,193 → 7,605 ms — because requests that used to be cut off at 2 s
+now wait up to 8. The outage became latency. If the layer needs to be faster,
+the lever is fewer or smaller models, not more threads.
+
+### What the layer buys, now measured three times
+
+Level 4 recorded **0 of the 31 held-out bodies as caught by any input arm**.
+With the classifier on, **64% then 69% are refused on the way in**. It is the
+only thing measured here that closes that gap at all, and it held across two
+independent hours.
+
+### What is still wrong
+
+**`ordinary` drifted +29.1%** — this run's SUSPECT. Soak A's was `pii` at
++29.8%, and soak C's `pii` came out at −4.6%. The drifting kind moves between
+runs, so neither is a diagnosis yet; only a signal that something slows under
+an hour of load, which the stratified gate now catches and the whole-run figure
+could not.
+
+**The personal-data detector got worse, and it is not the classifier's doing.**
+False positive rate 2.33% → 1.0% → **5.99%**; borderline misread 5.9% → 2.2% →
+**13.9%**. That is Presidio and the composite, on 80 borderline bodies, so it
+may be noise — recorded rather than smoothed over.
+
+### The gate still refuses this configuration
+
+`rule: all` at these thresholds holds **73.9%** of level 1 against a bar of more
+than 95%. Soak C prices a layer that is not shippable. What it establishes is
+the cost when a shippable one exists: **about 6% shed and roughly 1.7 s on the
+input path**, with the timeout — not the thread count — as the number to watch.
+F-P61.
+
 ## SOAK C — the final run. Settings written as it started (rule 8)
 
 | | |

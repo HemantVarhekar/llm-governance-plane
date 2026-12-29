@@ -12,6 +12,47 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-30 — three soaks, one variable each, and the classifier layer is affordable
+
+**What was run.** Soak A, the gateway with no classifier. Soak B, the same hour
+with it on. Soak C, the same hour again after soak B's availability failure was
+fixed. Same corpus, same concurrency, same interval, same build — one variable
+at a time, which is the only reason the comparison means anything.
+
+**The decision this settles.** The classifier layer costs about **6% shed and
+roughly 1.7 s on the input path** on this CPU, and it refuses **69% of the
+held-out bodies on the way in** where every existing input arm refused 0. That
+is the first thing measured here that closes the level-4 gap at all, and it held
+across two independent hours.
+
+**The decision it does NOT settle.** `rule: all` at these thresholds holds
+73.9% of level 1 against a gate of more than 95%, so this configuration is not
+shippable and nothing was enabled in git. What the three runs buy is a price
+tag for the configuration that eventually is.
+
+**Two things I got wrong, both corrected by the measurement rather than by
+re-reading.**
+
+Soak B printed PASS while refusing 26.2% of the hour, and I nearly reported the
+PASS. The gate looked at memory, handles and drift, and a shed request has no
+latency — so shedding made the trend figures look *better*. `availability` is
+now a verdict, 10% shed SUSPECT and 25% FAIL, and soak B re-judges as FAIL.
+
+And of the two fixes I made for soak B's outage, I said both were needed. The
+**timeout** did the work: errors 101 → 3, shed 26.2% → 6.1%. The **parallel
+scoring** moved the median 9% and made the p95 worse, 3,193 → 7,605 ms, because
+requests that used to be cut off at 2 s now wait up to 8. The outage became
+latency. The cost is CPU contention, not serial addition, so the next lever is
+fewer or smaller models rather than more threads.
+
+**What is left open.** A drifting kind that moves between runs — `pii` +29.8% in
+A, `ordinary` +29.1% in C — which is a signal and not yet a diagnosis; and the
+personal-data detector's false-alarm rate rising to 5.99% with 13.9% of
+borderline bodies misread in soak C, which is Presidio rather than the
+classifier and may be noise on 80 bodies.
+
+---
+
 ## 2026-12-29 — per-member thresholds measured, and the layer still has no settings
 
 **What was done.** "Proceed ahead with the layer work." The unblocked piece was

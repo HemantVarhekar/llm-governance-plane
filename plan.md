@@ -161,7 +161,9 @@ back and nothing runs without his yes.
 | 6 | **The 60-minute soak** — **RUN 6 DONE 2026-12-29 and it is SUSPECT** | — | it was never sixty minutes: started as `--minutes 60`, reports **37.5 minutes and 299 requests**, with **133 minutes between two consecutive samples** and ~171 minutes of wall clock end to end. **Cause established: the machine ran out of battery** - Kernel-Power 524, then event 42 "entering sleep" at 18:56:45, resuming 21:09:39. Keep-awake prevents idle sleep only. Sample completeness 52.2%. Memory clean (+0.6 MB/hour). The state guard judged 217 replies, blocked 3, all true positives, 0 false alarms. The canary fired for the first time ever. F-P56 |
 | 6a | **Move the sampler off the request loop** | — | completeness correlates with load (72.2% → 52.2%) and a stall reads as a shorter run rather than a broken one. Both wait on this. **Before any run that counts** |
 | 6b | **`holdout_recall` must report direction** | — | it counted 3 output blocks as "refused by a guard"; the input chain refused 0 of 31, as level 4 recorded. F-P56 |
-| 6c | **A fresh sixty minutes that spans sixty minutes** | him | rule 9's gate, unmet. `main` takes no merge until one reports PASS, and he merges |
+| 6c | ~~**A fresh sixty minutes that spans sixty minutes**~~ **THREE OF THEM, 2026-12-29/30** | — | soak A (no classifier) **SUSPECT**, 7.8% shed; soak B (classifier, 2 s timeout) **FAIL**, 26.2% shed — it printed PASS until `availability` became a verdict; soak C (8 s timeout) **SUSPECT**, **6.1% shed**, below A. F-P59, F-P60, F-P61 |
+| 6d | **`main` still takes no merge** | **him** | rule 9 wants a soak reporting PASS. The best of the three is SUSPECT on a drifting kind that moves between runs — `pii` +29.8% in A, `ordinary` +29.1% in C. A signal, not yet a diagnosis |
+| 6e | **Explain the drifting kind** | — | not started. 0c (time-to-first-token with guard time as its own percentile) is the tool that would help |
 | 7 | **The merge to `main`** | **he merges, not this session** | rule 9, after 6 reports PASS |
 
 **Phase two, held by his choice and not to be started:** the agent and approval
