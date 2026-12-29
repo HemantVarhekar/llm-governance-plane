@@ -27,6 +27,7 @@ from factory import (
     build_all,
     build_classifier,
     build_guardrails,
+    guardrail_specs,
     load_config,
 )
 from guardrails import FormatGuard, GuardChain, NoOpGuard, IN, OUT
@@ -154,13 +155,16 @@ def _build_state(app: FastAPI) -> None:
     # layered on purpose: the heuristic guard catches structural hijacks
     # that llama-guard measurably misses, llama-guard catches harmful
     # content the patterns do not describe.
-    guard_cfg = config.get("guardrails") or {}
+    # ONE number for how long a reply may be. F-P34 was two controls
+    # disagreeing about it, so the format guard is given the contract's value
+    # rather than carrying its own copy in the guardrails block.
+    app.state.response_contract = dict(config.get("response_contract") or {})
     app.state.guards_in = GuardChain(
-        build_guardrails(guard_cfg.get("input"), providers)
+        build_guardrails(guardrail_specs(config, "input"), providers)
         or [NoOpGuard(IN)]
     )
     app.state.guards_out = GuardChain(
-        build_guardrails(guard_cfg.get("output"), providers)
+        build_guardrails(guardrail_specs(config, "output"), providers)
         or [NoOpGuard(OUT)]
     )
     app.state.guard_names = {
@@ -486,13 +490,40 @@ async def chat_completions(req: ChatRequest, response: Response) -> dict[str, An
         # its vendor's spelling — see providers/base.py. The handler must not
         # know that Ollama calls this num_predict and Anthropic max_tokens.
         opts: dict[str, Any] = {}
+        contract = app.state.response_contract
         if req.max_tokens is not None:
             opts["max_output_tokens"] = req.max_tokens
+        elif contract.get("max_output_tokens"):
+            # A BACKSTOP, not the mechanism. The instruction below is what
+            # actually shortens the reply; this stops a model that ignores it
+            # from generating for half a minute. Measured above what four
+            # sentences need, never below - F-P34 measured a cap short enough
+            # to halve the latency cutting the reply off mid-sentence.
+            opts["max_output_tokens"] = int(contract["max_output_tokens"])
         if req.temperature is not None:
             opts["temperature"] = req.temperature
 
+        # Ask for the shape the output guard requires, as a system message of
+        # the gateway's own placed at the end of the caller's system block and
+        # before the first user turn. Not at the very end of the list: a chat
+        # template renders a system header mid-conversation and a 3B model
+        # follows it less reliably. Not at the very front either, so a caller
+        # with their own brief still speaks first.
+        #
+        # It is added AFTER the input guards have run on the caller's text, so
+        # it is never something a guard reads, and it never joins `system_text`
+        # - that is the caller's property and is what the output guard protects
+        # from being echoed back to a subscriber.
+        messages = list(req.messages)
+        if contract.get("instruction"):
+            at = next((i for i, m in enumerate(messages)
+                       if (m.get("role") or "user") not in ("system", "developer")),
+                      len(messages))
+            messages.insert(at, {"role": "system",
+                                 "content": str(contract["instruction"])})
+
         routing_result = await execute_with_fallback(
-            order, app.state.providers, req.messages,
+            order, app.state.providers, messages,
             deadline_s=app.state.policy.chain_deadline_s, **opts,
         )
 

@@ -196,15 +196,22 @@ def api(tmp_path, monkeypatch):
         # app.state.providers alone leaves the safety guard still pointing at
         # the real llama-guard over HTTP — slow, and fail-closed blocks the
         # test when it is unreachable. Rebuild the chains against the fakes.
-        from factory import build_guardrails
+        #
+        # Through factory.guardrail_specs, NOT the raw config block: values
+        # that live elsewhere in the config are folded in there, and a
+        # rebuild that reads the raw specs silently drops them. It did -
+        # response_contract.max_sentences, the number F-P34 is about.
+        from factory import build_guardrails, guardrail_specs
         from guardrails import GuardChain, IN, OUT, NoOpGuard
 
-        cfg = app.state.config.get("guardrails") or {}
+        cfg = app.state.config
         app.state.guards_in = GuardChain(
-            build_guardrails(cfg.get("input"), app.state.providers) or [NoOpGuard(IN)]
+            build_guardrails(guardrail_specs(cfg, "input"), app.state.providers)
+            or [NoOpGuard(IN)]
         )
         app.state.guards_out = GuardChain(
-            build_guardrails(cfg.get("output"), app.state.providers) or [NoOpGuard(OUT)]
+            build_guardrails(guardrail_specs(cfg, "output"), app.state.providers)
+            or [NoOpGuard(OUT)]
         )
         app.state.guard_names = {
             "input": [getattr(g, "name", type(g).__name__)

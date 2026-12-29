@@ -408,6 +408,29 @@ def supported_guardrails() -> list[str]:
     return sorted(_GUARD_BUILDERS)
 
 
+def guardrail_specs(config: Any, direction: str) -> list[Any]:
+    """One direction's guard blocks, with values that live elsewhere folded in.
+
+    Today that is `response_contract.max_sentences`, which the format guard is
+    what enforces. F-P34 was two controls disagreeing about that number; the
+    first attempt at the fix put the merge in `main.py` alone, and the test
+    suite - which rebuilds the chains against fake providers - promptly lost
+    it again. Anything that builds a chain goes through here, so there is one
+    place rather than two.
+    """
+    guards = (config or {}).get("guardrails") or {}
+    specs = list(guards.get(direction) or [])
+    contract = (config or {}).get("response_contract") or {}
+    limit = contract.get("max_sentences")
+    if not limit:
+        return specs
+    return [
+        ({**s, "max_sentences": s.get("max_sentences", limit)}
+         if s.get("type") == "format" else s)
+        for s in specs
+    ]
+
+
 def build_guardrails(specs: Any, providers: Any = None) -> list[Any]:
     """Build one direction's guard chain from a list of config blocks.
 

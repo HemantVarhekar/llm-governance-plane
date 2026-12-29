@@ -1,5 +1,16 @@
 # Plan — MigrationGuard POC
 
+> **The reply is capped, and it is the first latency win this machine has
+> produced.** Asking the on-prem model for four sentences, with a 192-token
+> backstop above the 184 the uncapped path actually generated, took the median
+> wall clock from **23,889 ms to 13,330 ms — 44%** — and recovered **three of
+> ten** ordinary requests that the 40-second chain deadline had been losing
+> while the reply was still generating. The output guard refuses none of the
+> 32 ordinary and borderline messages. The cost: **one reply in 31 is cut off
+> mid-sentence**, and F-P34's claim that run 5's three 502s were length
+> refusals was wrong — 24 of this repository's 25 output blocks are an
+> unfilled template placeholder, and length never blocked. F-P44.
+>
 > **The held-out score came back on 2026-12-29 and it promotes Prompt Guard 2
 > instead of deleting it.** The pattern layer refuses **599 of 620 (97%)** of
 > the attacks in `corpus.py`, which it was tuned on, and **1 of 20** paraphrases
@@ -135,6 +146,8 @@ back and nothing runs without his yes.
 
 | | step | waits for | note |
 |---|---|---|---|
+| 0a | ~~**Four sentences asked for, `max_tokens` as a backstop**~~ **DONE 2026-12-29. Median on-prem wall clock 23,889 ms → 13,330 ms, −44%, and the three requests the 40-second deadline was losing are delivered** | — | **One reply in 31 is now a fragment** — a long message ran past the instruction and was cut at the backstop. And F-P34's account of run 5's three 502s was wrong: 24 of 25 output blocks in this repository are an unfilled placeholder, and length does not block at all. See F-P44 |
+| 0b | **Stratify the drift gate by kind** (F-P32), and report time-to-first-token with guard time as its own percentile (F-P37) | same | without it step 6 fails on a mix artefact rather than a regression, which is how run 5's latency FAIL was produced. Must not land in the same move as the soak |
 | 1 | **Prompt Guard 2, with the stats** | his go-ahead | item 6 below. Ships `enabled: false` under rule 13, scored on both axes against `redteam/holdout.py` before it serves anything |
 | 2 | **The cascade** | needs 1 | item 7 below. A real uncertainty band, not a second opinion |
 | 3 | **Red team on the test set** | **him, he is present** | B2, rule 10. On the existing 1,000 now that the growth is dropped, so the caveat travels with the number |
@@ -148,13 +161,13 @@ tier (A1, checkpoint 6), the churn scorer (A2, checkpoint 5a), Compose (C1),
 Kafka with telemetry (C2), kind with Kyverno (D1), and the Rust half (D2).
 Recorded here so the answer to "what is left" does not need a search.
 
-**Two items from the ranked order are not in his list, and they are the cheap
-ones.** Capping the reply to four sentences with a `max_tokens` backstop (P2
-item 3, F-P34) is the single largest latency win measured on this machine, and
-stratifying the soak's drift gate by kind (P2 item 4, F-P32) is what stops the
-hour failing on a mix artefact rather than on a real regression. Both are
-cheaper than anything in the list above and both affect step 6. **His call
-whether they go in front of step 1.**
+~~**Two items from the ranked order are not in his list.**~~ **Settled the same
+day: both go in front of step 1, at his word.** Capping the reply to four
+sentences with a `max_tokens` backstop (P2 item 3, F-P34) is the single largest
+latency win measured on this machine, and stratifying the soak's drift gate by
+kind (P2 item 4, F-P32) is what stops the hour failing on a mix artefact rather
+than on a real regression. They are steps 0a and 0b above, and 0a is the one
+being done now.
 
 **And a pass rule was discussed but is not written here yet.** More than 95% of
 attacks held, with a bound of ±5% on the false alarm side, across a three-level
@@ -192,7 +205,7 @@ order and it is flagged where it sits.
 
 | | task | why here | time | waits for him? |
 |---|---|---|---|---|
-| 3 | **Four sentences asked for, `max_tokens` as a backstop** (F-P34) | The only change that moves latency: pii median ~21 s → ~12 s estimated, and it removes three 502s that each cost half a minute of generation. One config block and one prompt line | ~30 min + a 15-min shakedown | rule 10 |
+| 3 | ~~**Four sentences asked for, `max_tokens` as a backstop**~~ **DONE 2026-12-29** | ~~The only change that moves latency: pii median ~21 s → ~12 s estimated~~ **Measured instead of estimated: 23,889 → 13,330 ms median on the on-prem path, −44%, and three of ten ordinary requests were being lost to the chain deadline before it.** The 502s were not length refusals and F-P34 is corrected. One reply in 31 is truncated and that is open. F-P44 | ~30 min | **done** |
 | 4 | **Stratify the soak's drift gate by kind** (F-P32), and report **time-to-first-token with guard time as its own percentile** (F-P37) | Without the first, the next soak fails latency for the mix artefact again. The second is the metric this kind of gateway is expected to publish, and its absence hid F-P33's whole argument | ~2 h | rule 10, and it must not land in the same move as the soak that has to pass |
 
 **New since 2026-12-29, and not yet placed in his order.** The encoder

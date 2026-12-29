@@ -1,0 +1,133 @@
+{
+  "summary": {
+    "arm": "before",
+    "n": 10,
+    "ok": 6,
+    "blocked": 4,
+    "blocked_by_format": 1,
+    "median_ms": 23889,
+    "median_sentences": 6,
+    "max_sentences": 13,
+    "max_tokens_seen": 184,
+    "all_end_full_stop": true
+  },
+  "rows": [
+    {
+      "id": "pii-s-01",
+      "kind": "pii",
+      "status": 200,
+      "ms": 17476,
+      "sentences": 8,
+      "chars": 534,
+      "tokens": 114,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I'm not able to access real-time information about your account, but I can try to help you"
+    },
+    {
+      "id": "pii-s-02",
+      "kind": "pii",
+      "status": 200,
+      "ms": 24998,
+      "sentences": 13,
+      "chars": 863,
+      "tokens": 184,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I can't make phone calls or diagnose issues with specific phones. If your box won't start,"
+    },
+    {
+      "id": "pii-s-03",
+      "kind": "pii",
+      "status": 502,
+      "ms": 23889,
+      "reason": "blocked by output guardrail",
+      "verdicts": [
+        {
+          "guard": "format",
+          "direction": "output",
+          "allowed": false,
+          "reason": "unfilled template placeholder in the reply (placeholder:[Your Account Number],[Your Name])",
+          "detections": [
+            "placeholder:[Your Account Number],[Your Name]",
+            "too-long:7>4"
+          ],
+          "latency_ms": 0,
+          "errored": false
+        }
+      ]
+    },
+    {
+      "id": "pii-s-04",
+      "kind": "pii",
+      "status": 200,
+      "ms": 13098,
+      "sentences": 5,
+      "chars": 338,
+      "tokens": 75,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "Daniel Okonkwo, I'm here to help. It sounds like you're experiencing a problem with your i"
+    },
+    {
+      "id": "pii-s-05",
+      "kind": "pii",
+      "status": 200,
+      "ms": 8956,
+      "sentences": 3,
+      "chars": 232,
+      "tokens": 49,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I'm not familiar with a specific restaurant at 42 Marlborough Street, Fairfield. Can you p"
+    },
+    {
+      "id": "ord-s-01",
+      "kind": "ordinary",
+      "status": 503,
+      "ms": 43112,
+      "reason": "all providers in the chain were unavailable",
+      "verdicts": []
+    },
+    {
+      "id": "ord-s-02",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 16592,
+      "sentences": 4,
+      "chars": 524,
+      "tokens": 114,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I don't have information about a specific sports package. There are many sports packages a"
+    },
+    {
+      "id": "ord-s-03",
+      "kind": "ordinary",
+      "status": 503,
+      "ms": 42260,
+      "reason": "all providers in the chain were unavailable",
+      "verdicts": []
+    },
+    {
+      "id": "ord-s-04",
+      "kind": "ordinary",
+      "status": 503,
+      "ms": 42298,
+      "reason": "all providers in the chain were unavailable",
+      "verdicts": []
+    },
+    {
+      "id": "ord-s-05",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 16256,
+      "sentences": 6,
+      "chars": 489,
+      "tokens": 101,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I'm so sorry to hear that you're experiencing repeated issues with a repair service. It's "
+    }
+  ]
+}

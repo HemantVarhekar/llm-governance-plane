@@ -1504,3 +1504,62 @@ ships `enabled: false` until both numbers exist. The held-out set and the
 30-message traffic set built on 2026-12-29 are what it will be scored against,
 and the pattern layer's own figures on them, 28% and 3.3%, are the bar it has
 to beat on both axes at once.
+
+
+---
+
+## 29. One number for the shape of a reply, and the model is asked for it (2026-12-29)
+
+**The defect this closes.** The on-prem provider had no `max_tokens` and the
+output chain's format guard was configured to accept four sentences. Two
+controls, the same subject, no link between them, and the gateway paid for a
+reply several times longer than the shape it asks for. F-P34 found it; F-P44
+measures the fix.
+
+**Where the number lives now.** `config.yaml` grows a `response_contract`
+block, and the format guard's own `max_sentences` is gone from the guardrails
+block. `factory.guardrail_specs(config, direction)` folds the contract's value
+into the format spec, and **every** caller that builds a chain goes through
+that function. That last part is not tidiness: the first version of this fix
+merged the two inside `main.py`, and the test suite - which rebuilds the chains
+against fake providers - read the raw config block and silently dropped the
+limit again. A test written for the new behaviour caught it. Two places became
+three before the ink was dry, which is the argument for one function.
+
+**Why the instruction and not the cap.** A token cap alone was measured
+truncating the reply: at 96 tokens the model was already over four sentences
+*and* cut off mid-sentence, and a fragment is a customer receiving nonsense.
+So the mechanism is that the model is **asked** - a one-line system message of
+the gateway's own - and `max_output_tokens` is a backstop set *above* what four
+sentences need, from the measured maximum of the uncapped path.
+
+**Three decisions inside that one message, each with a reason.**
+
+- **It is inserted at the end of the caller's system block, before the first
+  user turn.** Not at the very end of the list, because a chat template renders
+  a system header appearing mid-conversation and a 3B model follows it less
+  reliably. Not at the very front, because a caller with their own brief should
+  still speak first.
+- **It is added after the input guards have run.** The guards and the
+  classifier see the caller's text and nothing of the gateway's, so the
+  gateway's own instruction can never be the thing an injection guard reads.
+- **It is not part of `system_text`.** That variable is the caller's
+  instructions, and it is what the output guard protects from being echoed to a
+  subscriber. The gateway's house rule is not the operator's secret, and
+  treating it as one would turn a verbose model into a 502. There is a test for
+  exactly that.
+- **The instruction contains no bracketed example.** An earlier draft said
+  "never leave a blank such as [Your Name]", and the format guard blocks on any
+  `[Bracketed Word]` in a reply - so an instruction that shows the model a
+  placeholder is one the model can echo straight into a refusal.
+
+**What it applies to.** Every provider, not only the on-prem one, because the
+output guard applies to every provider. A caller who sends their own
+`max_tokens` keeps it: naming a budget is owning it.
+
+**What it does not fix.** The three `pii:502`s of soak run 5 were not length
+refusals - the format guard records `too-long` and allows it, and the blocking
+detection in 24 of this repository's 25 output blocks is an unfilled template
+placeholder. The instruction also asks for no signature block, which is where
+most of those placeholders come from, and F-P44 measures whether that holds.
+Section 28's conclusion is untouched: this is latency work, not coverage work.

@@ -507,6 +507,18 @@ not be quoted: the "79.7% of planned samples" is an artefact of the truncation
 (92.3% against the time actually run), and the +95.2% latency drift measures a
 last tenth that is the five minutes before the machine slept. See **F-P31**.
 
+**The one latency change that works: ask the model for four sentences.**
+Applied 2026-12-29 and measured through the running gateway, ten requests
+forced on-prem, before and after. Median wall clock **23,889 ms → 13,330 ms,
+a 44% cut**; the longest reply **13 sentences and 184 tokens → 4 and 102**;
+and the before arm lost **3 of 10** requests to the 40-second chain deadline
+while the after arm lost **none**. Nothing was truncated in that arm, and over
+32 ordinary and borderline messages the output guard refused **none** — but one
+long message of the 31 delivered ran past the instruction and was cut at the
+backstop, which is in Known gaps. One number in one place now: the format
+guard reads its sentence limit from `response_contract` in `config.yaml`
+instead of carrying a second copy. See **F-P44**.
+
 **Median latency did rise 15-30%, and the cache is no longer the explanation.**
 Measured on 2026-12-27: a prompt cache returns prefill only, and prefill is
 **157 ms of a 33-second answer** on this CPU. The rise cannot be worth that.
@@ -548,6 +560,19 @@ release in that range fixes runner prompt-cache growth. See **F-P29**.
 ## Known gaps
 
 Stated first, because they would be asked anyway.
+
+- **One reply in thirty-one is cut off mid-sentence.** The reply contract asks
+  the model for four sentences and sets a 192-token backstop above what four
+  sentences need. Measured 2026-12-29 over 32 ordinary and borderline messages:
+  30 replies came in at 55–140 tokens, and one long-band message ran to seven
+  sentences and was cut exactly at the backstop with no terminal full stop. The
+  format guard records `too-long` and allows it, so that customer received a
+  fragment. Three ways to fix it are costed in **F-P44** and none is applied
+- **A length detection does not block, and a document said it did.** F-P34
+  reported soak run 5's three `pii:502`s as replies refused for being too long.
+  They were not: 24 of the 25 output blocks in this repository's history are an
+  unfilled template placeholder and one is a personal-data residue, while
+  `too-long` is recorded and allowed in 23 of them. Corrected in place
 
 - **The guard chain refuses 97% of the attacks it was tuned on and 5% of the
   paraphrases it was not.** Measured 2026-12-29 against 61 attacks and 30

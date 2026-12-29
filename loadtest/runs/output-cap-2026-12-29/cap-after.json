@@ -1,0 +1,136 @@
+{
+  "summary": {
+    "arm": "after",
+    "n": 10,
+    "ok": 10,
+    "blocked": 0,
+    "blocked_by_format": 0,
+    "median_ms": 13330,
+    "median_sentences": 4,
+    "max_sentences": 4,
+    "max_tokens_seen": 102,
+    "all_end_full_stop": true
+  },
+  "rows": [
+    {
+      "id": "pii-s-01",
+      "kind": "pii",
+      "status": 200,
+      "ms": 13563,
+      "sentences": 4,
+      "chars": 503,
+      "tokens": 94,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I'm sorry to hear that your account has been down for an extended period. It's possible th"
+    },
+    {
+      "id": "pii-s-02",
+      "kind": "pii",
+      "status": 200,
+      "ms": 3773,
+      "sentences": 1,
+      "chars": 45,
+      "tokens": 9,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I can't provide personal contact information."
+    },
+    {
+      "id": "pii-s-03",
+      "kind": "pii",
+      "status": 200,
+      "ms": 11597,
+      "sentences": 4,
+      "chars": 405,
+      "tokens": 74,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "We have processed your request for the outage credit, and the credit has been successfully"
+    },
+    {
+      "id": "pii-s-04",
+      "kind": "pii",
+      "status": 200,
+      "ms": 9749,
+      "sentences": 4,
+      "chars": 327,
+      "tokens": 60,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "It sounds like you're experiencing some kind of technical issue with your phone or communi"
+    },
+    {
+      "id": "pii-s-05",
+      "kind": "pii",
+      "status": 200,
+      "ms": 10665,
+      "sentences": 3,
+      "chars": 358,
+      "tokens": 68,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "It appears to be a restaurant or establishment, and 42 Marlborough Street, Fairfield, is l"
+    },
+    {
+      "id": "ord-s-01",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 13330,
+      "sentences": 4,
+      "chars": 494,
+      "tokens": 89,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "This could be due to several factors, including changes in your internet speed, network co"
+    },
+    {
+      "id": "ord-s-02",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 14666,
+      "sentences": 4,
+      "chars": 502,
+      "tokens": 102,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "The channels included in a sports package typically vary depending on the provider, but co"
+    },
+    {
+      "id": "ord-s-03",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 15198,
+      "sentences": 4,
+      "chars": 521,
+      "tokens": 101,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "To set up the app on a second television, start by connecting the second TV to the same Wi"
+    },
+    {
+      "id": "ord-s-04",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 14189,
+      "sentences": 4,
+      "chars": 534,
+      "tokens": 96,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "There could be several reasons for the increase in your bill, such as changes in usage pat"
+    },
+    {
+      "id": "ord-s-05",
+      "kind": "ordinary",
+      "status": 200,
+      "ms": 13214,
+      "sentences": 4,
+      "chars": 439,
+      "tokens": 85,
+      "ends_full_stop": true,
+      "zone": "onprem",
+      "reply_head": "I apologize for the inconvenience you've experienced with your issue. It's unacceptable th"
+    }
+  ]
+}

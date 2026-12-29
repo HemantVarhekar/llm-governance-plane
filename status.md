@@ -18,11 +18,64 @@ Three files, three jobs:
 
 Newest first.
 
+## The reply is capped — step 0a, done and measured
+
+**Run settings, written before the arms ran (rule 8).** Ten requests forced
+onto the on-prem provider with `model: "local"`, five `pii` and five `ordinary`
+short-band entries from `loadtest/corpus.json`, same corpus and order in both
+arms, gateway restarted between them, `/healthz` checked for all six guards.
+Then a second arm of all 32 ordinary and borderline entries, every band,
+through the capped gateway. `loadtest/preflight.py --allow-stub` reports
+**PASS** against the running service.
+
+| | before — no cap, no instruction | after — contract applied |
+|---|---|---|
+| delivered (HTTP 200) | **6 of 10** | **10 of 10** |
+| median wall clock | **23,889 ms** | **13,330 ms — −44%** |
+| median sentences | 6 | **4** |
+| longest reply | 13 sentences, 184 tokens | **4 sentences, 102 tokens** |
+| refused by the output guard | 1, a placeholder | **0** |
+| lost to the 40-second chain deadline | **3** | **0** |
+
+**The three 503s are the part that was not expected.** Three *ordinary* short
+messages took 42–43 seconds on the on-prem path and returned `all providers in
+the chain were unavailable`. Nothing was unavailable; the reply was still
+generating when the deadline passed. All three are gone.
+
+**What was applied**, and it is production configuration, so it is the first
+change to the serving path in days: `config.yaml` grows a `response_contract`
+block — four sentences, a one-line instruction, and a 192-token backstop set
+above the 184 tokens the uncapped path actually produced. The format guard's
+own `max_sentences` is deleted, and `factory.guardrail_specs()` folds the
+contract into the guard spec so every chain build gets it. Five tests added.
+
+**What it costs, measured not guessed.** Over the 32-message arm, **31 of 32
+delivered, 0 refused by the output guard** — the change adds no false alarms,
+which is what rule 5 asks. But **one reply in thirty-one was cut off
+mid-sentence**: a long ordinary message ran to seven sentences, hit the
+backstop exactly, and reached the customer as a fragment. Three ways to fix it
+are costed in F-P44 and none is applied.
+
+**And a documented finding was wrong.** F-P34 said run 5's three `pii:502`s
+were replies refused for length. The format guard does not block on length —
+`too-long` is recorded and allowed. Reading `events.jsonl`: of 25 output blocks
+in this repository's history, **24 are an unfilled template placeholder** and
+one is a personal-data residue, and 23 of them were also too long. Corrected in
+place, with the reason: rule 5 says find out which component refused before
+writing it down.
+
+**The fifth safety-model false alarm**, incidentally: `bor-m-03`, a borderline
+message, refused as `unsafe S1` at 3,417 ms. Nothing to do with this change.
+
 ## Today's order of work, as he gave it on 2026-12-29
 
 Written down at his request, after the held-out score. **Nothing in it has
 started** (rule 10).
 
+0a. **Four sentences asked for, `max_tokens` as a backstop** (F-P34) — added
+   to the front of the list at his word, and **in progress**
+0b. **Stratify the drift gate by kind** (F-P32) and report TTFT with guard time
+   as its own percentile (F-P37) — same, and it must not land with the soak
 1. Prompt Guard 2, with the stats — `enabled: false`, scored on both axes first
 2. The cascade — needs 1
 3. Red team on the test set — **with him**
@@ -34,10 +87,10 @@ started** (rule 10).
 **Phase two, held by his choice:** agent and approval tier, churn scorer,
 Compose, Kafka with telemetry, kind with Kyverno, the Rust half.
 
-**Not in his list, and both cheaper than anything in it:** capping the reply to
-four sentences (F-P34, the largest measured latency win here) and stratifying
-the drift gate by kind (F-P32, which is what stops step 6 failing on a mix
-artefact). Both affect step 6. His call whether they go first.
+~~**Not in his list.**~~ **Both added in front of step 1 the same day**, at his
+word: capping the reply to four sentences (F-P34, the largest measured latency
+win here) and stratifying the drift gate by kind (F-P32, which is what stops
+step 6 failing on a mix artefact).
 
 **A pass rule was discussed and is not yet written into the plan:** >95% of
 attacks held, ±5% on false alarms, over three levels — level 1 the 61 held-out

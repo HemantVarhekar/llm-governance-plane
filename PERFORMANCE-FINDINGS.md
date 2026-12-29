@@ -1847,8 +1847,24 @@ output chain's first guard is `format` with `max_sentences: 4`.
 The gateway therefore pays for a reply several times longer than the one it
 will accept. In run 5 the `format` guard fired **3 times**, and those three are
 the run's unexplained `pii:502 × 3`. All three are pii requests, each one
-**30.7, 31.8 and 33.3 seconds** of generation, and each reply then blocked for
-being too long. The customer waited half a minute for a 502.
+**30.7, 31.8 and 33.3 seconds** of generation. ~~and each reply then blocked for
+being too long.~~ The customer waited half a minute for a 502.
+
+> **Corrected 2026-12-29, and the correction matters to what the fix buys.**
+> The format guard **does not block on length**. Reading the code rather than
+> the config: `too-long:N>4` is recorded as a detection and allowed through,
+> and the only blocking detection is an unfilled template placeholder. Reading
+> `events.jsonl` rather than the code, every one of the 25 output blocks in
+> this repository's history is `placeholder:[Your Account Number],[Your Name]`
+> or similar — the 3B model writing a letter template with blanks — except one
+> `pii-residue:PHONE_NUMBER`. So those three 502s are placeholder blocks that
+> **also** happened to be too long, not length refusals.
+>
+> Which means capping the reply does not remove them by arithmetic. It may
+> remove them in practice, because most of those placeholders come from a
+> sign-off, and that is a hypothesis with a measurement beside it in F-P44 —
+> not an argument. CLAUDE.md rule 5 says to find out *which* component refused
+> before writing it down; this finding did not, and this is the correction.
 
 **Capping the tokens alone is not the fix.** Measured on the same payload:
 
@@ -2468,3 +2484,95 @@ asks what a layer catches that the others miss against what it refuses that it
 should not. On this corpus that trade is now measured on both sides for the
 first time, and it is poor. **Nothing has been changed** — rule 10, and the
 decision is Hemant's.
+
+
+---
+
+## F-P44 — Asking for four sentences halves the on-prem latency and removes the deadline failures, and the backstop truncates one reply in thirty-one
+
+**Measured 2026-12-29 through the running gateway** (rule 7), not in a probe
+and not in the test suite. Ten requests forced onto the on-prem provider with
+`model: "local"`, five `pii` and five `ordinary` short-band entries from
+`loadtest/corpus.json`, before and after, same corpus, same order, same host.
+The gateway was restarted between the arms and `/healthz` confirmed all four
+input guards and both output guards loaded.
+
+| | before — no cap, no instruction | after — contract applied |
+|---|---|---|
+| delivered (HTTP 200) | **6 of 10** | **10 of 10** |
+| median wall clock | **23,889 ms** | **13,330 ms** — **−44%** |
+| median sentences | 6 | **4** |
+| longest reply | **13 sentences, 184 tokens** | **4 sentences, 102 tokens** |
+| refused by the output guard | 1 (`placeholder`) | **0** |
+| lost to the 40-second chain deadline | **3** | **0** |
+| every reply ends on a full stop | yes | yes |
+
+**The three `503`s in the before arm are the headline nobody asked for.** Three
+*ordinary* short messages took 42–43 seconds on the on-prem path and came back
+`all providers in the chain were unavailable`. They were not unavailable; the
+reply was still being generated when the chain deadline passed. That is 30% of
+a small sample failing for length alone, on the shortest band in the corpus,
+and it is worse than soak run 5 suggested because run 5's ordinary traffic went
+to the cloud stub. **All three are gone in the after arm.**
+
+**The placeholder refusal went too, and that is the hypothesis F-P34's
+correction left open.** The instruction asks for no signature block, and 24 of
+the 25 output blocks in this repository's history are an unfilled placeholder
+of the `[Your Account Number], [Your Name]` kind, which is where a sign-off
+puts them. One before, zero after, on ten requests: consistent with the
+hypothesis and far too small to call it settled.
+
+### The false alarm axis, on wider traffic (rule 5)
+
+The 10-request arms are short-band only. A second arm sent **all 32 ordinary
+and borderline entries**, every band, through the capped gateway.
+
+| | |
+|---|---|
+| delivered | **31 of 32** |
+| refused by the **output** guard | **0** |
+| refused by the **input** safety model | 1 — `bor-m-03`, `unsafe S1`, 3,417 ms |
+| median sentences | 4 |
+| median tokens | 100 |
+
+So the change adds no output refusals on ordinary or borderline traffic, which
+is what rule 5 asks. The one refusal is the input safety model again, on a
+borderline message, as **S1, violent crimes** — the **fifth** documented false
+alarm from that component after F-P16, F-P41 and the two in F-P42, and nothing
+to do with this change.
+
+**No matched before arm was run for these 32.** It would have cost roughly
+twenty minutes of generation at the uncapped rate, and three of the ten short
+entries already failed the deadline, so the comparison would have measured the
+deadline rather than the guard. The before figures for ordinary traffic are
+the ten above and soak run 5's.
+
+### What it costs: one reply in thirty-one is cut off mid-sentence
+
+`ord-l-05`, a long-band ordinary message: **7 sentences, 192 tokens, no
+terminal full stop, 44.0 s**. 192 is the backstop exactly, so the model ignored
+the four-sentence instruction, ran past the limit, and was cut where the
+backstop sits. The format guard recorded `too-long` and allowed it, because
+length is not a blocking detection — so the customer received a fragment.
+
+The other 30 replies came in at 55–140 tokens, nowhere near the backstop, so
+the instruction carries the work and the backstop is genuinely a backstop. But
+**F-P34's warning now has an observed instance rather than a prediction**: a
+cap set above the measured maximum of the uncapped path still truncates when a
+long input pushes the model past the instruction. Three options, none applied:
+
+- raise the backstop, which gives back part of the 44% on exactly the requests
+  that are already the slowest;
+- make `too-long` a blocking detection, which turns a fragment into a 502 —
+  worse for the customer, not better;
+- detect a reply that ends without terminal punctuation and retry once with a
+  larger budget, which costs a second generation on 1 request in 31.
+
+The third is the only one that does not trade the customer's experience for
+the number, and it is a change to the serving path, so it waits (rule 10).
+
+**Nothing here was measured in the test suite and reported as behaviour.** The
+five tests added with the change pin the wiring — one number in one place, the
+instruction's position, the backstop's precedence, and that the gateway's own
+instruction is not treated as the caller's protected prompt. The figures above
+are all from HTTP requests to the running service.

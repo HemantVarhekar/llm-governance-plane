@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T11:26:51+00:00",
+  "generated_at": "2026-12-29T07:14:18+00:00",
   "business": {
     "company": "A major US satellite television operator",
     "role": "Director of Quality & MLOps",
@@ -563,9 +563,13 @@
       {
         "file": "tests/test_detector_integrity.py",
         "tests": 5
+      },
+      {
+        "file": "tests/test_response_contract.py",
+        "tests": 5
       }
     ],
-    "total": 393,
+    "total": 398,
     "scenarios": 23,
     "scenarios_tested": 23,
     "rows": [
@@ -907,17 +911,17 @@
     "rerun": "curl /ledger",
     "by_zone": {
       "cloud": {
-        "calls": 1225,
-        "tokens": 451539,
-        "cost_usd": 1.338846
+        "calls": 1238,
+        "tokens": 452313,
+        "cost_usd": 1.341168
       },
       "onprem": {
-        "calls": 772,
-        "tokens": 134747,
+        "calls": 823,
+        "tokens": 146603,
         "cost_usd": 0.0
       },
       "refused": {
-        "calls": 4309,
+        "calls": 4319,
         "tokens": 0,
         "cost_usd": 0.0
       }

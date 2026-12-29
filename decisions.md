@@ -12,6 +12,49 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the reply is capped by asking for it, and the sentence limit moves to one place
+
+**Decision.** Apply the F-P34 fix: `config.yaml` grows a `response_contract`
+block holding the sentence limit, a one-line instruction and a token backstop;
+the format guard's own copy of the number is deleted and
+`factory.guardrail_specs()` folds the contract in, so every chain build gets
+it. This is production configuration and a change to the serving path, taken on
+his instruction to do the first item of today's list.
+
+**Why the instruction rather than the cap.** F-P34 measured a token cap short
+enough to halve the latency cutting the reply off mid-sentence. So the model is
+asked for the shape the guard already requires, and the cap sits **above** what
+four sentences need — 192, taken from the 184-token maximum the uncapped path
+actually produced, not chosen.
+
+**What it bought, measured through the running gateway rather than in a test.**
+Median wall clock 23,889 ms → 13,330 ms, a 44% cut. Longest reply 13 sentences
+and 184 tokens → 4 and 102. And the before arm lost **three of ten ordinary
+short requests to the 40-second chain deadline** — they returned "all providers
+unavailable" while the reply was still generating — against none after.
+
+**What it cost.** One reply in thirty-one is a fragment: a long ordinary
+message ran past the instruction to seven sentences and was cut at the
+backstop. The format guard records `too-long` and allows it, so nothing stops a
+truncated reply reaching a customer. Three remedies are costed in F-P44; the
+only one that does not trade the customer's experience for the number is to
+retry once on a reply with no terminal punctuation, and that is another change
+to the serving path, so it waits.
+
+**Two things found on the way, both corrections to this repository's own
+documents.** F-P34 attributed soak run 5's three `pii:502`s to length refusals;
+the format guard does not block on length, and `events.jsonl` shows 24 of 25
+output blocks are an unfilled template placeholder. And the first version of
+this fix merged the contract into the guard spec inside `main.py` alone — the
+test suite rebuilds the chains against fake providers, read the raw config
+block, and dropped the limit again. A test written for the new behaviour caught
+it before the commit, which is the only reason the helper exists.
+
+**Open.** The truncation, and whether a reply with no terminal punctuation
+should be retried.
+
+---
+
 ## 2026-12-29 — today's order of work, and what is held to phase two
 
 **Decision.** Hemant's, dictated after the held-out score: Prompt Guard 2 with

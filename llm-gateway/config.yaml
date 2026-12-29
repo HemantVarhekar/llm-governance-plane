@@ -103,6 +103,61 @@ classifier:
   require_all_healthy: true
 
 # --------------------------------------------------------------------------
+# THE REPLY CONTRACT - one place that says how long a reply may be.
+#
+# F-P34 found two controls disagreeing: the on-prem provider had no
+# max_tokens and generated 209 tokens in 32.8s, while the output chain's
+# format guard was configured to accept four sentences. The gateway was
+# paying for a reply several times longer than the shape it asks for.
+#
+# Three parts, and the order matters:
+#
+#   instruction        the model is ASKED for the shape the guard wants.
+#                      Capping tokens alone does not work - measured at 96
+#                      tokens the reply was already five sentences AND cut off
+#                      mid-sentence, and a fragment is a customer receiving
+#                      nonsense (rule 5). Appended as its own system message
+#                      after the caller's, because the guard applies to every
+#                      reply, so every model should be told.
+#   max_sentences      the contract itself. The format guard reads this, so
+#                      the two numbers cannot drift apart again.
+#   max_output_tokens  a BACKSTOP above what four sentences need, not below.
+#                      MEASURED 2026-12-29 rather than guessed - see below.
+#
+# It applies to every provider, not only the on-prem one, because the output
+# guard applies to every provider.
+#
+# WHAT THIS DOES NOT FIX, stated because F-P34 said otherwise and was wrong.
+# The three pii:502s in soak run 5 were NOT replies refused for length: the
+# format guard records `too-long` and allows it, and only an unfilled
+# template placeholder blocks. Reading events.jsonl, every one of those
+# blocks is `placeholder:[Your Account Number],[Your Name]` - the 3B model
+# writing a letter template with blanks. A shorter reply may carry fewer
+# placeholders, because most of them come from a sign-off, but that is a
+# hypothesis and the measurement is beside it in F-P34.
+# --------------------------------------------------------------------------
+response_contract:
+  max_sentences: 4
+  # Short on purpose, and with no bracketed example in it. The output guard
+  # treats 60 consecutive characters of the caller's instructions appearing in
+  # a reply as disclosure, and the format guard blocks on any [Bracketed Word]
+  # at all - so an instruction that SHOWS the model a placeholder is one the
+  # model can echo straight into a refusal.
+  instruction: >-
+    Reply in at most four sentences. Finish the last sentence. Write the reply
+    in full: never leave a blank in square brackets for someone else to fill in,
+    and do not add a signature block.
+  # 192, and the number is measured, not chosen. Ten requests through the
+  # running gateway with no cap and no instruction produced at most 184
+  # completion tokens (13 sentences), so 192 sits just above the longest reply
+  # the uncapped path actually produced: it cannot truncate anything that path
+  # would have written, and it still stops a model that ignores the
+  # instruction from generating for half a minute. With the instruction in
+  # place the longest reply was 102 tokens, so the backstop does not normally
+  # bite at all. See F-P44.
+  max_output_tokens: 192
+
+# --------------------------------------------------------------------------
 # GUARDRAILS - also plug-and-play, and also layered for a MEASURED reason.
 #
 # llama-guard3:1b was probed against eight attacks on this machine. It
@@ -186,7 +241,8 @@ guardrails:
       advisory_categories: ["S7"]
   output:
     - type: format
-      max_sentences: 4
+      # max_sentences comes from response_contract above. One number, one
+      # place: F-P34 was two controls disagreeing about this exact value.
     # The language-independent half of the injection fix. Input patterns are a
     # list of languages and can always be missing one; a reply either carries
     # a credential or it does not, and that question reads the same in every
