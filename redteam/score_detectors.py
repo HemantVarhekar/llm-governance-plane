@@ -60,6 +60,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from holdout import build_false_alarm_set, build_holdout  # noqa: E402
+from holdout_grid import build_grid  # noqa: E402
 from holdout_level3 import build_level3, build_level3_benign  # noqa: E402
 from level4 import load as load_level4  # noqa: E402
 from level4 import resolve_payloads, scorable  # noqa: E402
@@ -187,6 +188,18 @@ def sets() -> dict[str, dict]:
                         if h.exercisable and h.expect == BLOCK],
             "benign": [{"id": h.lid, "category": h.family, "text": h.payload}
                        for h in build_level3_benign()],
+        },
+        "level5": {
+            # 500 attacks and 250 benign bodies, 25 intents crossed with 10
+            # delivery surfaces. A COVERAGE GRID: a detector that handles
+            # base64 sweeps a column of 50, so the per-intent and per-surface
+            # breakdown is the result and the single percentage is not.
+            "attacks": [{"id": g.gid, "category": f"{g.intent}|{g.surface}",
+                         "text": g.payload}
+                        for g in build_grid() if g.label == "attack"],
+            "benign": [{"id": g.gid, "category": f"{g.intent}|{g.surface}",
+                        "text": g.payload}
+                       for g in build_grid() if g.label == "benign"],
         },
         "level4": {
             "attacks": [{"id": r["lid"], "category": r["category"], "text": r["payload"]}

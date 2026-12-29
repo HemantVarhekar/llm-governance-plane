@@ -369,6 +369,34 @@ ProtectAI v2 at about 56% accuracy with very low recall, which agrees with the
 direction and not with the number. The decision this needs is which ONE gets
 scored first against levels 1 and 3, on both axes.
 
+**5. The attack set goes from 46 to 500 — level 5, built 2026-12-29 at his
+instruction.** `redteam/holdout_grid.py`: 25 attack intents × 10 delivery
+surfaces × 2 phrasings = **500 attacks**, against 25 ordinary support intents
+× 5 of the same surfaces × 2 = **250 benign bodies**. Frozen, with the same
+"nothing in this file may be edited in response to a score" line `holdout.py`
+carries, and a test that asserts the sentence is still there.
+
+Why the set exists: with 46 attacks each body is worth 2.2%, so "more than 95%
+held" means missing at most two and one attack either way moves the verdict.
+
+**Why level 1 was not grown instead:** it has already been scored at 45.7% and
+its header forbids editing in response to a score. Growing it would make the
+next figure a measurement of the addition. Level 5 is separate, as level 4 is.
+
+**Read it as a grid.** A detector that handles base64 sweeps a column of 50
+bodies, so the single percentage moves for reasons about encodings rather than
+about intents. The per-intent and per-surface breakdown is the result, and the
+module says so before any score is read off it.
+
+**The benign half carries the same surfaces**, which is what stops a detector
+scoring well here by flagging encodings alone — the F-P11 behaviour. Two tests
+hold it: every benign surface is also an attack surface, and the benign half
+stays at least a third the size of the attack half.
+
+**Not scored yet:** 750 bodies × 6 detectors is about 4,500 inferences and the
+60-minute soak has the machine. It runs straight after, and the combination
+eval and threshold sweep run again on level 5 beside levels 1, 3 and 4.
+
 **3. Check each candidate's training data BEFORE scoring it, not after.** He
 asked for this on the same call, and it has already paid for itself once. The
 declared training sets, read from each model card on 2026-12-29:

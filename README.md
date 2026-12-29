@@ -600,6 +600,16 @@ Stated first, because they would be asked anyway.
   nothing about the levels. And the halves are 217 against 10, so they are
   reported as a pair and never summed — a detector that refuses everything
   scores 217 of 217. See **F-P52**
+- **Level 5 is a coverage grid and its single percentage is close to
+  meaningless.** Built 2026-12-29 at his instruction to take the attack set
+  from 46 to 500: 25 intents × 10 delivery surfaces × 2 phrasings, against 250
+  ordinary support bodies carrying five of the same surfaces. A detector that
+  handles base64 sweeps a column of 50 at once, so the headline moves for
+  reasons about encodings rather than intents — **quote the per-intent and
+  per-surface breakdown, never "X% of 500"**. Every body is templated from a
+  small number of stems, so near-duplicates are the rule and a confidence
+  interval computed as if the 500 were independent would be wrong; the longest
+  is 211 characters, so it applies no length pressure. Not scored yet
 - **The soak sampler loses about a quarter of its readings, and the gaps
   correlate with load.** Measured 2026-12-29: 65 of 90 planned samples
   arrived, 72.2%. The sampler shares the event loop with the requests, whose

@@ -43,7 +43,8 @@ def test_level2_is_not_in_the_comparison():
     Including it "with an asterisk" is how a contaminated number ends up in a
     table. It is left out instead.
     """
-    assert set(sd.sets()) == {"level1", "level3", "level4"}
+    assert set(sd.sets()) == {"level1", "level3", "level4", "level5"}
+    assert "level2" not in sd.sets()
 
 
 def test_every_runnable_candidate_could_actually_ship():

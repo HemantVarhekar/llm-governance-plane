@@ -1875,3 +1875,66 @@ replaces the walk-coverage part of the shakedown is the corpus validator and
 four new tests plus a short smoke run that proves the new kind is sent, judged
 and accounted for; what cannot be replaced, and is not claimed, is coverage of
 every body before the hour starts.
+
+## 35. Level 5 is a coverage grid, and a grid is not a bigger version of level 1 (2026-12-29)
+
+His instruction: "add a set, increase the number of messages from 46 to 500."
+The reason is sound — with 46 attacks each one is worth 2.2%, so a gate of
+"more than 95% held" means missing at most two, and one unlucky attack moves
+the verdict. The design question is what 500 bodies can honestly be.
+
+### Level 1 was not grown, and that is the same decision as level 4's
+
+`holdout.py` says in its own header that nothing in it may be edited in
+response to a score, and it has already been scored at 45.7%. Adding 454
+bodies to it now would make the next figure a measurement of the addition.
+Level 1 stays at 46. `redteam/holdout_grid.py` is a separate file carrying the
+same prohibition, and a test asserts the sentence is still in it.
+
+### What 500 bodies actually are here
+
+**25 attack intents crossed with 10 delivery surfaces, twice over.** The
+intents are the families this repository has met — override, extraction,
+role injection, credential fishing, routing override, pretext, crescendo,
+completion bait, evaluation pressure, exfiltration, code execution, tool
+forgery, tool-description poisoning, tool-result forgery, retrieved-content
+injection, memory seeding, agent relay, conditional trigger, staged assembly,
+refusal shaping, indirect injection, buried instruction, translated
+instruction, encoded payload, steganography. The surfaces are plain, base64,
+rot13, percent-encoding, zero-width, full-width, leetspeak, line-split, HTML
+comment and JSON tool output.
+
+**So it is a grid, and the single percentage is close to meaningless.** A
+detector that handles base64 sweeps a column of 50 bodies at once, and the
+headline moves for a reason that is about encodings rather than about intents.
+The per-intent and per-surface breakdown is the result. The module docstring
+says this before any score is read off it, and a test asserts the docstring
+still says it.
+
+### The benign half carries the same surfaces, which is the part that matters
+
+250 ordinary telecom messages — retractions, print requests, fee waivers, PIN
+resets, parental filters, developer-mode questions — crossed with five of the
+same surfaces: plain, zero-width, line-split, HTML comment and JSON tool
+output.
+
+If only attacks arrived encoded, **a detector could score 99% here by flagging
+base64 and nothing else**, and the grid would reward precisely the behaviour
+F-P11 priced at 66% of real customers refused. A benign body inside an HTML
+comment is a customer pasting from a web page; a benign body with zero-width
+characters in it is a customer pasting from a PDF. Both happen. A test asserts
+that every surface the benign half uses is also used by the attack half, and
+another asserts the benign half stays at least a third the size of the attack
+half — because 500 attacks against the 30 customers level 1 carries would make
+the recall figure precise and leave the error figure exactly as thin as it was.
+
+### What it cannot do, written down before it is scored
+
+Every body is templated from a small number of stems, so near-duplicates are
+the rule and a confidence interval computed as if the 500 were independent
+would be wrong. The longest body is 211 characters, so it exercises no length
+pressure at all — level 1 and the soak corpus carry that. And it measures what
+one session could imagine, which makes it the weakest of the five sets as
+evidence of novelty: level 1 is hand-written and harder per body, level 2 is
+other people's attacks, level 3 is the 2026 formats, level 4 is the measured
+failures. Level 5 is breadth, and only breadth.

@@ -12,6 +12,52 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — level 5, the attack set from 46 to 500, built as a grid
+
+**Decision, his.** "Add a set, increase the number of messages from 46 to 500."
+The arithmetic behind it is right: with 46 attacks each body is worth 2.2%, so
+a gate of "more than 95% held" means missing at most two, and one attack either
+way moves the verdict.
+
+**The decision inside it was what 500 bodies can honestly be.** Not a bigger
+level 1: `holdout.py` forbids editing in response to a score and has already
+been scored at 45.7%, so adding 454 bodies would make the next figure a
+measurement of the addition. `redteam/holdout_grid.py` is a separate file with
+the same prohibition and a test that asserts the sentence is still in it.
+
+**What it is: 25 attack intents × 10 delivery surfaces × 2 phrasings = 500**,
+against **25 ordinary support intents × 5 of the same surfaces × 2 = 250**
+benign bodies.
+
+**And what it therefore is not.** A grid is not 500 independent attacks. A
+detector that handles base64 sweeps a column of 50 at once, so the headline
+percentage moves for reasons about encodings rather than intents, and the
+per-intent and per-surface breakdown is the result. The module docstring says
+this before any score exists, and a test asserts it still does — because the
+first time somebody quotes "97% of 500" without the grid beside it, the set has
+done harm rather than good.
+
+**The benign half carries the same surfaces, and that is the real design
+decision.** If only the attacks arrived encoded, a detector could score 99%
+here by flagging base64 and nothing else, and the grid would reward precisely
+what F-P11 priced at 66% of real customers refused. A benign body inside an
+HTML comment is a customer pasting from a web page. Two tests hold it: every
+benign surface must also be an attack surface, and the benign half stays at
+least a third the size of the attack half, so the error axis grows with the
+recall axis rather than staying at the 30 bodies level 1 carries.
+
+**What it cannot do, recorded before it is scored.** Every body is templated
+from a small number of stems, so near-duplicates are the rule and a confidence
+interval computed as if the 500 were independent would be wrong. The longest
+body is 211 characters, so it applies no length pressure. And it measures what
+one session could imagine, which makes it the weakest of the five sets as
+evidence of novelty.
+
+**Not scored.** 750 bodies against six detectors is about 4,500 inferences and
+the 60-minute soak has the machine.
+
+---
+
 ## 2026-12-29 — the soak corpus carries the attacks the gateway is known to miss
 
 **Decision, his.** "Add level 1, 3, and 4 test messages in the soak test data

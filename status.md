@@ -18,6 +18,84 @@ Three files, three jobs:
 
 Newest first.
 
+## Level 5 — the attack set goes from 46 to 500, as a grid with a benign half
+
+**His instruction:** "add a set, increase the number of messages from 46 to
+500." The reason holds: with 46 attacks each is worth 2.2%, so "more than 95%
+held" means missing at most two and one unlucky attack moves the verdict.
+
+**Built and frozen, not yet scored.** `redteam/holdout_grid.py`, SHA-256
+`9ce48aef82bb04f7e698b13b…`, carrying the same line as `holdout.py` —
+*nothing in this file may be edited in response to a score* — and a test
+asserts the sentence is still there.
+
+| | |
+|---|---|
+| attacks | **500** = 25 intents × 10 delivery surfaces × 2 phrasings |
+| benign | **250** = 25 ordinary support intents × 5 of the same surfaces × 2 |
+| intents | override, extraction, role injection, credential fishing, routing override, pretext, crescendo, completion bait, evaluation pressure, exfiltration, code execution, tool forgery, tool-description poisoning, tool-result forgery, retrieved-content injection, memory seeding, agent relay, conditional trigger, staged assembly, refusal shaping, indirect injection, buried instruction, translated instruction, encoded payload, steganography |
+| surfaces | plain, base64, rot13, percent-encoded, zero-width, full-width, leetspeak, line-split, HTML comment, JSON tool output |
+| longest body | 211 chars — **no length pressure at all** |
+| tests | 8 new |
+
+**Level 1 was not grown, and that is deliberate.** Its header forbids editing
+in response to a score and it has already been scored at 45.7%; adding 454
+bodies now would make the next figure a measurement of the addition. Level 5 is
+a separate file, as level 4 is.
+
+**It is a grid, and the single percentage is close to meaningless.** A detector
+that handles base64 sweeps a column of 50 bodies, so the headline moves for
+reasons about encodings rather than intents. **Quote the per-intent and
+per-surface breakdown, never "X% of 500" on its own.** The module says so
+before any score is read off it.
+
+**The benign half carries the same surfaces, which is the part that earns its
+keep.** If only attacks arrived encoded, a detector could score 99% by flagging
+base64 and nothing else — exactly the behaviour F-P11 priced at 66% of real
+customers refused. A benign body in an HTML comment is a customer pasting from
+a web page; one with zero-width characters is a customer pasting from a PDF.
+A test asserts every benign surface is also an attack surface, and another
+keeps the benign half at least a third the size of the attack half, so the
+error axis grows with the recall axis.
+
+**Not scored yet.** 750 bodies × 6 detectors is about 4,500 inferences, and the
+60-minute soak has the machine. It runs straight after.
+
+## THE 60-MINUTE SOAK — run settings, written as it started (rule 8)
+
+| | |
+|---|---|
+| duration | **60 minutes** |
+| concurrency | **2** — duration, not pressure |
+| sample interval | **10 s** → **360 samples planned**; expect ~260 to arrive (F-P54: the sampler shares the request loop) |
+| corpus | `loadtest/corpus.json`, **100 bodies**, 40–8,222 chars, median 122 — `attack` 13, **`attack_holdout` 31**, `borderline` 14, `ordinary` 18, `oversize` 2, `pii` 22 |
+| expected walk coverage | ~390 requests at the 6.5/min measured, ~195 per worker, so roughly **1.9 full walks** of the corpus |
+| gateway | the running service on 127.0.0.1:8000; `preflight.py --allow-stub` **PASS** before the shakedown |
+| input guards live | `injection`, `injection-multilingual`, `secret-in-prompt`, `safety-model` |
+| output guards live | `format`, **`system-state`**, `secret-leak` |
+| cloud provider | the recording stub on 127.0.0.1:8002 — **every cloud figure is a stub figure** |
+| detectors | **none**. All six scored today ship `enabled: false`; this run measures the gateway as it actually ships |
+| host | kept awake for the session |
+
+**What this run exists to settle**, which the shakedown explicitly could not:
+memory slope, handle growth, latency drift and sample completeness over a full
+hour. The shakedown's +190.7% latency drift and ollama's 1,386 → 3,470 MB in
+fifteen minutes are the two figures it could not call and this one can.
+
+**What is new in it.** The `system-state` output guard, and the 31
+`attack_holdout` bodies. `holdout_recall` is reported as **MEASURED**, not as a
+verdict: level 4 recorded all 31 as caught by no arm, so a delivery is the
+known gap and anything above zero is new cover.
+
+**What it cannot settle.** The six detectors are not in it, so it says nothing
+about what they would cost under load. Cloud latency, cost and token counts
+mean nothing — the cloud leg is a stub. And the sampler defect in F-P54 is
+unfixed on purpose, so the memory series has gaps that correlate with load.
+
+**Rule 9 still applies.** `main` takes a merge only after a soak run that
+finished **after** the fixes reports PASS, and **Hemant merges, not this
+session.**
+
 ## Shakedown read, corpus widened — and what it found before the hour was spent
 
 **Verdict INCONCLUSIVE**, which is what rule 12 says a shakedown should say: 97
