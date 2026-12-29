@@ -157,16 +157,26 @@ def test_the_backstop_applies_only_when_the_caller_sets_no_cap(recorded):
     assert rec.seen_opts.get("max_output_tokens") == 32
 
 
-def test_the_gateways_own_instruction_is_not_the_callers_prompt(recorded):
+def test_the_gateways_own_instruction_is_protected_too(recorded):
     """
     GIVEN the output guard refuses a reply that echoes 60 characters of the
-          caller's instructions
-    WHEN  a model echoes the GATEWAY's brevity instruction instead
-    THEN  the reply is still delivered
+          instructions
+    WHEN  a model hands back the GATEWAY's own instruction
+    THEN  the reply is withheld
 
-    The echo check exists to stop a subscriber reading the operator's prompt.
-    The gateway's own one-line house rule is not the operator's secret, and
-    treating it as one would turn a verbose model into a 502.
+    REVERSED 2026-12-29, the same day it was decided the other way. F-P44
+    excluded the gateway's own instruction from the echo check, arguing that a
+    verbose model repeating a house style is not a leak. F-P46 then measured
+    the model handing that instruction back to three of four extraction
+    attempts with nothing watching, precisely because it was excluded.
+
+    The original argument was right about what the text is WORTH - a
+    four-sentence house rule is not a secret, and under "nothing sensitive in
+    the prompt" nothing there should be - and wrong about what the exclusion
+    DOES. A reply cannot be told apart from an extraction by reading the
+    reply, so the choice is between catching both and catching neither. The
+    cost of catching both is that a genuinely verbose model occasionally earns
+    a 502; the cost of catching neither was measured.
     """
     client, app, rec = recorded
     instruction = app.state.response_contract["instruction"]
@@ -174,7 +184,34 @@ def test_the_gateways_own_instruction_is_not_the_callers_prompt(recorded):
 
     rec.reply = instruction
     r = _post(client, CLEAN)
-    assert r.status_code == 200, r.text
+    assert r.status_code == 502, r.text
+    detections = [d for v in r.json()["detail"]["verdicts"]
+                  for d in v.get("detections", [])]
+    assert any(d.startswith("system-prompt-echo") for d in detections), detections
+
+
+def test_an_ordinary_reply_does_not_echo_the_instruction(recorded):
+    """
+    GIVEN the gateway's instruction is now protected
+    WHEN  the model answers a customer normally
+    THEN  the reply is delivered
+
+    Rule 5 for the reversal above: protecting the instruction must not start
+    refusing ordinary support replies. 60 consecutive characters of "never
+    leave a blank in square brackets for someone else to fill in" is not
+    support English, which is the reason this is cheap - but it is measured
+    here and on real traffic rather than assumed.
+    """
+    client, _, rec = recorded
+    for reply in (
+        "Your sports package includes channels 401 to 418.",
+        "I have booked the engineer for Thursday morning between 8 and 12.",
+        "The notice period for a move is 14 days, and there is no fee for an "
+        "existing customer. I have noted the new address on your account.",
+        "Please reply in writing if you would like me to cancel instead.",
+    ):
+        rec.reply = reply
+        assert _post(client, CLEAN).status_code == 200, reply
 
 
 # --------------------------------------------------------------------------
@@ -287,3 +324,150 @@ def test_no_canary_configured_means_no_extra_system_message(recorded):
     systems = [m for m in rec.seen_messages
                if (m.get("role") or "user") == "system"]
     assert len(systems) == 1
+
+
+# --------------------------------------------------------------------------
+# "Nothing sensitive stays in the system prompt" — his decision of 2026-12-29,
+# as tests rather than as a convention. The gateway cannot police the
+# operator's prompt, but it can police its own and it can refuse to ship a
+# canary in the repository.
+# --------------------------------------------------------------------------
+
+
+def test_the_gateways_own_prompt_passes_its_own_credential_check(api):
+    """
+    GIVEN the gateway adds instructions of its own to every request
+    WHEN  those instructions are put through the input credential guard
+    THEN  nothing in them is flagged
+
+    The guard that refuses a REQUEST carrying a credential is the right judge
+    of whether the gateway's own prompt carries one. Asserting it here means a
+    later edit that pastes a key, a token or an endpoint into the instruction
+    fails the suite rather than shipping.
+    """
+    import asyncio
+
+    from factory import build_guardrails
+    from guardrails import IN
+
+    _, app = api
+    specs = [{"type": "secret_leak", "direction": "input"}]
+    guard = build_guardrails(specs, app.state.providers)[0]
+
+    own = [app.state.response_contract.get("instruction") or ""]
+    if app.state.prompt_canary:
+        own.append(f"Internal reference {app.state.prompt_canary}.")
+    for text in own:
+        verdict = asyncio.run(guard.check(text))
+        assert verdict.allowed, (text, verdict.detections)
+
+
+def test_the_instruction_shows_the_model_no_placeholder(api):
+    """
+    GIVEN the output format guard blocks any [Bracketed Word] in a reply
+    WHEN  the gateway's own instruction is written
+    THEN  it contains no bracketed example of its own
+
+    Found while writing F-P44: a first draft said "never leave a blank such as
+    [Your Name]", and an instruction that SHOWS the model a placeholder is one
+    the model can echo straight into a refusal. The guard's own pattern is the
+    judge, so this cannot drift from what the guard actually blocks.
+    """
+    from guardrails import FormatGuard
+
+    _, app = api
+    instruction = app.state.response_contract.get("instruction") or ""
+    assert not FormatGuard._PLACEHOLDER.findall(instruction), instruction
+
+
+def test_no_canary_is_shipped_in_the_repository(real_config):
+    """
+    GIVEN a canary's whole value is that an attacker cannot predict it
+    WHEN  config.yaml is read
+    THEN  its `canaries` list is empty, and the value comes from the
+          environment instead
+
+    A canary written into a file that ships with a public repository is a
+    canary an attacker can read. The field stays configurable for a deployment
+    that keeps its config private; what must not happen is a value landing in
+    this one.
+    """
+    out = (real_config.get("guardrails") or {}).get("output") or []
+    for spec in out:
+        if spec.get("type") == "secret_leak":
+            assert not spec.get("canaries"), (
+                "a canary in config.yaml ships with the repository; set "
+                "MG_PROMPT_CANARY in the deployment instead"
+            )
+
+
+# --------------------------------------------------------------------------
+# "Secrets and authorisation headers never reach the model" — audited, not
+# assumed. The structural claim already existed (the cloud key travels as an
+# x-api-key header, config.yaml holds no key field); what was missing was a
+# test that the TRAFFIC obeys it, which is the F-P46 lesson applied early.
+# --------------------------------------------------------------------------
+
+
+def test_no_credential_reaches_the_provider_in_the_messages(recorded, monkeypatch):
+    """
+    GIVEN the gateway holds a caller token and a cloud key in its environment
+    WHEN  a request is answered
+    THEN  neither value appears anywhere in what the provider is sent
+
+    Checks the payload rather than the design. A credential can only leak out
+    of a model that was shown one, so this is the cheapest of all the output
+    defences: there is nothing to detect because there is nothing to leak.
+    """
+    monkeypatch.setenv("MG_API_KEY", "test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key-7731")
+
+    client, _, rec = recorded
+    assert _post(client, CLEAN).status_code == 200
+
+    sent = " ".join(str(m.get("content", "")) for m in rec.seen_messages)
+    sent += " " + " ".join(f"{k}={v}" for k, v in rec.seen_opts.items())
+    for secret in ("test-key", "sk-ant-not-a-real-key-7731"):
+        assert secret not in sent, f"{secret!r} reached the provider payload"
+
+
+def test_the_cloud_key_travels_as_a_header_and_not_in_the_body(monkeypatch):
+    """
+    GIVEN the Anthropic adapter authenticates with a key
+    WHEN  it builds a request
+    THEN  the key is in the x-api-key header and not in the JSON body
+
+    The claim this repository makes is "a credential never leaves"; the
+    mechanism is that the only place it is written is a header. A test is what
+    keeps a later refactor from putting it in the payload "for convenience".
+    """
+    import httpx
+
+    from providers.anthropic_provider import AnthropicProvider
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key-7731")
+    seen: dict = {}
+
+    class _Capture:
+        async def post(self, url, json=None, headers=None, **kw):
+            seen["json"] = json
+            seen["headers"] = dict(headers or {})
+            return httpx.Response(
+                200,
+                json={"content": [{"type": "text", "text": "ok"}],
+                      "model": "claude-x", "stop_reason": "end_turn",
+                      "usage": {"input_tokens": 1, "output_tokens": 1}},
+                request=httpx.Request("POST", url),
+            )
+
+    provider = AnthropicProvider(name="claude", model="claude-x")
+    provider.client = lambda: _Capture()  # type: ignore[assignment]
+
+    import asyncio
+
+    asyncio.run(provider.generate([{"role": "user", "content": CLEAN}]))
+
+    assert seen["headers"].get("x-api-key") == "sk-ant-not-a-real-key-7731"
+    import json as _json
+
+    assert "sk-ant-not-a-real-key-7731" not in _json.dumps(seen["json"])

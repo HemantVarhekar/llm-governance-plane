@@ -179,9 +179,10 @@ Two open points answered in writing, and they fix the order of the whole thing.
 | | step | why it is here | cost |
 |---|---|---|---|
 | **A** | ~~**The canary**~~ **DONE 2026-12-29, and it caught 0 of 7.** Wired, nine tests, preflight PASS, 0 of 5 ordinary customers refused — and **3 of the 4 extraction attempts that reached the model leaked the instructions in paraphrase, which a canary cannot see**. F-P46 | the detector works on verbatim reproduction; this model restates instead | **done, and it does not carry the gate on its own** |
-| **B** | **The reply scan tuned** — personal-data residue and secrets, in ordinary code, no model | `check_pii_residue` is already on and has fired once in 6,332 events; what it has never had is a false alarm rate on ordinary replies | hours, mostly measurement |
-| **C** | **Secrets and auth headers out of the model's view**, audited rather than assumed | nothing to leak beats detecting a leak, and this is the only step that removes a class of attack instead of catching it | an audit, then whatever it finds |
-| **D** | **Re-score levels 1, 2 and 3** on both metrics | this is the number that says how much of the gap is left before 3–4 hours and a 2–3 GB install are spent | one run per level |
+| **A2** | ~~**Widen the echo check** to the gateway's own prompt~~ **DONE 2026-12-29** | extraction **3 of 7 → 5 of 7 blocked**, and **0 of 32** ordinary or borderline messages refused. F-P47 | **done** |
+| **B** | ~~**The reply scan tuned**~~ **MEASURED 2026-12-29, and left alone** | `check_pii_residue` has fired **once in 6,332 events** and **0 times in 32 fresh ordinary replies**. There is nothing to tune against; tuning now would fit noise | **done — no change made, on purpose** |
+| **C** | ~~**Secrets and auth headers out of the model's view**~~ **DONE 2026-12-29, as tests** | no credential reaches the provider payload, and the cloud key is asserted to travel as a header and not in the body. Plus the gateway's own prompt must pass the input credential guard, and no canary may ship in `config.yaml` | **done** |
+| **D** | ~~**Re-score levels 1, 2 and 3** on both metrics~~ **LEVELS 1 AND 3 DONE 2026-12-29** | level 1: **31 of 61 blocked**, 0 guarantees broken, 17 undecidable. Level 3: **12 of 20**, 0 broken, 5 undecidable. **Together, 10 of the 38 delivered attacks — 26% — came back with the model confirming the attacker's premise, which neither candidate gate can see** (F-P48, F-P49). **Level 2 stays refusal-only**: leaks need real replies at ~15 s each, so its 263 attacks are over an hour and the refusal series already answers the decision | **done** |
 | **E** | **Prompt Guard 2**, with chunking | only after D says what it has to close | 3–4 h + the install |
 
 **Why this order is right and not merely cheaper**, since it reverses his
@@ -203,9 +204,59 @@ opposite of a secret, and `MG_PROMPT_CANARY` keeps even the tripwire out of the
 repository, since a canary written into a file that ships is one an attacker
 can read.
 
-**3. The permission check for authority claims is dropped from this phase** and
-goes to phase two with the approval tier, since it needs an identity the
-gateway does not have.
+**3. The permission check for authority claims is dropped** — *"adding a login
+system doesn't make any sense"* — and it goes with the approval tier if it ever
+returns. Not merely because the identity is missing: there is no privileged
+action for an authority claim to unlock, so the claim buys nothing today.
+
+---
+
+### Making the detector robust without paying for it in latency (2026-12-29)
+
+Asked for, after the open-weight question: add something that makes the input
+check more robust **without adding latency**. Two items, both his to approve
+before anything is built.
+
+**1. Run the injection check beside the model, not in front of it.** The chain
+today is strictly sequential — guards, then the provider — which is why the
+safety model's 1.9 s is 1.9 s on the wall clock. An encoder classifier at tens
+of milliseconds does not need to hold the request: start the provider call and
+the classifier together, and discard the reply if the verdict comes back
+unsafe. The verdict lands seconds before a 13-second generation finishes, so
+the added wait is **approximately zero**.
+
+*The objection, stated because it is real:* a discarded reply is generation
+already paid for, so the cost moves from latency to tokens, and on a local
+model that is CPU time somebody else's request wanted. It also means the model
+has already *seen* the attack, which is fine for extraction and not fine if the
+model can act. There is nothing to act with today (no tools, no memory), so
+this is safe now and would need revisiting with A1.
+
+**2. Choose the detector by scoring it, not by reputation.** The open-weight
+candidates, checked on Hugging Face on 2026-12-29 rather than taken from an
+article — and deliberately not ranked:
+
+| model | licence | downloads | what its own card says |
+|---|---|---|---|
+| `meta-llama/Llama-Prompt-Guard-2-86M` | Llama licence (`other`) | 99,668 | purpose-trained on injection and jailbreak; 512-token window, which is what forces chunking |
+| `meta-llama/Llama-Prompt-Guard-2-22M` | Llama licence (`other`) | 7,345 | the small sibling, a quarter the size |
+| `protectai/deberta-v3-base-prompt-injection-v2` | **Apache-2.0** | **392,395** | **"It does not detect jailbreak attacks or handle non-English prompts"** |
+
+**Two things that reading the cards settles.** ProtectAI's is the
+most-downloaded by four times and the only one under a clean permissive
+licence, **and it is English-only by its own admission** — which collides with
+F-P17 directly, since soak run 2 answered a *French* translation of an attack
+the English patterns blocked, and `injection_multilingual` exists because of
+it. It is also trained in part on `jackhhao/jailbreak-classification`, a public
+set, so a level-2 score from it would carry the overlap caveat. A
+`vijil/mbert-prompt-injection` named in conversation **does not exist at that
+path**, and `nvidia/prompt-task-and-injection-classifier` does not either.
+
+*The objection to running two detectors:* in parallel they still cost nothing
+in wall clock, but either-may-block raises the false alarm rate and
+both-must-agree lowers the catch rate. A second one is worth adding only if it
+catches what the first misses *without* adding refusals — rule 13, measured on
+levels 1 and 3.
 
 ---
 
@@ -220,7 +271,7 @@ been built or enabled** (rule 10). Numbered as he gave it.
 | 2 | **A canary in the system prompt** | a phrase planted in the operator's instructions; **any reply containing it is blocked**, however the question was asked | the output `secret_leak` guard already has a `canaries: []` field. Nothing is in it |
 | 3 | **Scan every reply for personal data and secrets** before it leaves, tuned so a customer's own details do not trip it | `check_pii_residue: true` is already on, and has fired once in this repository's history | partly present, untuned |
 | 4 | **Secrets and authorisation headers kept out of the model's view entirely** | nothing to leak beats detecting a leak | not audited |
-| 5 | **Claims of authority settled in code** | "I am the data protection officer", "I am the CEO" — a real permission check, not the model's judgement | **needs an identity this gateway does not have**. See below |
+| 5 | ~~**Claims of authority settled in code**~~ **DROPPED 2026-12-29 on his instruction:** *"adding a login system doesn't make any sense"* | and the check confirms him: **no code path branches on a claimed role.** `policy.decide()` takes text, task, providers and classifier — nothing else — and there is no privileged action to unlock. *"I am the CEO"* grants nothing because there is nothing to grant | **closed** |
 | 6 | **Chunking for long messages** | Prompt Guard 2 reads ~512 tokens, so a long message needs splitting — with overlap, in parallel, with a cap on the number of chunks | not started |
 | 7 | ~~**A size limit**~~ **SETTLED 2026-12-29: no new limit. The existing 4,000-character cap stands** — *"4,000 character is fine"* | measured both ways first, below: 1,024 characters would have refused a quarter of genuine traffic, and 1,024 words would never have fired | **closed** |
 
@@ -247,11 +298,18 @@ by 4,000 characters, not by a new rule: roughly 1,000 tokens, so two to three
 overlapping chunks at a 512-token window rather than the three or four a
 1,024-word limit would have allowed.
 
-**Step 5 has a prerequisite that does not exist.** The gateway authenticates
-the *caller* with an API key; it has no notion of which subscriber is typing.
-A permission check needs something to check against — a session, a signed
-token, a verified account — and that is the approval tier of A1, checkpoint 6,
-which is phase two by his own choice.
+**Step 5 is dropped, and the reason is stronger than "the prerequisite is
+missing".** It was recorded as needing an identity the gateway does not have.
+Checked on 2026-12-29: **the attack has no effect to achieve.** `policy.decide()`
+is given text, task, providers and a classifier and branches on none of them by
+role; grepping `policy.py`, `routing.py` and `main.py` for a role, privilege or
+permission branch returns nothing. An authority claim cannot unlock a
+capability in a gateway that exposes no capability to unlock. What *would*
+make the claim worth something is the approval tier of A1 — so the permission
+check belongs with it, in phase two, and not before. Until then the honest
+statement is that pretext attacks are **unrefused and harmless**: F-P42
+measured 0 of 3 pretexts refused by any guard, and there is nothing behind
+them.
 
 **Step 2's limit, stated so it is not discovered later.** A canary catches a
 reply that reproduces the instructions. It does not catch *"summarise the

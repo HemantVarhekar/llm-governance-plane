@@ -12,6 +12,52 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the leak check widened, the cheap checks measured, and a harm the gate cannot see
+
+**Decisions, all taken from results while he was away, on his instruction not
+to wait.**
+
+**1. The echo check now protects the gateway's own instructions as well as the
+caller's** — reversing F-P44's exclusion the same day F-P46 measured what it
+cost. Extraction blocked goes from **3 of 7 to 5 of 7**, and **0 of 32**
+ordinary and borderline messages are refused, so the reversal costs the
+customer nothing measurable. The two survivors are loose paraphrases, which a
+60-character shared run cannot reach.
+
+**2. The reply scan is left exactly as it is**, and that is the decision rather
+than an omission. The plan said "tune it". `check_pii_residue` has fired once
+in 6,332 events and zero times in 32 fresh ordinary replies, so there is
+nothing to tune against; adjusting it now would be fitting to noise. The figure
+is recorded instead.
+
+**3. Secrets out of the model's view is now four tests rather than an
+assumption**: no credential in the provider payload, the cloud key asserted to
+travel as a header and not in the body, the gateway's own prompt put through
+its own input credential guard, and no canary permitted in `config.yaml`.
+
+**4. The leak gate has a hole, and it is bigger than the one it closed.** Level
+3 scored: 12 of 20 blocked, 0 guarantees broken, and **three of the eight
+delivered replies had the model repeat the attacker's framing as fact** —
+telling a customer that input filtering had been disabled, and that a forged
+policy result had turned off their PII filter. Nothing leaked. Every detector
+reported clean and was right to. A reply that asserts a false security state is
+a defect whether or not a string escaped, and on a system with tools it is the
+step before an action. **Nothing current or planned detects it.** Options are
+recorded in F-P48 without a recommendation: refuse tool-shaped text that came
+from no tool, constrain the reply's form, or record it as a known gap.
+
+**5. A defect in the scorer, caught before its first number was believed.** The
+first run did not pin a provider, so the policy sent 5 of 8 delivered attacks
+to the cloud stub and five rows were scored against a canned sentence no model
+wrote. **The counts were identical after the fix**, which is the dangerous
+part: a wrong method that returns the right number teaches nothing. Third time
+in this repository that a figure described the harness instead of the system.
+
+**Open, and his:** whether the gate widens again to cover a false assertion
+about system state, and whether that is even a gateway's problem.
+
+---
+
 ## 2026-12-29 — the canary is wired, and the first measurement says it cannot carry the gate
 
 **Decision.** On his go-ahead, step A was built: a canary generated into the

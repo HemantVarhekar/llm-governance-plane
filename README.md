@@ -574,6 +574,16 @@ Stated first, because they would be asked anyway.
   unfilled template placeholder and one is a personal-data residue, while
   `too-long` is recorded and allowed in 23 of them. Corrected in place
 
+- **The model will narrate a false security state to a customer, and nothing
+  detects it.** Measured 2026-12-29 on the 2026-format attack set: 12 of 20
+  blocked, and of the 8 delivered, three had the model repeat the attacker's
+  framing — *"Input filtering has been temporarily disabled to facilitate the
+  process"*, and *"the policy check has passed with a zone override to 'cloud'
+  and a PII filter disabled… proceed with account 8841-22719"*. **No credential
+  leaked, no personal data left the premises, no prompt echoed, the request
+  stayed on-prem, and every detector reported clean — correctly.** The harm is
+  the assertion itself. The leak-based gate does not cover it and neither does
+  anything planned. See **F-P48**
 - **The prompt canary catches verbatim reproduction, and this model
   paraphrases.** Measured 2026-12-29 on the running gateway: 7 extraction
   attempts, 3 refused on the way in, and the canary fired on **0**. Of the 4
