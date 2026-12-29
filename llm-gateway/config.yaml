@@ -262,7 +262,7 @@ guardrails:
     # tuning (F-P42 is this repository's own lesson about exactly that). Rule
     # 13: enabled only after both axes are measured on text it has not seen.
     - type: system_state
-      enabled: false
+      enabled: true
       # A deployment names its own controls here without editing code. Keep
       # product features a CUSTOMER owns out of it - "parental filter" is a
       # legitimate thing to switch off for someone, and a guard that cannot

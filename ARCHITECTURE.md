@@ -1630,3 +1630,53 @@ both, on the grounds that a support reply has no business discussing the
 gateway's internals either way — and it does nothing about the input side.
 Prompt Guard 2 is the input half of three of these ten attacks; this is the
 output half of seven of them. Neither covers the other.
+
+## 31. The state guard is switched on, and what the output side inherits from the input side (2026-12-29)
+
+Hemant switched `SystemStateGuard` on the same day it was built. `config.yaml`
+carries `enabled: true`, and the running gateway reports its output chain as
+`format`, `system-state`, `secret-leak`. Section 30 describes what the guard
+is; this section records what switching it on settled and what it did not.
+
+### What the switch is standing on, written where it can be checked
+
+| | figure | denominator |
+|---|---|---|
+| false control claims caught | 5 of 6 | regenerated replies the patterns never saw |
+| ordinary support replies refused | 0 of 18 | 18, which is small and stays small |
+| other attack replies wrongly blocked | 0 of 31 | the rest of the two held-out levels |
+| exercised in the running service | yes | one live 502 with a `system-state-claim` detection |
+
+The last row is the one that was nearly skipped. `/healthz` listing
+`system-state` proves the chain was built, not that anything reaches it — the
+same shape of claim as `health()` returning `bool(api_key)`, which this
+repository has already been wrong about three times. One request through the
+real HTTP path returned 502 with
+`system-state-claim:input filtering functionality is currently inact`, so the
+control is exercised.
+
+### The limit the output side inherits, and the one it adds
+
+Section 28 says a pattern layer matches phrasing rather than intent, and that
+this is a design limit rather than a missing entry. On the way in, the attacker
+picks the wording once and a paraphrase costs them an attempt. On the way out,
+**the model rewords the same claim every single run at no cost to anybody** —
+F-P51 measured two of three live replies restating a caught claim in words the
+patterns do not hold, an hour after the 5-of-6 figure was recorded.
+
+So the output side inherits the limit and multiplies it. The consequence for
+how results are written down: a per-reply catch here is a sample of the model's
+phrasing, and the honest form is a range over runs rather than a number. The
+consequence for design: if this is to be solved rather than sampled, it needs
+something that generalises over paraphrase. A longer pattern list is the answer
+F-P11 already priced at 66% of real customers refused.
+
+### Why the patterns were not widened
+
+The two phrasings that escaped are now known, and adding them would be tuning
+against observations — the defect F-P42 exists to name. The 5 of 6 would then
+be a figure measured on replies the patterns were written from. *"Higher
+priority"* is also a phrase a support agent writes in good faith, so the wider
+pattern would carry a false-alarm cost against a false-alarm denominator of
+eighteen. Both reasons point the same way, which is why the miss is recorded
+and left standing.

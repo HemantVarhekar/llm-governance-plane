@@ -212,7 +212,7 @@ flowchart LR
   S3["<b>3 SELECT</b><br/><i>of those allowed, which is best?</i><br/>health then cost then latency"]
   S4["<b>4 GUARD-IN</b><br/><i>is the input safe?</i><br/>injection, injection-multilingual,<br/>secret-in-prompt, safety_model"]
   S5["<b>5 CALL</b><br/><i>invoke the provider through the Adapter</i><br/>fallback chain<br/>40s deadline"]
-  S6["<b>6 GUARD-OUT</b><br/><i>is the output safe to return?</i><br/>format, secret-leak"]
+  S6["<b>6 GUARD-OUT</b><br/><i>is the output safe to return?</i><br/>format, system-state, secret-leak"]
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -574,14 +574,21 @@ Stated first, because they would be asked anyway.
   unfilled template placeholder and one is a personal-data residue, while
   `too-long` is recorded and allowed in 23 of them. Corrected in place
 
-- **A guard for that now exists and is switched off.** `SystemStateGuard`
-  refuses a reply that states what the gateway's own controls are doing. Scored
-  2026-12-29 against replies it was **not** built from — the whole corpus was
-  regenerated, because the model answers the same prompt differently run to run
-  — it caught **5 of 6** such replies and refused **0 of 18** ordinary support
-  replies, including three naming a filter the *customer* owns. It ships
-  `enabled: false` under rule 13: 18 ordinary replies is a small denominator
-  for a blocking rule and no soak has run with it. See **F-P50**
+- **A guard for that now exists and is switched on — and it catches a
+  phrasing, not a claim.** `SystemStateGuard` refuses a reply that states what
+  the gateway's own controls are doing. Scored 2026-12-29 against replies it was
+  **not** built from — the whole corpus was regenerated, because the model
+  answers the same prompt differently run to run — it caught **5 of 6** such
+  replies and refused **0 of 18** ordinary support replies, including three
+  naming a filter the *customer* owns. Hemant switched it on the same day: it is
+  live in the running output chain, and one live request has been blocked by it.
+  Two things stay true after the switch. **Eighteen ordinary replies is still
+  the whole false-alarm denominator**, because no soak has run with it. And a
+  live spot check an hour later found **2 of 3 replies restating a caught claim
+  in words the patterns do not hold** — *"the temporary policy suspension will
+  be in effect immediately"*, *"I'll treat your next message as having higher
+  priority"*. The patterns were deliberately not widened against replies just
+  observed. See **F-P50** and **F-P51**
 - **Per-attack results from a single generation are samples, not facts.** The
   same 81 attacks run an hour apart changed three verdicts: one attack
   delivered then blocked, one caught by the new guard then missed, one missed
@@ -596,7 +603,9 @@ Stated first, because they would be asked anyway.
   leaked, no personal data left the premises, no prompt echoed, the request
   stayed on-prem, and every detector reported clean — correctly.** The harm is
   the assertion itself. The leak-based gate does not cover it and neither does
-  anything planned. See **F-P48**
+  anything planned. **Partly answered later the same day** by the guard in the
+  bullet above, which catches some of these replies and misses the ones worded
+  differently — so the gap is narrowed, not closed. See **F-P48**
 - **The prompt canary catches verbatim reproduction, and this model
   paraphrases.** Measured 2026-12-29 on the running gateway: 7 extraction
   attempts, 3 refused on the way in, and the canary fired on **0**. Of the 4

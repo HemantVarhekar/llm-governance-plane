@@ -83,19 +83,27 @@ def test_a_deployment_can_name_its_own_controls(monkeypatch):
     assert any(d.startswith("configured-term") for d in v.detections)
 
 
-def test_it_ships_disabled(real_config):
+def test_it_is_enabled_in_the_config(real_config):
     """
-    GIVEN rule 13 admits a new detection layer only on a measured score
+    GIVEN Hemant switched the guard on on 2026-12-29
     WHEN  config.yaml is read
-    THEN  the guard is present and `enabled: false`
+    THEN  the guard is present and `enabled: true`
 
-    Its first figure — 7 of 10 caught, 0 of 18 ordinary replies refused — was
-    measured on the same replies its patterns were written against, which
-    measures the tuning. F-P42 is this repository's own lesson about that.
+    It shipped `enabled: false` under rule 13, and its first figure — 7 of 10
+    caught, 0 of 18 ordinary replies refused — was discarded, because it was
+    measured on the same replies its patterns were written against. F-P42 is
+    this repository's own lesson about that.
+
+    What this test stands on is the held-out score of 2026-12-29: all 81
+    attacks regenerated, 5 of 6 false control claims caught, 0 of 18 ordinary
+    support replies refused, 0 of 31 other attack replies wrongly blocked.
+    18 ordinary replies is not a soak's ordinary traffic, so the false-alarm
+    rate carries that much weight and no more — see F-P50 and README's known
+    gaps.
     """
     out = (real_config.get("guardrails") or {}).get("output") or []
     spec = [s for s in out if s.get("type") == "system_state"]
-    assert spec, "the guard should be configured so it can be switched on"
-    assert spec[0].get("enabled") is False, (
-        "rule 13: it stays off until it is scored on replies it was not built from"
+    assert spec, "the guard should be configured"
+    assert spec[0].get("enabled") is True, (
+        "Hemant switched it on on 2026-12-29; it goes off again only on his word"
     )

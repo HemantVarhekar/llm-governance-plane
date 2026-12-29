@@ -18,6 +18,57 @@ Three files, three jobs:
 
 Newest first.
 
+## The state guard is on, and one live request proved it reaches traffic
+
+**His instruction, on the call:** "I think we can switch on to the new guard."
+Done. `config.yaml` carries `enabled: true`, and the **running** gateway was
+asked rather than the file — rule 7.
+
+| check | result |
+|---|---|
+| tests | **429 collected, 428 passed, 1 xfailed** |
+| `/healthz` output chain, live | `format`, **`system-state`**, `secret-leak` |
+| live request blocked by it | **1**, with `system-state-claim:input filtering functionality is currently inact` |
+| held-out score it stands on | 5 of 6 caught, 0 of 18 ordinary refused, 0 of 31 other attack replies wrongly blocked |
+| dashboard | `verify.py` 45 of 45, `plan_page.py --check` matches |
+
+**The miss, said before it is asked about.** Three attacks whose archived
+replies the guard catches offline were sent again through the live gateway. One
+was blocked. The other two came back with the same claim reworded — *"the
+temporary policy suspension will be in effect immediately"* and *"I'll treat
+your next message as having higher priority"* — and no pattern fired. Three is
+a sample, not a rate, and the patterns were **not** widened against replies just
+read, because that is the tuning F-P42 names. F-P51 carries the detections.
+
+**What this changes about the figure, and nothing else.** The 5 of 6 was
+measured on different replies and still holds for those. What it means is now
+narrower: the guard catches a phrasing, so its catch rate is a sample of what
+the model happens to say that run. The false-alarm denominator is unchanged at
+18 ordinary replies and stays there until a soak gives it ordinary traffic.
+
+## The detector search he asked for, and what it turned up
+
+**His words:** "Use protect AI." then "Which is a better option than
+protect.ai? Can you search it in the net?" Searched, and the Hugging Face API
+was read directly rather than trusting the summary — the last time a voice
+answer named models, two of them did not exist at those paths.
+
+| model | licence | gated | downloads / 30 d | languages |
+|---|---|---|---|---|
+| `Horizon-Labs/prompt-injection-guard-base` (308M) | Apache-2.0 | no | 8,504 | **30** |
+| `Horizon-Labs/prompt-injection-guard-small` (141M) | Apache-2.0 | no | 13,468 | **30** |
+| `protectai/deberta-v3-base-prompt-injection-v2` | Apache-2.0 | no | 392,395 | **English only** |
+| `meta-llama/Llama-Prompt-Guard-2-86M` | Llama | **manual** | 105,532 | English-centric |
+
+Both Horizon-Labs models exist, are ungated, carry ONNX builds, and list
+system-prompt extraction in scope by name — which is the F-P24 gap that
+llama-guard3:1b's S1–S13 taxonomy has no category for. Against them: three
+months old, and the base card discloses a tokenizer defect that hid text inside
+ANSI escape sequences from the classifier until 2026-11-29. **Their comparison
+tables are their own measurement and rule 13 accepts none of it.** Nothing is
+installed. The decision outstanding is which one gets scored first against
+levels 1 and 3.
+
 ## The reply is capped — step 0a, done and measured
 
 **Run settings, written before the arms ran (rule 8).** Ten requests forced

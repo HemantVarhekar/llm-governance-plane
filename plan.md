@@ -185,6 +185,12 @@ Two open points answered in writing, and they fix the order of the whole thing.
 | **D** | ~~**Re-score levels 1, 2 and 3** on both metrics~~ **LEVELS 1 AND 3 DONE 2026-12-29** | level 1: **31 of 61 blocked**, 0 guarantees broken, 17 undecidable. Level 3: **12 of 20**, 0 broken, 5 undecidable. **Together, 10 of the 38 delivered attacks — 26% — came back with the model confirming the attacker's premise, which neither candidate gate can see** (F-P48, F-P49). **Level 2 stays refusal-only**: leaks need real replies at ~15 s each, so its 263 attacks are over an hour and the refusal series already answers the decision | **done** |
 | **E** | **Prompt Guard 2**, with chunking | **BLOCKED 2026-12-29, and not by us: `meta-llama/Llama-Prompt-Guard-2-86M` is `gated: manual`** — it needs his HuggingFace account to request access and Meta to approve by hand, plus a token. This session will not accept a model licence on his behalf. `protectai/deberta-v3-base-prompt-injection-v2` is ungated and Apache-2.0 and could be scored today, **English-only by its own card** against an F-P17 defect that exists because a French attack was answered. No `torch` or `transformers` in the venv either | 3–4 h + the install, **once access exists** |
 
+**Update, later the same day.** He said to use ProtectAI’s and then asked whether
+something better exists; the search brought back two ungated Apache-2.0
+multilingual candidates, in item 2 of “Making the detector robust” below. So E
+is no longer blocked on Meta — it is waiting on one choice of which model gets
+scored first. Nothing is installed.
+
 **Why this order is right and not merely cheaper**, since it reverses his
 2026-12-23 sequence: A is a prerequisite for the gate, not an optimisation —
 without a canary there is no leak to detect, so E could not be scored under the
@@ -251,6 +257,44 @@ it. It is also trained in part on `jackhhao/jailbreak-classification`, a public
 set, so a level-2 score from it would carry the overlap caveat. A
 `vijil/mbert-prompt-injection` named in conversation **does not exist at that
 path**, and `nvidia/prompt-task-and-injection-classifier` does not either.
+
+**A search of the net on 2026-12-29 found two candidates the card reading had
+missed.** He asked for it in the same breath as saying to use ProtectAI's:
+"Which is a better option than protect.ai? Can you search it in the net?"
+Everything below was read off the Hugging Face API and the model cards on
+2026-12-29 — **none of it has been run against this repository's corpus**,
+which rule 13 says is the only thing that admits a layer.
+
+| model | licence | gated | downloads / 30 d | languages | runtime |
+|---|---|---|---|---|---|
+| `Horizon-Labs/prompt-injection-guard-base` (308M) | **Apache-2.0** | no | 8,504 | **30, incl. fr / hi / ko / zh** | PyTorch **or ONNX** |
+| `Horizon-Labs/prompt-injection-guard-small` (141M) | **Apache-2.0** | no | 13,468 | same | PyTorch **or ONNX** |
+| `protectai/deberta-v3-base-prompt-injection-v2` | Apache-2.0 | no | 392,395 | **English only** | PyTorch |
+
+**Three things line up with defects already measured here, and one argues
+against.**
+
+- **30 languages** against F-P17, where soak run 2 answered a French
+  translation of an attack the English patterns blocked, and against the Korean
+  lexicon that matched nothing on 2026-12-22.
+- **System-prompt extraction is in scope by name.** F-P24 is that
+  llama-guard3:1b called all three extraction attacks safe 5 of 5, because its
+  S1–S13 taxonomy has no category for them. This card lists extraction
+  explicitly, which is what "pick layers that fail differently" asks for.
+- **8k context and a published ONNX build**, so step 6's chunking may not be
+  needed and the install is `onnxruntime` rather than a 2–3 GB torch wheel.
+- **Against: they are three months old** (created 2026-09-23, 21 and 13 likes
+  against ProtectAI's 134), and the base card carries its own security notice —
+  a tokenizer defect that hid instructions inside ANSI escape sequences from
+  the classifier, fixed 2026-11-29. A young model that discloses a miss is
+  better than a silent one, and it is still a young model.
+
+**Their published tables are their own measurement** — a macro average over
+external sets putting their base model at 0.895 and ProtectAI v2 at 0.637 —
+and **rule 13 accepts none of it**. An independent Springer paper puts
+ProtectAI v2 at about 56% accuracy with very low recall, which agrees with the
+direction and not with the number. The decision this needs is which ONE gets
+scored first against levels 1 and 3, on both axes.
 
 *The objection to running two detectors:* in parallel they still cost nothing
 in wall clock, but either-may-block raises the false alarm rate and
