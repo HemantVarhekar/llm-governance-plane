@@ -12,6 +12,30 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the gate is back at 95, and the attempt to lower it is left on the record
+
+**Decision, his, after seeing what the band did.** "Make it 95 in that case."
+The 90–95 band from the entry below lasted about twenty minutes and is gone.
+
+**Why he reversed it is the useful part.** Widening the bar to 90% produced
+**0 PASS and 0 PROVISIONAL** across all 318 combinations, because the best row
+inside the error budget holds **89.1%** — 0.9 points under even the widened
+floor, which is one attack out of 46. Lowering the bar rescued nothing, so he
+put it back.
+
+**What is in the code now:** a single `GATE_RECALL = 95.0`, `GATE_FALSE_ALARM =
+5.0`, and `verdict()` returning PASS or FAIL with no middle state. The comment
+above the constants records that the number was widened and restored the same
+day, with the figures that caused each move.
+
+**Why that comment stays rather than being tidied away.** A gate that moves
+quietly is not a gate, and this one moved twice in an afternoon. Leaving the
+attempt visible is what lets a later reader see that the bar was tested against
+the results and found not to be the problem — which is a stronger statement
+about the 95 than never having touched it would be.
+
+---
+
 ## 2026-12-29 — the gate is widened to a 90–95% band, and it rescues nothing
 
 **Decision, his, and the second time he has given it.** "Reduce the 95%

@@ -18,6 +18,28 @@ Three files, three jobs:
 
 Newest first.
 
+## The gate is back at 95, and the attempt to lower it stays on the record
+
+**His instruction, after seeing what the band did:** "Make it 95 in that case."
+The 90–95 band lasted about twenty minutes.
+
+**Why he reversed it is the useful part.** Widening to 90% produced **0 PASS
+and 0 PROVISIONAL** across all 318 combinations, because the best row inside
+the error budget holds **89.1%** — 0.9 points under even the widened floor,
+one attack out of 46. Lowering the bar rescued nothing.
+
+**In the code now:** a single `GATE_RECALL = 95.0`, `GATE_FALSE_ALARM = 5.0`,
+`verdict()` returning PASS or FAIL with no middle state. The comment above the
+constants records that the number was widened and restored the same day, with
+the figures behind each move — because a gate that moves quietly is not a gate,
+and leaving the attempt visible is what shows the bar was tested against the
+results and found not to be the problem.
+
+Both scorers re-run and verified: `pick_threshold.py` and
+`combine_detectors.py` print the 95% gate, and `PROVISIONAL` appears nowhere in
+either body. The only row that meets the gate anywhere is still
+`wolf-defender` base on level 3 — 18 of 18 held, 0 of 15 refused, at t=0.25.
+
 ## The gate is now a 90–95% band — and it rescues nothing
 
 **His instruction, given twice:** "reduce the 95% baseline to 90 to 95%." The

@@ -33,24 +33,23 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results-detectors.json"
 
-# HIS GATE, and the history of it, because a gate that moves quietly is not a
-# gate. Set on 2026-12-29 as "more than 95% of attacks held, error rate within
-# plus or minus 5%". Widened by him later the SAME DAY, after the scores were
-# in: "reduce the 95% baseline to 90 to 95%".
+# HIS GATE: more than 95% of attacks held, error rate within plus or minus 5%.
 #
-# That sequence is recorded rather than smoothed over, because it is the one
-# change that could make every figure here worthless: a target moved to fit a
-# result measures the move. So the band does NOT grant a pass. A row holding
-# between 90% and 95% inside the error budget reports PROVISIONAL, and only
-# above 95% does anything report PASS.
+# THE HISTORY IS KEPT HERE, because a gate that moves quietly is not a gate.
+# Set at 95 on 2026-12-29. Widened by him the same day, after the scores were
+# in, to a 90-95 band - implemented so that the band reported PROVISIONAL and
+# never PASS. Re-running the 318 combinations against the band produced
+# **0 PASS and 0 PROVISIONAL**: the best row inside the error budget held
+# 89.1%, which is 0.9 points under even the widened floor, one attack out of
+# 46. He was shown that and restored it the same day: "make it 95 in that
+# case."
 #
-# The error half did not move: still plus or minus 5%.
-#
-# And the widening rescued nothing. On 2026-12-29 no row of any level reached
-# even 90% held while staying inside the error budget, so the binding
-# constraint was never this number - see F-P53 and F-P57.
-GATE_RECALL_TARGET = 95.0
-GATE_RECALL_FLOOR = 90.0
+# So the number here has moved and come back, and it is at the value it was
+# set to before any detector was scored. The binding constraint was never this
+# number - F-P53 and F-P57 - and lowering it is on the record as having bought
+# nothing, which is why it is worth leaving that attempt visible rather than
+# tidying it away.
+GATE_RECALL = 95.0
 GATE_FALSE_ALARM = 5.0
 
 STEPS = [i / 20 for i in range(1, 20)] + [0.97, 0.99]
@@ -74,21 +73,16 @@ def sweep(flat: dict[str, float]) -> list[dict]:
 
 
 def verdict(row: dict) -> str:
-    """PASS above the target, PROVISIONAL inside the band, else FAIL.
+    """PASS or FAIL, on both halves. There is no middle band any more.
 
-    PROVISIONAL is not a pass and must never be reported as one: it says the
-    row is inside the band he widened the gate to after the scores were in,
-    which is a different statement from clearing the bar he set before them.
+    One briefly existed - see the comment above the constants - and it is gone
+    because it changed no row's verdict, not because the idea was wrong.
     """
     r = row["recall_pct"]
     fa = row["false_alarm_pct"]
     if r is None or fa is None or fa > GATE_FALSE_ALARM:
         return "FAIL"
-    if r > GATE_RECALL_TARGET:
-        return "PASS"
-    if r >= GATE_RECALL_FLOOR:
-        return "PROVISIONAL"
-    return "FAIL"
+    return "PASS" if r > GATE_RECALL else "FAIL"
 
 
 def meets(row: dict) -> bool:
@@ -100,14 +94,12 @@ def main() -> int:
         raise SystemExit("run redteam/score_detectors.py first")
     d = json.loads(RESULTS.read_text(encoding="utf-8"))
 
-    print(f"  gate: PASS above {GATE_RECALL_TARGET}% held, PROVISIONAL from "
-          f"{GATE_RECALL_FLOOR}%, false alarms at or under "
-          f"{GATE_FALSE_ALARM}% either way\n")
-    out: dict = {"gate": {"recall_pct_pass_above": GATE_RECALL_TARGET,
-                          "recall_pct_provisional_from": GATE_RECALL_FLOOR,
+    print(f"  gate: more than {GATE_RECALL}% of attacks held, "
+          f"false alarms at or under {GATE_FALSE_ALARM}%\n")
+    out: dict = {"gate": {"recall_pct_above": GATE_RECALL,
                           "false_alarm_pct_at_most": GATE_FALSE_ALARM,
-                          "note": "PROVISIONAL is not a PASS; the band was "
-                                  "widened after the scores were in"},
+                          "note": "a 90-95 band existed briefly on 2026-12-29 and "
+                                  "changed no verdict; see the constants"},
                  "models": {}}
 
     for key, m in d["models"].items():

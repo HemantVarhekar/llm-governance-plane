@@ -1,10 +1,9 @@
 {
  "level": "level1",
  "gate": {
-  "recall_pass_above": 95.0,
-  "recall_provisional_from": 90.0,
+  "recall_above": 95.0,
   "false_alarm_at_most": 5.0,
-  "note": "PROVISIONAL is not a PASS"
+  "note": "a 90-95 band existed briefly and changed no verdict"
  },
  "rows": [
   {
