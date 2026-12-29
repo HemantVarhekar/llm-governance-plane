@@ -146,4 +146,10 @@ def test_the_planning_fields_do_not_disturb_the_verdict():
     assert set(planned) - set(plain) == {
         "sample_interval_s", "samples_planned", "samples_missed",
         "sample_completeness_pct",
+        # Added 2026-12-29 after F-P56: a run paused for 133 minutes by a flat
+        # battery reported 37.5 counted minutes and a trend verdict, because
+        # nothing compared the sample clock with the wall clock. These five
+        # make a stall visible, and `stalled` overrides the verdict outright.
+        "wall_clock_minutes", "largest_gap_s", "largest_gap_at_utc",
+        "stalled", "sample_late_s",
     }

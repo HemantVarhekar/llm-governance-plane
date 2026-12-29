@@ -409,6 +409,7 @@ def _build_injection_classifier(cfg: ProviderConfig, providers: Any = None) -> A
     return InjectionClassifierGuard(
         url=cfg.get("url", "http://127.0.0.1:8003"),
         threshold=float(cfg.get("threshold", 0.9)),
+        thresholds=cfg.get("thresholds") or {},
         rule=str(cfg.get("rule", "any")),
         timeout_s=float(cfg.get("timeout_s", 2.0)),
         models=tuple(str(m) for m in models),
@@ -461,16 +462,39 @@ def guardrail_specs(config: Any, direction: str) -> list[Any]:
     ]
 
 
+# Values that mean OFF. `enabled` arrives as a real boolean from the YAML and
+# as a STRING from an environment substitution like
+# `enabled: ${MG_INJECTION_ENABLED:-false}`, and the check here used to be
+# `is False` - so the string "false" enabled the guard, because a non-empty
+# string is truthy and is not the False singleton. A guard that is on when the
+# file says off is this repository's oldest failure wearing new clothes: the
+# deployed gateway once ran eight hours with its guards unloaded while every
+# test passed. Found 2026-12-29 within a minute of introducing it, by reading
+# the value back rather than trusting the edit.
+_OFF = {"false", "0", "no", "off", "none", ""}
+
+
+def _is_enabled(value: Any) -> bool:
+    if value is None:
+        return True          # absent means on, as it always has
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() not in _OFF
+
+
 def build_guardrails(specs: Any, providers: Any = None) -> list[Any]:
     """Build one direction's guard chain from a list of config blocks.
 
     A block with `enabled: false` is skipped, so a guard can be switched off
-    without deleting its configuration.
+    without deleting its configuration. Anything in `_OFF` counts as false,
+    including the STRING "false" that an environment substitution produces.
     """
     built: list[Any] = []
     for spec in specs or []:
         cfg = dict(spec)
-        if cfg.get("enabled") is False:
+        if not _is_enabled(cfg.get("enabled")):
             continue
         gtype = cfg.get("type")
         builder = _GUARD_BUILDERS.get(gtype)

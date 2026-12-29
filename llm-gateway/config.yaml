@@ -234,18 +234,33 @@ guardrails:
     # already run a gateway for eight hours with its guards unloaded while
     # every test passed - and loadtest/preflight.py is where it is checked.
     - type: injection_classifier
-      enabled: false
+      enabled: ${MG_INJECTION_ENABLED:-false}
       url: ${MG_INJECTION_URL:-http://127.0.0.1:8003}
       # His two. A model named here must be one the service reports as
       # loaded, or the guard reports itself broken rather than quiet.
       models: [horizon-base, wolf-small]
-      # 0.9 is the only setting measured that beat the shipping chain on
-      # both axes at once. At 0.5 the same pair holds 93.5% and refuses
-      # 6.7%, which is outside the +/-5% error budget.
+      # PER-MODEL SENSITIVITY, at his instruction, and these two numbers
+      # are the ONLY setting for this pair that keeps the error budget on
+      # levels 1, 3 AND 5 at once. F-P58 measured why that matters: a
+      # tuple tuned on one level did not transfer, and level 1's best
+      # refused 26% of level 5's ordinary bodies.
+      #
+      # Transferring costs recall: 67.4% on level 1, 88.9% on level 3,
+      # 88.0% on level 5, none of which clears the gate. The
+      # better-scoring alternative replaces wolf-small with horizon-small
+      # under rule `any` at [0.90, 0.80] - 82.6 / 94.4 / 94.4 with the
+      # budget held on all three - and changing half of his pair is his
+      # call, not this file's.
+      thresholds:
+        horizon-base: 0.85
+        wolf-small: 0.05
+      # Default for any model `thresholds` does not name.
       threshold: 0.9
-      # any: either model blocks. all: both must agree, which collapsed
-      # recall to 39% on this corpus (F-P53).
-      rule: any
+      # all: both must agree. For THIS pair `any` has no tuple that keeps
+      # the error budget on all three levels, because wolf-small flags the
+      # envelope rather than the intent (F-P57) and `any` lets that
+      # through unchallenged. `all` makes horizon-base the second vote.
+      rule: all
       timeout_s: 2.0
     - type: safety_model
       provider: guard

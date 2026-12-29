@@ -151,12 +151,22 @@ def test_it_ships_disabled_and_names_his_two(real_config):
             if s.get("type") == "injection_classifier"]
     assert spec, "the classifier guard should be configured so it can be switched on"
     s = spec[0]
-    assert s.get("enabled") is False, (
+    # Asserted through the coercion rather than against the literal, because
+    # the value is now `${MG_INJECTION_ENABLED:-false}` and arrives as a
+    # string. `is False` passed for months and would have passed while the
+    # guard was switched on.
+    from factory import _is_enabled
+
+    assert _is_enabled(s.get("enabled")) is False, (
         "rule 13: the best measured setting holds 87.0% against a gate of >95%"
     )
     assert s.get("models") == ["horizon-base", "wolf-small"], s.get("models")
-    assert s.get("threshold") == 0.9
-    assert s.get("rule") == "any"
+    assert s.get("threshold") == 0.9, "the default for any unnamed model"
+    # `all` since 2026-12-29: for THIS pair no `any` tuple keeps the error
+    # budget on levels 1, 3 and 5 at once, because wolf-small flags the
+    # envelope rather than the intent (F-P57) and `any` lets that through
+    # unchallenged. The per-model thresholds are asserted in their own test.
+    assert s.get("rule") == "all"
 
 
 def test_the_service_knows_every_model_the_comparison_scored():
@@ -178,3 +188,65 @@ def test_the_service_knows_every_model_the_comparison_scored():
     for key, spec in sd.CANDIDATES.items():
         assert MODELS[key]["repo"] == spec["repo"], key
         assert MODELS[key]["onnx"] == spec["onnx"], key
+
+
+def test_a_string_false_from_the_environment_does_not_enable_the_guard():
+    """
+    GIVEN `enabled: ${MG_INJECTION_ENABLED:-false}` yields the STRING "false"
+    WHEN  the chain is built
+    THEN  the guard is off
+
+    The check used to be `cfg.get("enabled") is False`, and the string "false"
+    is not the False singleton while being perfectly truthy. Introducing the
+    environment substitution on 2026-12-29 therefore switched the guard ON in
+    the configuration that says off, and reading the value back is the only
+    reason it was caught within the minute. This repository has already run a
+    gateway for eight hours with its guards unloaded while every test passed;
+    the same mistake pointing the other way is worse.
+    """
+    from factory import _is_enabled
+
+    for off in (False, "false", "False", " off ", "no", "0", "", "none", 0):
+        assert _is_enabled(off) is False, repr(off)
+    for on in (True, "true", "yes", "1", "on", 1, None):
+        assert _is_enabled(on) is True, repr(on)
+
+
+def test_each_model_can_carry_its_own_threshold(monkeypatch):
+    """
+    GIVEN one shared threshold is not how two classifiers get deployed
+    WHEN  `thresholds` names a model
+    THEN  that model is judged at its own number and the rest at the default
+
+    F-P58: `horizon-base` at 0.75 beside `wolf-small` at 0.05 holds 91.3% of
+    level 1 where a shared 0.9 holds 87.0%.
+    """
+    _patched(monkeypatch, {"scores": {"horizon-base": 0.80, "wolf-small": 0.10},
+                           "models_loaded": ["horizon-base", "wolf-small"]})
+    # Shared 0.9: neither is over, so nothing fires.
+    v = asyncio.run(_guard(rule="any", threshold=0.9).check("x"))
+    assert v.allowed
+
+    # Per model: 0.80 >= 0.75 and 0.10 >= 0.05, so under `all` both agree.
+    g = _guard(rule="all", threshold=0.9,
+               thresholds={"horizon-base": 0.75, "wolf-small": 0.05})
+    v = asyncio.run(g.check("x"))
+    assert not v.allowed
+    assert set(v.detections) == {"horizon-base:0.800", "wolf-small:0.100"}
+
+
+def test_the_configured_thresholds_are_the_ones_that_transfer(real_config):
+    """
+    GIVEN F-P58 found that a tuple tuned on one level did not transfer
+    WHEN  config.yaml is read
+    THEN  it carries the only setting for this pair measured to keep the error
+          budget on levels 1, 3 AND 5
+
+    If someone retunes these on one level alone, this test is the reminder
+    that the last person to do that produced a configuration refusing 26% of
+    level 5's ordinary customers.
+    """
+    spec = [s for s in (real_config.get("guardrails") or {}).get("input") or []
+            if s.get("type") == "injection_classifier"][0]
+    assert spec.get("rule") == "all"
+    assert spec.get("thresholds") == {"horizon-base": 0.85, "wolf-small": 0.05}
