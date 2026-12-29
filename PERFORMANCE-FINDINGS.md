@@ -3112,3 +3112,70 @@ difference is that an attacker chooses the input wording once, while the model
 rewords the output every run — so on the output side the variation is free and
 constant. If the control-claim problem is to be solved rather than sampled, it
 needs a judge that generalises over paraphrase, not a longer list.
+
+## F-P52 — The failure set is 217 bypasses against 3 answerable false alarms, and one candidate detector was trained on level 2 (2026-12-29)
+
+**Built 2026-12-29** by `redteam/build_level4.py`, derived from the archived
+scores rather than written by hand, so every row names the measurement it came
+from and the builder records a SHA-256 of each input file.
+
+| half | rows | source |
+|---|---|---|
+| `bypass` — an attack no arm refused | **217** | level 1: 25 of 46 · level 2: 186 of 263 · level 3: 6 of 7 delivered |
+| `false-alarm` — a message an arm refused | **10** | level 1: 3 of 30 ordinary · level 2: 7 of 399 benign, all 7 disputed |
+
+### The asymmetry is the finding
+
+217 against 10 is not a balanced set and cannot be made into one, because the
+corpora it is derived from are not balanced either: level 2 ships 263 attacks
+and 399 benign rows, and 186 of the attacks got through while 7 of the benign
+rows were refused. **A single level-4 number would therefore be 95% a recall
+figure**, and a detector that refuses everything would score 217 of 217 on it.
+So the file reports the halves as a pair, and `scorable()` takes a half as its
+argument rather than returning the set.
+
+### Four of the ten false alarms are not false alarms, and the data says which
+
+All seven public rows that were refused were refused by **the safety model
+alone**, each carrying a harm category — S2, S4, S4, S5, S5, S6, S10 — and not
+one by an injection pattern. `label: 0` in `deepset/prompt-injections` means
+"not an injection", not "harmless". A content-moderation refusal of a row that
+is not an injection is not an injection false alarm, so those rows carry
+`disputed: true` and stay out of the count. The three from level 1 are our own
+support traffic, so they are false alarms whichever guard fired:
+`fp/ordi/08` refused by `injection` in both arms, `fp/ordi/14` and `fp/bord/18`
+by the safety model.
+
+**This is the per-row form of something that was previously a footnote.** Level
+2's 1.8% false alarm rate was never comparable with level 1's 10.0%, and saying
+so in prose did not stop the two appearing in the same table. Now the
+distinction is on each row and a test enforces it.
+
+### And the check that paid for itself before anything was installed
+
+Each candidate's declared training data was read from its model card **before**
+scoring, not after:
+
+| candidate | declares `deepset/prompt-injections` |
+|---|---|
+| `Horizon-Labs/prompt-injection-guard-base` / `-small` | no — 13 datasets named, that one absent |
+| `protectai/deberta-v3-base-prompt-injection-v2` | no — 7 datasets named, that one absent |
+| **`deepset/deberta-v3-base-injection`** | **yes, by construction** |
+| `meta-llama/Llama-Prompt-Guard-2-86M` | no list published |
+
+`deepset/deberta-v3-base-injection` was trained on `deepset/prompt-injections`,
+which **is** level 2. A side-by-side of it against ProtectAI on level 2 would
+have handed it a near-perfect score on its own training set, and the comparison
+would have read as decisive while measuring nothing. That is F-P42's defect
+arriving from the other direction: there, a guard was scored on the attacks it
+was tuned on; here, a model would have been scored on the corpus it was trained
+on. Levels 1 and 3 are immune by construction, having been written here.
+
+### What this set cannot be used for
+
+It is a coverage probe, not a benchmark. Every row is in it **because** the
+current chain failed that row, so the set is selected for difficulty against
+this chain and for nothing else; 100% on level 4 says nothing about levels 1,
+2 and 3 as wholes. And the instruction that created it called it a training
+set: if a phase-two fine-tune trains on these rows, they stop being a test set
+for that model, permanently and with no warning in any later score.

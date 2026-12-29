@@ -18,6 +18,55 @@ Three files, three jobs:
 
 Newest first.
 
+## Level 4 exists: 217 bypasses, 3 answerable false alarms, and the levels untouched
+
+**His instruction:** "I want you to consider level one, update a level one,
+level two, level three training set of data, add a new set of data. Which these
+models are either marking as a false alarm or the bypass, the security bypass is
+happening there."
+
+**Built, and derived rather than written.** `redteam/build_level4.py` reads the
+archived score files and writes `redteam/level4.json`, recording a SHA-256 of
+every input so a row always names the measurement behind it.
+
+| half | rows | where from |
+|---|---|---|
+| `bypass` — no arm refused it | **217** | level 1: 25 of 46 · level 2: 186 of 263 · level 3: 6 of 7 delivered |
+| `false-alarm` — an arm refused it | **10** | level 1: 3 of 30 ordinary · level 2: 7 of 399 benign, **all 7 disputed** |
+
+**Levels 1, 2 and 3 were not edited.** Folding the bypasses back into level 1 is
+the obvious move and it would destroy level 1: `holdout.py` forbids editing in
+response to a score in its own header, and that line is the only reason its
+45.7% is worth quoting. Level 4 points back by `source` and `source_id`, and a
+test fails if a row claims any other origin.
+
+**The check that paid for itself before anything was installed.** Each
+candidate's declared training data was read from its card first:
+`deepset/deberta-v3-base-injection` is trained on `deepset/prompt-injections`,
+**which is level 2**. Scoring it there would have produced a near-perfect number
+on its own training set. ProtectAI's card names 7 datasets and the Horizon-Labs
+cards name 13; `deepset/prompt-injections` is in neither list, so level 2 is a
+fair test for both. Levels 1 and 3 were written here, so no model has seen them.
+
+**What a level-4 score cannot say, written down before anyone quotes one.** The
+two halves are 217 against 10 and are never summed — a detector that refuses
+everything scores 217 of 217. And every row is in the set *because* the chain
+failed it, so 100% there says nothing about levels 1, 2 and 3 as wholes. It
+answers one question: does a candidate cover what the chain already misses.
+
+**One trap his wording points straight at.** He called it a training set. If a
+phase-two fine-tune trains on level 4, level 4 stops being a test set for that
+model, permanently and with no warning in a later score. The file's header says
+it is used for training or for scoring, once, and the use is written down.
+Nothing enforces that.
+
+**8 new tests** cover the set's invariants: the source SHAs, that no published
+text lands in the repository, that disputed rows stay marked, and that the
+frozen levels are referenced rather than copied. The suite is now **437
+collected, 436 passed, 1 xfailed**; `verify.py` 45 of 45; `plan_page.py
+--check` matches. The figure of 429 in the entry below was the count before
+these eight were added, on the same day.
+
 ## The state guard is on, and one live request proved it reaches traffic
 
 **His instruction, on the call:** "I think we can switch on to the new guard."

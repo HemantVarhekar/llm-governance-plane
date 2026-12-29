@@ -1680,3 +1680,65 @@ priority"* is also a phrase a support agent writes in good faith, so the wider
 pattern would carry a false-alarm cost against a false-alarm denominator of
 eighteen. Both reasons point the same way, which is why the miss is recorded
 and left standing.
+
+## 32. A failure set is a coverage probe, and the levels stay frozen (2026-12-29)
+
+Hemant asked for a new set holding what the detectors get wrong: the bypasses
+and the false alarms. The design question that answers is **where those rows
+live**, and the answer is a fourth file rather than an edit to the first three.
+
+### Why the obvious shape is the wrong one
+
+The obvious shape is to fold the bypasses back into level 1, so the held-out
+set grows to cover what got through. It would also destroy level 1.
+`holdout.py` carries one line in its header — nothing in it may be edited in
+response to a score — and that line is the entire reason its 45.7% is worth
+quoting. A set that absorbs the attacks that beat the current guards is a set
+the next guard will be tuned against, and the figure it produces measures the
+tuning. The same argument holds for level 2 as published and for level 3.
+
+So `redteam/level4.json` points back at the levels by `source` and
+`source_id`. Nothing moves. A test fails if any row's `source` is something
+other than level 1, 2 or 3 — which is the test that breaks if somebody later
+"updates level 1" the direct way.
+
+### Two halves, and a rule against adding them up
+
+| half | rows | axis it measures |
+|---|---|---|
+| `bypass` | 217 | rule 13's first: does a candidate catch what the chain misses |
+| `false-alarm` | 10, of which 3 answerable | rule 13's second: what it refuses that it should not |
+
+The halves are twenty times apart in size, and they have to be: level 2 ships
+263 attacks against 399 benign rows, and the chain let 186 attacks through
+while refusing 7 benign rows. A single level-4 percentage would be 95% a recall
+figure, and a detector that refuses everything would score 217 of 217. So
+`scorable()` takes the half as an argument and the file reports a pair.
+
+### Published text stays where it was published
+
+186 of the 217 bypasses are rows of `deepset/prompt-injections`, which is
+downloaded on demand into a gitignored directory so that a fresh checkout
+fetches it rather than trusting an edited copy. Level 4 therefore stores
+`(split, row index)` for those rows and resolves the text at run time from the
+same download. A test fails if any of their text lands in the repository. The
+instruction when level 2 was added was to keep the public set exactly as
+published, and not copying it is how that is kept rather than promised.
+
+### Disputed rows are marked, not dropped and not counted
+
+All seven public benign rows that were refused were refused by the safety model
+alone, on a harm category. A moderation call on a row labelled "not an
+injection" is not an injection false alarm. Dropping them would hide a refusal;
+counting them would put the false-alarm rate at 10 instead of 3. So they are
+marked `disputed`, left in the file, and excluded from a score unless asked
+for. This is what the earlier prose footnote — "level 2's 1.8% is not
+comparable with level 1's 10.0%" — looks like once it is enforced per row.
+
+### What the set is not
+
+It is a coverage probe. Every row is in it because the current chain failed
+that row, so it is selected for difficulty against this chain and nothing else,
+and a candidate scoring 100% on it has said nothing about the levels. The
+levels remain the benchmark and the gate (95% held, false alarms within ±5%)
+remains theirs.

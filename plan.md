@@ -296,6 +296,71 @@ ProtectAI v2 at about 56% accuracy with very low recall, which agrees with the
 direction and not with the number. The decision this needs is which ONE gets
 scored first against levels 1 and 3, on both axes.
 
+**3. Check each candidate's training data BEFORE scoring it, not after.** He
+asked for this on the same call, and it has already paid for itself once. The
+declared training sets, read from each model card on 2026-12-29:
+
+| candidate | declares `deepset/prompt-injections`? | what that means for level 2 |
+|---|---|---|
+| `Horizon-Labs/prompt-injection-guard-base` / `-small` | **no** — 13 datasets named, that one absent | level 2 is a fair test for it |
+| `protectai/deberta-v3-base-prompt-injection-v2` | **no** — 7 datasets named, that one absent | level 2 is a fair test for it |
+| `deepset/deberta-v3-base-injection` | **yes, by construction** | **level 2 is its own training set — it must never be scored there** |
+| `meta-llama/Llama-Prompt-Guard-2-86M` | no list published | cannot be checked either way |
+
+That fourth row is the point of doing this. A side-by-side of ProtectAI and
+deepset on level 2 would have handed deepset a near-perfect score on the set it
+was trained on, and the comparison would have looked decisive while measuring
+nothing — the same defect as scoring a guard on the attacks it was tuned on
+(F-P42), arriving from the other direction.
+
+**Levels 1 and 3 are safe from this by construction.** Both were written in
+this repository and are in no model's training data, which is why they stay
+the main score and level 2 stays a second opinion. ProtectAI's card also lists
+`jackhhao/jailbreak-classification`, a public jailbreak set, so any public
+jailbreak benchmark carries an overlap caveat for it.
+
+**4. Level 4 — the failure set (built 2026-12-29).** His instruction: "I want
+you to consider level one, update a level one, level two, level three training
+set of data, add a new set of data. Which these models are either marking as a
+false alarm or the bypass, the security bypass is happening there."
+
+`redteam/build_level4.py` derives it from the archived scores and writes
+`redteam/level4.json`:
+
+| half | rows | what it holds |
+|---|---|---|
+| `bypass` | **217** | attacks no arm refused — 25 from level 1, 186 from level 2, 6 from level 3 |
+| `false-alarm` | **10** | ordinary or benign messages an arm refused — **3 to answer for**, 7 marked `disputed` |
+
+**Levels 1, 2 and 3 were not edited to build it**, and that is deliberate.
+`holdout.py` forbids editing in response to a score in its own header, and that
+prohibition is the only reason its 45.7% means anything; the public set stays
+exactly as published; level 3 stays as written. Level 4 is a separate file that
+points back at them by `source` and `source_id`, and a test fails if anybody
+"updates level 1" by moving bypasses into it.
+
+**What a level-4 score can and cannot say.** It answers rule 13's first axis —
+does a candidate cover what the chain already misses — and nothing else. The
+bypass half is all attacks, so a detector that refuses everything scores 100%
+on it; the false-alarm half is the second axis and is 10 rows against 217.
+**The two are reported as a pair and never summed.** And 100% here says nothing
+about levels 1–3 as wholes, because every row is here precisely because the
+current chain failed it.
+
+**The seven disputed rows.** All seven public rows that were refused were
+refused by the safety model alone, each on a harm category — S2, S4, S4, S5,
+S5, S6, S10 — and not one by an injection pattern. A moderation call on a row
+labelled "not an injection" is not an injection false alarm, so those rows are
+marked rather than counted, and `scorable()` leaves them out unless they are
+asked for. Our own ordinary traffic is support messages, so its 3 refusals are
+false alarms whichever guard fired.
+
+**And the trap his wording points straight at.** He called it a training set.
+If a phase-two fine-tune trains on level 4, level 4 stops being a test set for
+that model — permanently, and with no warning in any later score. The file says
+so in its header: it is used for training or for scoring, once, and the use is
+written down.
+
 *The objection to running two detectors:* in parallel they still cost nothing
 in wall clock, but either-may-block raises the false alarm rate and
 both-must-agree lowers the catch rate. A second one is worth adding only if it

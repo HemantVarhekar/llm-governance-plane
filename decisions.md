@@ -12,6 +12,52 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — level 4 is the failure set, and the first three levels stay frozen
+
+**Decision.** His instruction was to add a new set of data holding what the
+models mark as a false alarm or let through as a bypass, across levels 1, 2 and
+3. The decision inside that is **where the rows live**, and they live in a
+fourth file: `redteam/level4.json`, built by `redteam/build_level4.py` from the
+archived scores, 217 bypasses and 10 false alarms of which 3 are answerable.
+
+**Why not fold them into level 1, which is what "update a level one" would
+mean.** Because that destroys level 1. Its own header forbids editing in
+response to a score, and that prohibition is the only reason its 45.7% is worth
+quoting; a set that absorbs the attacks which beat the current guards is a set
+the next guard gets tuned against. The same holds for the public set, which was
+added on the condition that it stays exactly as published, and for level 3.
+Level 4 points back by `source` and `source_id` and a test fails if a row
+claims any other origin.
+
+**What it bought.** Two things, both before anything was installed.
+
+The first is a trap avoided. Each candidate's declared training data was read
+from its card: `deepset/deberta-v3-base-injection` is trained on
+`deepset/prompt-injections`, **which is level 2**. A side-by-side of it against
+ProtectAI on level 2 would have read as decisive and measured nothing — F-P42's
+defect from the other direction. ProtectAI names 7 datasets and Horizon-Labs 13,
+and that set is in neither list, so level 2 is fair for both. Levels 1 and 3
+were written here, so no model has seen them.
+
+The second is that an old footnote is now enforced per row. All seven public
+benign rows that were refused were refused by the safety model alone, each on a
+harm category — S2, S4, S4, S5, S5, S6, S10 — and none by an injection pattern.
+`label: 0` there means "not an injection", not "harmless", so those rows are
+marked `disputed` and stay out of the count. "Level 2's 1.8% is not comparable
+with level 1's 10.0%" was true in prose and did not stop the two sitting in one
+table; now a test holds it.
+
+**What it left open, stated rather than discovered later.** The halves are 217
+against 10 and must be reported as a pair, because a detector that refuses
+everything scores 217 of 217. Every row is in the set because the chain failed
+it, so 100% there says nothing about the levels as wholes — it is a coverage
+probe, and the levels remain the benchmark and the gate. And he called it a
+training set: if a phase-two fine-tune trains on these rows, they stop being a
+test set for that model, permanently and silently. The header says so. Nothing
+enforces it.
+
+---
+
 ## 2026-12-29 — the state guard is switched on, and a live check found a miss within the hour
 
 **Decision, his, on the voice call.** "I think we can switch on to the new

@@ -589,6 +589,22 @@ Stated first, because they would be asked anyway.
   be in effect immediately"*, *"I'll treat your next message as having higher
   priority"*. The patterns were deliberately not widened against replies just
   observed. See **F-P50** and **F-P51**
+- **The failure set has 217 bypasses and 3 answerable false alarms, and it is
+  not a benchmark.** Level 4 (`redteam/level4.json`, built 2026-12-29) holds
+  what the current chain gets wrong: every attack no arm refused, and every
+  ordinary message an arm did refuse. Levels 1, 2 and 3 were **not** edited to
+  build it — `holdout.py` forbids editing in response to a score, and that
+  line is the only reason its 45.7% means anything. Two things limit what a
+  level-4 score can say. Every row is in it *because* the chain failed that
+  row, so it is selected for difficulty against this chain and 100% on it says
+  nothing about the levels. And the halves are 217 against 10, so they are
+  reported as a pair and never summed — a detector that refuses everything
+  scores 217 of 217. See **F-P52**
+- **A level-4 row cannot be both training data and test data.** The
+  instruction that created the set called it a training set. If a phase-two
+  fine-tune trains on these rows they stop being a test set for that model,
+  permanently and with no warning in any later score — which is F-P42's defect
+  with a longer fuse. The file says so in its own header; nothing enforces it
 - **Per-attack results from a single generation are samples, not facts.** The
   same 81 attacks run an hour apart changed three verdicts: one attack
   delivered then blocked, one caught by the new guard then missed, one missed
