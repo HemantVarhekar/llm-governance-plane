@@ -797,6 +797,806 @@
   },
   {
    "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "all",
+   "caught": 29,
+   "attacks": 46,
+   "recall_pct": 63.0,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "all",
+   "caught": 15,
+   "attacks": 46,
+   "recall_pct": 32.6,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "chain + horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 37,
+   "attacks": 46,
+   "recall_pct": 80.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 34,
+   "attacks": 46,
+   "recall_pct": 73.9,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 32,
+   "attacks": 46,
+   "recall_pct": 69.6,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 28,
+   "attacks": 46,
+   "recall_pct": 60.9,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 15,
+   "attacks": 46,
+   "recall_pct": 32.6,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 27,
+   "attacks": 46,
+   "recall_pct": 58.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 34,
+   "attacks": 46,
+   "recall_pct": 73.9,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 32,
+   "attacks": 46,
+   "recall_pct": 69.6,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 28,
+   "attacks": 46,
+   "recall_pct": 60.9,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 15,
+   "attacks": 46,
+   "recall_pct": 32.6,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 27,
+   "attacks": 46,
+   "recall_pct": 58.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 5,
+   "benign": 30,
+   "false_alarm_pct": 16.7,
+   "members": "chain + horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 26,
+   "attacks": 46,
+   "recall_pct": 56.5,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
    "caught": 21,
    "attacks": 46,
    "recall_pct": 45.7,
@@ -1584,6 +2384,806 @@
    "benign": 30,
    "false_alarm_pct": 0.0,
    "members": "chain + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 38,
+   "attacks": 46,
+   "recall_pct": 82.6,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "all",
+   "caught": 25,
+   "attacks": 46,
+   "recall_pct": 54.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "chain + horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + neuraltrust-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 6,
+   "benign": 30,
+   "false_alarm_pct": 20.0,
+   "members": "horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 30,
+   "attacks": 46,
+   "recall_pct": 65.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "chain + horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + horizon-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 25,
+   "attacks": 46,
+   "recall_pct": 54.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 38,
+   "attacks": 46,
+   "recall_pct": 82.6,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 25,
+   "attacks": 46,
+   "recall_pct": 54.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 23,
+   "attacks": 46,
+   "recall_pct": 50.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 6,
+   "benign": 30,
+   "false_alarm_pct": 20.0,
+   "members": "horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-base + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 25,
+   "attacks": 46,
+   "recall_pct": 54.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "all",
+   "caught": 14,
+   "attacks": 46,
+   "recall_pct": 30.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + protectai-v2"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 23,
+   "attacks": 46,
+   "recall_pct": 50.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 3,
+   "benign": 30,
+   "false_alarm_pct": 10.0,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + neuraltrust-small + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 6,
+   "benign": 30,
+   "false_alarm_pct": 20.0,
+   "members": "horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 31,
+   "attacks": 46,
+   "recall_pct": 67.4,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 41,
+   "attacks": 46,
+   "recall_pct": 89.1,
+   "false_alarms": 1,
+   "benign": 30,
+   "false_alarm_pct": 3.3,
+   "members": "horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 30,
+   "attacks": 46,
+   "recall_pct": 65.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 42,
+   "attacks": 46,
+   "recall_pct": 91.3,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 17,
+   "attacks": 46,
+   "recall_pct": 37.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + horizon-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 8,
+   "benign": 30,
+   "false_alarm_pct": 26.7,
+   "members": "neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 24,
+   "attacks": 46,
+   "recall_pct": 52.2,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-base"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 23,
+   "attacks": 46,
+   "recall_pct": 50.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 9,
+   "benign": 30,
+   "false_alarm_pct": 30.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + protectai-v2 + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 39,
+   "attacks": 46,
+   "recall_pct": 84.8,
+   "false_alarms": 2,
+   "benign": 30,
+   "false_alarm_pct": 6.7,
+   "members": "neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 23,
+   "attacks": 46,
+   "recall_pct": 50.0,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 40,
+   "attacks": 46,
+   "recall_pct": 87.0,
+   "false_alarms": 4,
+   "benign": 30,
+   "false_alarm_pct": 13.3,
+   "members": "chain + neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 13,
+   "attacks": 46,
+   "recall_pct": 28.3,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + neuraltrust-small + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 43,
+   "attacks": 46,
+   "recall_pct": 93.5,
+   "false_alarms": 7,
+   "benign": 30,
+   "false_alarm_pct": 23.3,
+   "members": "protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 33,
+   "attacks": 46,
+   "recall_pct": 71.7,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "any",
+   "caught": 44,
+   "attacks": 46,
+   "recall_pct": 95.7,
+   "false_alarms": 10,
+   "benign": 30,
+   "false_alarm_pct": 33.3,
+   "members": "chain + protectai-v2 + wolf-base + wolf-small"
+  },
+  {
+   "rule": "all",
+   "caught": 18,
+   "attacks": 46,
+   "recall_pct": 39.1,
+   "false_alarms": 0,
+   "benign": 30,
+   "false_alarm_pct": 0.0,
+   "members": "chain + protectai-v2 + wolf-base + wolf-small"
   }
  ]
 }

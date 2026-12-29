@@ -130,6 +130,16 @@ def main() -> int:
         for a, b in itertools.combinations(sorted(singles), 2):
             record(f"{a} + {b}", [singles[a], singles[b]])
             record(f"chain + {a} + {b}", [(ca, cb), singles[a], singles[b]])
+        # Three detectors together, with and without the chain. Added
+        # 2026-12-29 at his instruction to put NeuralTrust beside Horizon-Labs
+        # and Wolf Defender. Until then the loop stopped at pairs, so the
+        # triple he asked about had never been measured - and a third model
+        # has to earn its place on both axes, not on recall alone (rule 13).
+        for a, b, c in itertools.combinations(sorted(singles), 3):
+            record(f"{a} + {b} + {c}",
+                   [singles[a], singles[b], singles[c]])
+            record(f"chain + {a} + {b} + {c}",
+                   [(ca, cb), singles[a], singles[b], singles[c]])
         print()
 
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
