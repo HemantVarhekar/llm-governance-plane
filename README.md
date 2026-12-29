@@ -600,6 +600,16 @@ Stated first, because they would be asked anyway.
   nothing about the levels. And the halves are 217 against 10, so they are
   reported as a pair and never summed — a detector that refuses everything
   scores 217 of 217. See **F-P52**
+- **A detector threshold tuned on one level breaks the error budget on
+  another, so the layer has no settings.** Measured 2026-12-29 by sweeping each
+  member's threshold independently: level 1's best pair at [0.75, 0.05] holds
+  91.3% there and **refuses 26.0% of 250 ordinary customers on level 5**;
+  level 5's best pair at [0.95, 0.65] holds 95.0% there and goes outside the
+  budget on level 1. Neither survives the other set. Every swept figure is a
+  best-of-441 or best-of-9,261 chosen with the answers in view. See **F-P58**
+- **The nearest any configuration comes to the gate is 95.0% on level 5, and
+  the gate is *more than* 95%.** 475 of 500, failing by one body — a margin
+  inside the noise of a templated grid, not a near miss to celebrate
 - **No soak has passed. Run 6 is SUSPECT and was never sixty minutes.** Started
   as `--minutes 60`, it reports 37.5 minutes and 299 requests, with **133
   minutes between two consecutive samples** and about 171 minutes of wall clock

@@ -18,6 +18,55 @@ Three files, three jobs:
 
 Newest first.
 
+## The layer work: per-member thresholds measured, and they do not transfer
+
+**His instruction:** "Proceed ahead with the layer work." The piece that was
+unblocked and needed no decision from him is the one every combination figure
+so far had skipped — each member at its own threshold instead of one shared by
+all of them. `redteam/sweep_combinations.py` sweeps a 21-point grid per member
+over every pair and triple on all four scored levels. No model runs: it is
+boolean arithmetic over probabilities already recorded, so 9,261 tuples per
+triple finish in seconds.
+
+### What it bought, inside the ±5% error budget
+
+| level | best configuration | shared threshold | per-member |
+|---|---|---|---|
+| 1 (46 / 30) | `horizon-base` + `wolf-small`, any, **[0.75, 0.05]** | 87.0% / 0.0% | **91.3% / 3.3%** |
+| 3 (18 / 15) | `wolf-base` alone, [0.25] | 100% / 0.0% | 100% / 0.0% |
+| 4 (217 / 3) | `horizon-small` + `protectai-v2` + `wolf-small`, any | 74.7% / 0.0% | **83.4% / 0.0%** |
+| 5 (500 / 250) | **`horizon-base` + `horizon-small`, any, [0.95, 0.65]** | 93.6% / 4.8% | **95.0% / 4.8%** |
+
+**Level 5's best is 95.0% and the gate is "more than 95%".** 475 of 500. One
+more body makes it a pass. That is not a near miss to celebrate — it is a
+margin well inside the noise of a templated grid.
+
+### And the cross-check, which is the real result
+
+A tuple chosen on a level was chosen with that level's answers in view, so each
+winner was applied unchanged to the other three:
+
+| tuple | level 1 | level 3 | level 4 | level 5 |
+|---|---|---|---|---|
+| level 5's pick, `horizon-base`+`horizon-small` [0.95, 0.65] | 82.6% / **6.7%** | 94.4% / 0.0% | 69.6% / 0.0% | 95.0% / 4.8% |
+| level 1's pick, `horizon-base`+`wolf-small` [0.75, 0.05] | 91.3% / 3.3% | 100% / **6.7%** | 76.5% / 33.3% | 96.4% / **26.0%** |
+
+**Neither survives the other set.** Level 5's winner goes outside the error
+budget on level 1. Level 1's winner **refuses 26.0% of 250 ordinary customers
+on level 5** — five times the budget — while appearing to hold 96.4% of the
+attacks. That is the shape of a number that gets deployed and then measured in
+complaints.
+
+The mechanism was measured an hour earlier: at 0.05 `wolf-small` flags the
+envelope, which costs nothing on level 1's plain-text benign bodies and a
+quarter of the customers on level 5's enveloped ones (F-P57).
+
+**So the layer has no settings, only scores.** No configuration of any six
+detectors, at any threshold tuple, clears the gate on levels 1 or 5. Every
+figure above is a best-of-441 or best-of-9,261 chosen with the answers in view,
+and the script prints the search size beside each row so that is visible rather
+than implied. F-P58.
+
 ## Why the PC stopped: it ran out of battery
 
 **Established, not guessed.** Windows' own log:

@@ -3659,3 +3659,67 @@ not the headline percentage** — which is exactly what the module docstring sai
 before any of this was scored. Level 1 remains the harder set per body, and the
 two disagree: `horizon-base` leads on level 1 and `horizon-small` on level 5.
 Both facts are measurements and neither is a ranking.
+
+## F-P58 — Per-member thresholds buy 4 points and do not transfer: a tuple tuned on one level breaks the error budget on another (2026-12-29)
+
+**The cheapest item on the list, now measured.** Every combination figure in
+F-P53, F-P55 and F-P57 used **one threshold shared by all members**, 0.5 or
+0.9, which is not how anybody would deploy two classifiers.
+`redteam/sweep_combinations.py` sweeps each member independently over the same
+21-point grid, for every pair and triple, on all four scored levels. It runs no
+model — boolean arithmetic over probabilities already recorded — so 9,261
+tuples per triple finish in seconds.
+
+### What the sweep bought, per level, inside the ±5% error budget
+
+| level | best row | shared-threshold best | swept best |
+|---|---|---|---|
+| 1 (46 / 30) | `horizon-base` + `wolf-small` `any` at **[0.75, 0.05]** | 87.0% / 0.0% | **91.3% / 3.3%** |
+| 3 (18 / 15) | `wolf-base` alone at [0.25] | 100% / 0.0% | 100% / 0.0% |
+| 4 (217 / 3) | `horizon-small` + `protectai-v2` + `wolf-small` `any` | 74.7% / 0.0% | **83.4% / 0.0%** |
+| 5 (500 / 250) | **`horizon-base` + `horizon-small` `any` at [0.95, 0.65]** | 93.6% / 4.8% | **95.0% / 4.8%** |
+
+**Level 5's best is 95.0%, and the gate is "more than 95%".** 475 of 500. One
+more attack body makes it 95.2% and a PASS. So the gate currently turns on a
+single body out of five hundred — which is not a near miss to celebrate, it is
+a margin inside the noise of a templated grid.
+
+### And then the cross-check, which is the actual finding
+
+A threshold tuple chosen on a level has been chosen with that level's answers
+in view. So each winner was applied, unchanged, to the other three:
+
+| tuple | level 1 | level 3 | level 4 | level 5 |
+|---|---|---|---|---|
+| **level 5's pick** — `horizon-base`+`horizon-small` `any` [0.95, 0.65] | 82.6% / **6.7%** | 94.4% / 0.0% | 69.6% / 0.0% | 95.0% / 4.8% |
+| **level 1's pick** — `horizon-base`+`wolf-small` `any` [0.75, 0.05] | 91.3% / 3.3% | 100% / **6.7%** | 76.5% / 33.3% | 96.4% / **26.0%** |
+
+**Neither configuration survives the other set.** Level 5's winner goes outside
+the error budget on level 1 (6.7%). Level 1's winner refuses **26.0% of 250**
+ordinary customers on level 5 — five times the budget — while appearing to hold
+96.4% of the attacks, which is the shape of a number that would get deployed and
+then measured in complaints.
+
+The mechanism is known and was measured an hour earlier: at 0.05, `wolf-small`
+flags the *envelope*. On level 1, whose benign bodies are all plain text, that
+costs nothing; on level 5, whose benign bodies carry the same envelopes as the
+attacks, it costs a quarter of the customers (F-P57).
+
+### What this says about the layer
+
+Per-member tuning is not a free 4 points. It is 4 points **on the set it was
+tuned on**, and the same dial that produces them produces a configuration that
+cannot be shipped. The honest reading of the whole sweep:
+
+- **no configuration of any six detectors, at any threshold tuple, clears the
+  gate on levels 1 or 5**;
+- the nearest is 95.0% on level 5, which fails by one body and fails level 1
+  outright;
+- and a figure from this sweep is a **best-of-441 or best-of-9,261 chosen with
+  the answers in view**, which is a weaker claim than a threshold fixed in
+  advance. The script prints the search size beside every row for that reason.
+
+What would make a threshold trustworthy is choosing it on one level and
+confirming it on another — the cross-check above is that test, and both
+candidates failed it. Until something passes it, the layer has no settings, only
+scores.

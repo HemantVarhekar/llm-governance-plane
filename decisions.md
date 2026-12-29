@@ -12,6 +12,42 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — per-member thresholds measured, and the layer still has no settings
+
+**What was done.** "Proceed ahead with the layer work." The unblocked piece was
+the one every combination figure had skipped: each member at its own threshold
+rather than one shared by all of them. `redteam/sweep_combinations.py` sweeps a
+21-point grid per member across every pair and triple on all four scored
+levels, running no model — boolean arithmetic over probabilities already
+recorded.
+
+**What it bought.** Inside the ±5% error budget, per-member tuning lifts level
+1 from 87.0% to **91.3%** held and level 5 from 93.6% to **95.0%**. Level 5's
+best is 475 of 500, and the gate is *more than* 95%, so it fails by one body.
+
+**And what the cross-check took back, which is the decision this forces.** Each
+winning tuple was applied unchanged to the other levels. Level 5's pick drops
+to 82.6% held and 6.7% refused on level 1, outside the budget. Level 1's pick
+**refuses 26.0% of 250 ordinary customers on level 5** — five times the budget
+— while holding 96.4% of the attacks. Neither configuration survives the other
+set, and the mechanism is F-P57's: at 0.05 `wolf-small` flags the envelope,
+which is free on plain text and ruinous on enveloped text.
+
+**So no threshold was chosen, and the configuration was not touched.** A figure
+from this sweep is a best-of-441 or best-of-9,261 picked with the answers in
+view, which is weaker than a threshold fixed in advance; the script prints the
+search size beside every row so that cannot be forgotten. What would make a
+setting trustworthy is choosing it on one level and confirming it on another,
+and both candidates failed exactly that test.
+
+**Where this leaves the layer:** no configuration of any six detectors, at any
+threshold tuple, clears the gate on levels 1 or 5. The layer has scores and no
+settings, and the next lever is not another model or another dial — it is the
+shipping chain's three false alarms, which every union inherits and no detector
+can lower. F-P58.
+
+---
+
 ## 2026-12-29 — level 5 overturns the pick, and nothing was changed on it
 
 **What was measured.** All six detectors on level 5: 500 attacks as 25 intents
