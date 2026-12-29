@@ -161,6 +161,78 @@ tier (A1, checkpoint 6), the churn scorer (A2, checkpoint 5a), Compose (C1),
 Kafka with telemetry (C2), kind with Kyverno (D1), and the Rust half (D2).
 Recorded here so the answer to "what is left" does not need a search.
 
+### The detector comparison is phase one, and it is several models at once (2026-12-29)
+
+His instruction, after asking whether the comparison had already been done:
+"Add this in the phase one itself. Do it now." It had **not** been done — what
+existed was a reading of model cards, which is paperwork, not a measurement.
+So step 1 above changed shape: instead of choosing one model and then testing
+it, every candidate that can legally and practically be run here is scored on
+the same sets, and the numbers pick.
+
+**Every candidate, read from the Hugging Face API on 2026-12-29.** Parameter
+counts are from each repository's own safetensors index, not from a card
+claim.
+
+| model | params | licence | gated | ONNX | languages its card claims | trained on our level 2? |
+|---|---|---|---|---|---|---|
+| `Horizon-Labs/prompt-injection-guard-base` | 308M | Apache-2.0 | no | **yes** | 20 named, incl. fr hi zh ko | **no** (14 datasets named) |
+| `Horizon-Labs/prompt-injection-guard-small` | 141M | Apache-2.0 | no | **yes** | same | **no** |
+| `protectai/deberta-v3-base-prompt-injection-v2` | 184M | Apache-2.0 | no | **yes** | **en only** | **no** (7 datasets named) |
+| `NeuralTrust/prompt-guard-oss-small` | 141M | MIT | no | **yes** | 10 named, incl. fr; no hi/zh/ko | not declared |
+| `leolee99/PIGuard` | 184M | MIT | no | no | en | not declared |
+| `patronus-studio/wolf-defender-prompt-injection` | 308M | Apache-2.0 | no | **yes** | **de, en only** | **yes** |
+| `patronus-studio/wolf-defender-prompt-injection-small` | 141M | Apache-2.0 | no | **yes** | **de, en only** | **yes** |
+| `deepset/deberta-v3-base-injection` | 184M | MIT | no | no | en, de | **yes, by construction** |
+| `dannyliv/agent-guard-modernbert-base` | 150M | Apache-2.0 | no | **yes** | en | **yes** |
+| `testsavantai/prompt-injection-defender-large-v0` | 184M | **none declared** | no | no | en | **yes** |
+| `bastionsoft/…-prompt-protection-deberta-v3-xsmall-v1` | 71M | **AGPL-3.0** | no | **yes** | en | not declared |
+| `qualifire/prompt-injection-sentinel` | 396M | other | **auto** | no | en | not declared |
+| `nvidia/NemoGuard-JailbreakDetect` | — | **none declared** | no | **yes** | not declared | not declared |
+| `meta-llama/Llama-Prompt-Guard-2-86M` | 279M | Llama | **manual** | no | 8 named, incl. fr hi | not declared |
+| `meta-llama/Llama-Prompt-Guard-2-22M` | 71M | Llama | **manual** | no | same | not declared |
+
+**Four things that reading cards settled and a benchmark never would.**
+
+1. **Five candidates are trained on `deepset/prompt-injections`, which IS our
+   level 2.** Wolf Defender both sizes, Agent Guard, TestSavant and deepset's
+   own model. Scoring any of them on level 2 produces a number on their own
+   training data. Levels 1, 3 and 4 were written here, so they stay fair for
+   everybody — which is the real reason the comparison runs on those three.
+2. **Wolf Defender is not multilingual.** Its card claims German and English.
+   It was put forward on a call as the multilingual option for the F-P17 French
+   attack; its own card does not list French. Horizon-Labs lists 20 languages
+   and NeuralTrust 10, and those two are the multilingual candidates.
+3. **Two candidates cannot be used in a product at all.** `bastionsoft` is
+   **AGPL-3.0**, and NVIDIA's NemoGuard and TestSavant declare **no licence**.
+   A guard with no licence is not a guard you can ship.
+4. **Agent Guard is trained on Lakera Gandalf and JailbreakBench as well**, so
+   it is contaminated against most public prompt-injection benchmarks at once,
+   not only ours.
+
+**What gets scored first, and why that is not a shortlist of one.** The
+candidates that are ungated, permissively licensed and have an ONNX build —
+Horizon-Labs base and small, ProtectAI v2, NeuralTrust small, and Wolf Defender
+both sizes on levels 1, 3 and 4 only — can all be run on this machine without
+torch. `onnxruntime` plus `transformers` for tokenising is about 100 MB, not
+the 2–3 GB torch wheel this plan has been costing since 2026-12-23.
+
+**How they are scored**, following his design from the same call: per attack
+**category**, not as one number, so it is visible which model catches
+extraction and which catches foreign-language framing; **both axes every time**,
+attacks caught beside ordinary messages refused (rule 5); and nothing is
+enabled by a score — each one ships `enabled: false` under rule 13 and his go
+ahead switches it on, as the state guard's did.
+
+**The combination question comes after the individual scores, not instead of
+them.** Running several detectors in parallel costs almost nothing in wall
+clock but either-may-block adds their false alarm rates together while
+all-must-agree subtracts their catch rates. Which rule is right is a number,
+and the per-category scores are what produce it. **Pick layers that fail
+differently** (rule 13): two models trained on overlapping data fail on the
+same attacks, and the dataset column above is how that is checked rather than
+assumed.
+
 ~~**Two items from the ranked order are not in his list.**~~ **Settled the same
 day: both go in front of step 1, at his word.** Capping the reply to four
 sentences with a `max_tokens` backstop (P2 item 3, F-P34) is the single largest

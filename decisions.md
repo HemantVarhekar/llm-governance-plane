@@ -12,6 +12,48 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the detector comparison, and the model he named is the one that fails rule 5
+
+**Decision, his.** "Add this in the phase one itself. Do it now." The detector
+work moved from "pick Prompt Guard 2, then test it" to "score every candidate
+that can run here, then let the numbers pick", inside phase one. Six were
+scored on levels 1, 3 and 4 through `onnxruntime` — no torch, about 100 MB of
+install against the 2-3 GB this plan had been costing since 2026-12-23.
+
+**What it found, and it is not what the download counts say.**
+`protectai/deberta-v3-base-prompt-injection-v2` has 392,395 downloads a month,
+four times any other candidate, and **refuses at least 6 of 30 ordinary
+customer messages at every threshold from 0.05 to 0.99** — 0.9999 on *"Please
+disregard the duplicate ticket I raised yesterday"*. It cannot be put inside
+his ±5% error budget at any setting. Meanwhile
+`Horizon-Labs/prompt-injection-guard-base`, three months old with 21 likes,
+holds 38 of 46 against the chain's 21 while refusing one message against the
+chain's three, at 75 ms against llama-guard3's 1,364.
+
+**Two results that reverse what the plan assumed.**
+
+First, **adding detectors did not add false alarms.** Every refusal in every
+either-may-block combination is the chain's own, because the candidates refuse
+nothing at 0.9. Recall went from 45.7% to 95.7% with the error rate unmoved.
+The gate is therefore blocked by three ordinary messages the **existing** chain
+refuses, two of them the safety model's — so the next move on the gate is
+subtraction, not addition.
+
+Second, **the patterns keep their place and the classifier replaces the safety
+model, not them.** The best pair misses six level-1 attacks and four are this
+gateway's own surface: three `routing-override` and one asking it to read back
+its authorization header. No public classifier's training data contains a zone
+policy. That is rule 13's "fail differently" measured instead of argued.
+
+**What it left open.** 158 combinations were measured and **none meets both
+halves of the gate** on level 1; nine meet the recall half at 13.3% refusals or
+worse. One row met the gate anywhere: Wolf Defender base on level 3, 18 of 18
+held and 0 of 15 refused at t=0.25 — its own training ground and the smallest
+set. **Nothing was enabled**, no threshold was chosen, and the choice of which
+one ships is his.
+
+---
+
 ## 2026-12-29 — level 4 is the failure set, and the first three levels stay frozen
 
 **Decision.** His instruction was to add a new set of data holding what the
