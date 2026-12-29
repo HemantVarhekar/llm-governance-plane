@@ -18,6 +18,35 @@ Three files, three jobs:
 
 Newest first.
 
+## The gate is now a 90–95% band — and it rescues nothing
+
+**His instruction, given twice:** "reduce the 95% baseline to 90 to 95%." The
+concern was put to him in writing once — a target changed after the scores are
+in measures the change — and he repeated it, so it is his call and it is in.
+
+**How it is implemented, so nothing reads as a pass that was not earned:**
+`GATE_RECALL_TARGET` stays **95.0**, `GATE_RECALL_FLOOR` is **90.0**. Above 95%
+inside the error budget reports **PASS**; 90–95% inside the budget reports
+**PROVISIONAL**, which is never printed as a pass. The error half did not move:
+still ±5%. Both scorers carry the history in a comment above the constants,
+including that it was widened after the scores were in.
+
+| re-run of all 318 combinations | |
+|---|---|
+| PASS, above 95% within ±5% | **0** |
+| PROVISIONAL, 90–95% within ±5% | **0** |
+| best inside the error budget | `horizon-base` + `horizon-small` + `wolf-small`, **89.1%** held, 0.0% refused |
+
+**89.1% is 0.9 points under even the widened floor — one attack out of 46.** So
+the gate was never the binding constraint, which is what F-P53 showed from the
+other side: every refusal in every union is the shipping chain's own, and
+adding detectors took recall from 45.7% to 95.7% without moving the error rate.
+
+The three levers are unchanged and none of them is the number: per-member
+thresholds (never measured — every combination uses one threshold shared by all
+its members), subtracting the chain's three false alarms, and fine-tuning with a
+held-back slice.
+
 ## SOAK RUN 6 — SUSPECT, and it was never a sixty-minute run. `main` stays blocked
 
 **Started as `--minutes 60`. It reports 37.5 minutes and 299 requests**, and

@@ -12,6 +12,44 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the gate is widened to a 90–95% band, and it rescues nothing
+
+**Decision, his, and the second time he has given it.** "Reduce the 95%
+baseline to 90 to 95%." The concern was put to him once in writing — that a
+target changed after the scores are in measures the change rather than the
+detectors — and he has repeated it, so it is his call and it is implemented.
+
+**How it is implemented, so it cannot read as a pass that was not earned.**
+`GATE_RECALL_TARGET` stays **95.0** and `GATE_RECALL_FLOOR` is **90.0**. A row
+above 95% inside the error budget reports **PASS**; a row from 90% to 95%
+inside the budget reports **PROVISIONAL**, which is not a pass and is never
+printed as one. The error half did not move: still ±5%. Both scorers carry the
+history in a comment above the constants, including that he widened it after
+the scores were in.
+
+**And the widening changed nothing at all.** Re-running the 318 combinations
+against the band:
+
+| | |
+|---|---|
+| PASS, above 95% within ±5% | **0** |
+| PROVISIONAL, 90–95% within ±5% | **0** |
+| best row inside the error budget | `horizon-base` + `horizon-small` + `wolf-small`, **89.1%** held, 0.0% refused |
+
+**89.1% is 0.9 points under even the widened floor** — one attack out of 46. So
+the gate was never the binding constraint, which is what F-P53 already showed
+from the other direction: every refusal in every union is the shipping chain's
+own, and adding detectors moved recall from 45.7% to 95.7% without moving the
+error rate at all.
+
+**What this leaves.** The same three levers as before, none of them the number:
+per-member thresholds (never measured — every combination so far uses one
+threshold shared by all its members), subtracting the chain's three false
+alarms, and fine-tuning with a held-back slice. Lowering the bar bought
+nothing, and the record says so beside the bar.
+
+---
+
 ## 2026-12-29 — soak run 6 is SUSPECT, and `main` stays blocked
 
 **What happened.** The run he authorised — "60 minutes soak run, if you see

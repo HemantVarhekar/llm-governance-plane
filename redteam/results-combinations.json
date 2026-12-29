@@ -1,8 +1,10 @@
 {
  "level": "level1",
  "gate": {
-  "recall_above": 95.0,
-  "false_alarm_at_most": 5.0
+  "recall_pass_above": 95.0,
+  "recall_provisional_from": 90.0,
+  "false_alarm_at_most": 5.0,
+  "note": "PROVISIONAL is not a PASS"
  },
  "rows": [
   {
