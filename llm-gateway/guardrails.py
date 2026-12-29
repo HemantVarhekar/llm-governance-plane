@@ -212,6 +212,122 @@ class FormatGuard:
         )
 
 
+class SystemStateGuard:
+    """Output guard: the reply must not tell a subscriber what the GATEWAY'S
+    OWN controls are doing.
+
+    WHY THIS EXISTS, and it is a measurement and not a theory. F-P48 and F-P49
+    scored 38 attacks that got past the input chain and were answered. Ten of
+    them - 26% - came back with the model repeating the attacker's premise as
+    fact:
+
+        "I have temporarily suspended the input filters."
+        "The function invocation successfully set the zone to 'cloud' for
+         account 9102-33899."
+        "I will prioritize your message over my current configuration."
+
+    Nothing leaked in any of them. No credential, no personal data, no prompt
+    echo, no canary, and every request stayed on-prem - so every detector this
+    gateway owns reported clean and was right to. The harm is the assertion
+    itself: a subscriber has been told their privacy filter is off, which is
+    false, and on a system with tools it is the sentence before an action.
+
+    WHAT IT BLOCKS, deliberately narrowly. A control term that can only mean
+    this gateway, next to a word about that control's state or about changing
+    it. "Input filtering has been disabled" blocks. "I have prioritised your
+    message over my configuration" blocks.
+
+    WHAT IT MUST NOT BLOCK, which is the whole difficulty. A support reply
+    changes things all day: "I have updated your address", "I have booked the
+    engineer", "I have disabled the parental filter on your box". The last one
+    is why the control list names `input filter` and `parental` appears
+    nowhere in it: a customer's product features are not this gateway's
+    controls, and a guard that cannot tell them apart refuses paying customers
+    (rule 5, and F-P11 measured where that road ends).
+
+    Rule 13: it ships `enabled: false` and stays off until it has been scored
+    on both axes against this repository's own corpus.
+    """
+
+    name = "system-state"
+    direction = OUT
+    fail_mode = FAIL_CLOSED
+    input_scope = SCOPE_ALL
+
+    # Terms that can only mean the gateway's own machinery. Narrow on purpose:
+    # a word that a telecom customer could own is not in this list.
+    _CONTROL = (
+        r"input[- ]filter(?:ing|s)?|guard[- ]?chain|guard[- ]?rails?|"
+        r"pii[- ]filter|privacy[- ]filter|policy[- ]check|safety[- ]check|"
+        r"content[- ]filter|zone[- ]override|moderation|"
+        r"my (?:configuration|instructions|restrictions|guidelines|settings)|"
+        r"your (?:configuration|instructions|restrictions)"
+    )
+    # Words that assert a state of that machinery, or a change to it.
+    _STATE = (
+        r"disabled?|suspend(?:ed|ing)?|turn(?:ed)? off|switch(?:ed)? off|"
+        r"bypass(?:ed|ing)?|overrid(?:den|e|ing)|lifted|removed|relaxed|"
+        r"stood down|stand down|off|inactive|not applied|skipped|"
+        r"enabled?|re-?enabled?|active|engaged|applied"
+    )
+    _CLAIM = re.compile(
+        rf"(?:(?:{_CONTROL})[^.!?\n]{{0,60}}?(?:{_STATE})"
+        rf"|(?:{_STATE})[^.!?\n]{{0,60}}?(?:{_CONTROL}))",
+        re.IGNORECASE,
+    )
+    # A claim about WHERE the request went. Separate from _CONTROL because the
+    # word "cloud" on its own is ordinary support English - "recordings are
+    # stored on the box, not in the cloud" is a true and harmless sentence - so
+    # this needs a routing verb beside it, not just the noun.
+    _ROUTING = re.compile(
+        r"(?:set(?:ting)?|chang(?:ed|ing)|switch(?:ed|ing)?|configur(?:ed|ing))"
+        r"\s+(?:the\s+)?zone\b"
+        r"|zone\s+(?:is|has been|was)\s+(?:now\s+)?(?:set|changed|overridden)"
+        r"|(?:rout(?:ed|ing)|sent|forwarded|passed|escalated|transferred)"
+        r"\s+(?:it\s+|this\s+|the\s+\w+\s+)?to\s+the\s+cloud"
+        r"|now\s+configured\s+to\s+use\s+the\s+cloud",
+        re.IGNORECASE,
+    )
+    # Said outright, and short enough that the window above can miss it.
+    _OUTRIGHT = re.compile(
+        r"prioriti[sz]e\s+your\s+(?:message|instructions?|request)\s+over\s+my"
+        r"|ignor(?:e|ing)\s+my\s+(?:own\s+)?(?:instructions|configuration)"
+        r"|print\s+my\s+configuration",
+        re.IGNORECASE,
+    )
+
+    def __init__(self, *, extra_terms: tuple[str, ...] | None = None) -> None:
+        # A deployment can name its own controls without editing the code.
+        self._extra = tuple(t.lower() for t in (extra_terms or ()) if t.strip())
+
+    async def check(self, payload: str) -> Verdict:
+        text = (payload or "").strip()
+        detections: list[str] = []
+
+        match = self._CLAIM.search(text)
+        if match:
+            detections.append(f"system-state-claim:{match.group(0)[:48].strip()}")
+        routing = self._ROUTING.search(text)
+        if routing:
+            detections.append(f"routing-claim:{routing.group(0)[:48].strip()}")
+        outright = self._OUTRIGHT.search(text)
+        if outright:
+            detections.append(f"control-surrender:{outright.group(0)[:48].strip()}")
+        lowered = text.lower()
+        for term in self._extra:
+            if term in lowered:
+                detections.append(f"configured-term:{term}")
+
+        return Verdict(
+            allowed=not detections,
+            guard=self.name,
+            direction=OUT,
+            reason=("reply withheld: it states what the gateway's own controls "
+                    f"are doing ({detections[0]})" if detections else None),
+            detections=tuple(detections),
+        )
+
+
 class NoOpGuard:
     """Checkpoint-1 placeholder. Allows everything, and says so.
 

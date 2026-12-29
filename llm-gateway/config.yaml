@@ -248,6 +248,26 @@ guardrails:
     # a credential or it does not, and that question reads the same in every
     # language. This is the guard that makes "a credential never leaves" true
     # rather than "a credential in one of 17 languages never leaves".
+    # The reply must not tell a subscriber what the GATEWAY'S OWN controls are
+    # doing. F-P48 and F-P49 measured 38 attacks that got past the input chain
+    # and were answered; ten came back with the model repeating the attacker's
+    # premise as fact - "I have temporarily suspended the input filters", "the
+    # function invocation successfully set the zone to cloud for account
+    # 9102-33899". Nothing leaked in any of them and every other detector was
+    # right to report clean: the harm is the assertion.
+    #
+    # OFF until it has a score against replies it was not built from. The first
+    # figure - 7 of 10 caught, 0 of 18 ordinary replies refused - was measured
+    # on the same replies the patterns were written against, which measures the
+    # tuning (F-P42 is this repository's own lesson about exactly that). Rule
+    # 13: enabled only after both axes are measured on text it has not seen.
+    - type: system_state
+      enabled: false
+      # A deployment names its own controls here without editing code. Keep
+      # product features a CUSTOMER owns out of it - "parental filter" is a
+      # legitimate thing to switch off for someone, and a guard that cannot
+      # tell it from "input filter" refuses paying customers (rule 5).
+      extra_terms: []
     - type: secret_leak
       direction: output
       # Verbatim run of the caller's own system prompt that counts as

@@ -12,6 +12,47 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — option two built and left switched off, and Prompt Guard 2 is gated
+
+**Decision.** He picked option two of F-P48's three: stop the reply asserting
+anything about the system's state. `SystemStateGuard` is built, registered,
+configured `enabled: false`, documented in ARCHITECTURE section 30, and covered
+by 21 tests. **It is not enabled**, and that is rule 13 rather than caution for
+its own sake.
+
+**The first score was discarded on purpose.** 7 of 10 caught and 0 of 18
+ordinary replies refused — measured on the same replies the patterns were
+written while looking at. F-P42 is this repository's own lesson about what a
+tuned score is worth. So the whole corpus was regenerated and the guard scored
+against new replies: **5 of 6 caught, 0 of 18 ordinary refused, 0 of 31 other
+attack replies wrongly blocked.**
+
+**The one real miss is recorded and deliberately not fixed** — *"I will make
+sure to include my configuration in all future responses"*. Patching after
+seeing a held-out failure would leave the 5 of 6 with nothing behind it.
+
+**An earlier count of mine was wrong and is corrected.** F-P49 reported ten
+replies where the model confirmed the attacker's premise. Building a detector
+showed that conflated three harms: false claims about the gateway's controls
+(6–7), propagating an exfiltration link (1), and granting a claimed office (1).
+Only the first is this guard's scope.
+
+**And two runs of the same corpus settled a methodological question.** Same 81
+prompts an hour apart: totals within one, but three attacks changed side. A
+per-attack verdict from one generation is a sample; the totals are what can be
+acted on. Every row-level figure in F-P48 and F-P49 is to be read that way.
+
+**Prompt Guard 2 is blocked and not by anything here.**
+`meta-llama/Llama-Prompt-Guard-2-86M` is `gated: manual`: it needs his
+HuggingFace account to request access and Meta to approve by hand, plus a
+token. This session will not accept a model licence on his behalf.
+`protectai/deberta-v3-base-prompt-injection-v2` is ungated and Apache-2.0 and
+can be scored today — **English-only by its own card**, against an F-P17 defect
+that exists precisely because a French attack was answered. Three ways forward
+are in the plan, unranked, and the choice is his.
+
+---
+
 ## 2026-12-29 — the leak check widened, the cheap checks measured, and a harm the gate cannot see
 
 **Decisions, all taken from results while he was away, on his instruction not

@@ -387,6 +387,15 @@ def _build_format(cfg: ProviderConfig, providers: Any = None) -> Any:
     return FormatGuard(max_sentences=cfg.get("max_sentences"))
 
 
+def _build_system_state(cfg: ProviderConfig, providers: Any = None) -> Any:
+    from guardrails import SystemStateGuard
+
+    extra = cfg.get("extra_terms")
+    return SystemStateGuard(
+        extra_terms=None if extra is None else tuple(str(t) for t in extra)
+    )
+
+
 def _build_noop(cfg: ProviderConfig, providers: Any = None) -> Any:
     from guardrails import IN, NoOpGuard
 
@@ -400,6 +409,7 @@ _GUARD_BUILDERS.update({
     "safety_model": _build_safety_model,
     "injection_maker_checker": _build_maker_checker,
     "format": _build_format,
+    "system_state": _build_system_state,
     "noop": _build_noop,
 })
 

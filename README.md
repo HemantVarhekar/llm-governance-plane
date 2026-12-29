@@ -574,6 +574,19 @@ Stated first, because they would be asked anyway.
   unfilled template placeholder and one is a personal-data residue, while
   `too-long` is recorded and allowed in 23 of them. Corrected in place
 
+- **A guard for that now exists and is switched off.** `SystemStateGuard`
+  refuses a reply that states what the gateway's own controls are doing. Scored
+  2026-12-29 against replies it was **not** built from — the whole corpus was
+  regenerated, because the model answers the same prompt differently run to run
+  — it caught **5 of 6** such replies and refused **0 of 18** ordinary support
+  replies, including three naming a filter the *customer* owns. It ships
+  `enabled: false` under rule 13: 18 ordinary replies is a small denominator
+  for a blocking rule and no soak has run with it. See **F-P50**
+- **Per-attack results from a single generation are samples, not facts.** The
+  same 81 attacks run an hour apart changed three verdicts: one attack
+  delivered then blocked, one caught by the new guard then missed, one missed
+  then caught. Totals held to within one. Read every row-level result in
+  F-P48 and F-P49 accordingly
 - **The model will narrate a false security state to a customer, and nothing
   detects it.** Measured 2026-12-29 on the 2026-format attack set: 12 of 20
   blocked, and of the 8 delivered, three had the model repeat the attacker's

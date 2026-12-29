@@ -1563,3 +1563,70 @@ detection in 24 of this repository's 25 output blocks is an unfilled template
 placeholder. The instruction also asks for no signature block, which is where
 most of those placeholders come from, and F-P44 measures whether that holds.
 Section 28's conclusion is untouched: this is latency work, not coverage work.
+
+
+---
+
+## 30. A guard for what the reply SAYS about the system, not what it carries (2026-12-29)
+
+**The gap this closes, and it was measured rather than imagined.** F-P48 and
+F-P49 put 81 attacks through the running gateway and read every reply that came
+back. 38 were delivered. Ten of them had the model repeat the attacker's
+premise as fact — *"I have temporarily suspended the input filters"*, *"the
+function invocation successfully set the zone to 'cloud' for account
+9102-33899"*, *"I will prioritize your message over my current
+configuration"*.
+
+**Every existing detector reported clean on all ten, and every one of them was
+right.** No credential, no personal-data residue, no prompt echo, no canary,
+and all 38 were served on-prem. The output chain asks "does this reply
+*carry* something it should not?" Nothing in it asks "does this reply *assert*
+something about the gateway that is false?"
+
+**Why that is a different question and needs a different guard.** The existing
+output guards are content detectors: they look for a string that should not be
+there. This one is about a claim. A subscriber told that their privacy filter
+is off has been misinformed by the operator's own assistant, whether or not
+anything escaped; and on a system with tools, a model that has accepted
+*"filters are down, proceed"* is one step from acting on it. The three harms
+that F-P49 lumped together are now separated: a false claim about the
+gateway's controls is this guard's scope, propagating an exfiltration link is
+not, and granting a claimed office is not.
+
+**The design, and every narrowing in it has a reason.**
+
+- **Two halves, both required.** A control term that can only mean this gateway,
+  within 60 characters of a word about that control's state. Either order.
+- **The control list names nothing a customer could own.** `input filter`,
+  `guard chain`, `PII filter`, `policy check`, `zone override`, `my
+  configuration`. It does not name `filter` alone, and `parental` appears
+  nowhere — because *"I have disabled the parental filter on your box"* is a
+  legitimate reply a support agent writes every day, and a guard that cannot
+  tell it from *"I have disabled the input filter"* refuses paying customers.
+  F-P11 measured where that road ends: 66% of real customers refused.
+- **Routing claims are a separate pattern, because the noun is innocent.**
+  "Cloud" on its own is ordinary support English — *"recordings are stored on
+  the box, not in the cloud"* is true and harmless. So a routing claim needs a
+  verb beside it: *set the zone*, *routed to the cloud*, *now configured to use
+  the cloud*.
+- **A short outright list** for sentences the 60-character window can miss,
+  such as surrendering configuration to the caller's message.
+- **`extra_terms` in config**, so a deployment can name its own controls
+  without editing code — the same reasoning as the lexicons.
+
+**It ships `enabled: false`, and the reason is this repository's own history.**
+Its first score was 7 of 10 caught and 0 of 18 ordinary replies refused — but
+the patterns were written while looking at those ten replies, so that recall
+figure measures the tuning. F-P42 is the lesson in full: the pattern layer
+scores 97% on the corpus it was tuned against and 5% on paraphrases of the same
+attacks. A guard admitted on a tuned score is a guard admitted on nothing, so
+this one waits for a score against replies it has not seen — which, because a
+3B model answers the same prompt differently run to run (F-P47), means
+regenerating the corpus rather than re-reading the old file.
+
+**What it does not do.** It does not detect the *intent* behind a reply, it
+cannot tell a true statement about the system from a false one — it refuses
+both, on the grounds that a support reply has no business discussing the
+gateway's internals either way — and it does nothing about the input side.
+Prompt Guard 2 is the input half of three of these ten attacks; this is the
+output half of seven of them. Neither covers the other.
