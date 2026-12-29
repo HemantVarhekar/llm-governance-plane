@@ -59,3 +59,8 @@ desktop.ini
 
 # A short diagnostic soak writes here instead of over a published result.
 loadtest/soak-smoke.json
+
+# The public benchmark (level 2) is downloaded, never vendored. It must stay
+# exactly as published to be independent, so a fresh checkout fetches it:
+#   python redteam/score_public_set.py --fetch
+redteam/public/

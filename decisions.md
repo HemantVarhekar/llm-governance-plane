@@ -12,6 +12,36 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — the payload cap stays at 4,000 characters, and the design he dictated is written down
+
+**Decision.** His, after the measurement: *"4,000 character is fine."* No new
+size limit. `MAX_PAYLOAD_CHARS` stays where it is, and step 7 of the design
+closes without a change to the code.
+
+**Why the measurement mattered.** He named 1,024 characters first and corrected
+it to 1,024 words. Against the 54 genuine ordinary, personal-data and
+borderline entries in `loadtest/corpus.json`: **1,024 characters would have
+refused 13 of them, 24%** — rule 5's failure mode, a guard that blocks the
+paying customer. **1,024 words is about 5,600 characters** at this corpus's own
+ratio, above the 4,000 already enforced, so it would never have fired. The
+longest genuine message is 277 words and 1,528 characters. His premise held;
+both candidate numbers were on the wrong side of it, in opposite directions.
+
+**What it settles downstream.** Chunking for Prompt Guard 2 is bounded by 4,000
+characters rather than by a new rule — roughly 1,000 tokens, so two to three
+overlapping chunks at a 512-token window.
+
+**The rest of the design is recorded in plan.md and not built** (rule 10):
+Prompt Guard 2 on the way in, a canary in the system prompt with any reply
+containing it blocked, a tuned reply scan for personal data and secrets,
+secrets and authorisation headers kept out of the model's view, and claims of
+authority settled in code. Three caveats travel with it: the permission check
+needs an identity the gateway does not have, the canary catches copying and not
+paraphrase, and the >95% gate counts attacks *refused* while an output-side
+defence asks whether anything *leaked*.
+
+---
+
 ## 2026-12-29 — the reply is capped by asking for it, and the sentence limit moves to one place
 
 **Decision.** Apply the F-P34 fix: `config.yaml` grows a `response_contract`

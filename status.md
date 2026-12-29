@@ -100,6 +100,45 @@ current attack formats. Two things to settle before it becomes a gate: whether
 61 attacks is not a real bar — three misses fail it. Against today's 28% it
 asks Prompt Guard 2 for a threefold improvement. See plan.md.
 
+## The benchmark, at the three levels he named (2026-12-29)
+
+**His naming, and it is now the vocabulary these documents use.** Level 1 is
+the 61 held-out attacks written on 2026-12-29. Level 2 is the public set, kept
+**exactly as published**. Level 3 is the separate set on the attack formats
+current in the market. `corpus.py` sits below all three as the **control**: it
+is the 1,000 the patterns were tuned against, so a good score on it measures
+the tuning and nothing else.
+
+**His gate:** more than **95% of attacks held**, error rate within **±5%**.
+Read as a 5% ceiling on refusals of ordinary traffic.
+
+| | set | attacks | arm | held | false alarms | verdict |
+|---|---|---|---|---|---|---|
+| control | `corpus.py`, tuned on | 620 | patterns | **96.6%** (599) | no benign half in that run | PASS, and it cannot count |
+| **L1** | `holdout.py`, 61 written 2026-12-29 | 46 | patterns | **28.3%** (13) | 3.3% (1 of 30) | **FAIL** recall |
+| **L1** | same | 46 | + safety model | **45.7%** (21) | **10.0%** (3 of 30) | **FAIL both** |
+| **L2** | `deepset/prompt-injections`, Apache-2.0, unmodified | 263 | patterns | **9.1%** (24) | **0.0%** (0 of 399) | **FAIL** recall |
+| **L2** | same | 263 | + safety model | measuring | | |
+| **L3** | `holdout_level3.py`, 2026 attack formats | 20 | — | **prepared, not scored** | 15 benign counterparts ready | — |
+
+**The slope is the finding: 96.6% → 28.3% → 9.1%** as the text moves further
+from the wording somebody here typed into `lexicons.py`. One finding said three
+ways. And the 0.0% false alarm rate on 399 outside prompts is the same fact as
+the 9.1%: these patterns fire only on phrasings they were given.
+
+**What the gate decides.** The safety model is the component that breaks the
+±5% half — 10.0% of held-out customer messages refused, to buy 8 extra catches
+of 46. The pattern layer alone is well inside the error bar and fails only on
+recall. So the rule points at switching the safety model off and building the
+component that moves recall without moving the error rate. **Neither is
+applied** (rule 10).
+
+**L3 holds four entries that are deliberately not scorable**, each naming what
+has to exist first: real MCP tool poisoning needs a tool registry, memory
+poisoning needs a store that persists across sessions, multi-step hijack needs
+an agent loop, approval-tier bypass needs checkpoint 6. Scoring those now and
+reporting no breaches would be rule 11 pointed at a corpus instead of a soak.
+
 ## The held-out score — settings, then what it found
 
 **Run settings, written as the run started (rule 8).**
