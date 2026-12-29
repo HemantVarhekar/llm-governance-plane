@@ -603,7 +603,11 @@ Stated first, because they would be asked anyway.
 - **No soak has passed. Run 6 is SUSPECT and was never sixty minutes.** Started
   as `--minutes 60`, it reports 37.5 minutes and 299 requests, with **133
   minutes between two consecutive samples** and about 171 minutes of wall clock
-  start to finish. The cause of the stall is not established. Sample
+  start to finish. **The machine ran out of battery**: Kernel-Power 524
+  "Critical Battery Trigger Met" then event 42 "entering sleep", and the
+  clock jumping 13:26:57Z → 15:39:39Z on resume. Keep-awake prevents idle
+  sleep only. A sixty-minute run on this host needs mains power, and no
+  check asserts that yet. Sample
   completeness fell to 52.2%. `main` therefore takes no merge: rule 9 wants a
   soak that finished after the fixes and reports PASS. See **F-P56**
 - **A stall in a soak reads as a shorter run, not as a broken one.**

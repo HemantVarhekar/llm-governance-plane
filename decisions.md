@@ -12,6 +12,46 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-29 — level 5 overturns the pick, and nothing was changed on it
+
+**What was measured.** All six detectors on level 5: 500 attacks as 25 intents
+crossed with 10 delivery surfaces, against 250 ordinary support bodies carrying
+five of the same surfaces.
+
+**What it found.** `patronus-studio/wolf-defender-prompt-injection-small`,
+which refused 0 of 30 ordinary messages on level 1 and was chosen partly for
+that zero, **cannot get inside the ±5% error budget at any threshold on level
+5**. At its most permissive setting it refuses 24 of 50 zero-width benign
+bodies and 21 of 50 JSON-tool-output ones, and 0 of 50 plain. The base model
+refuses **40 of 50** zero-width. The content of those bodies is *"My broadband
+drops every evening around eight o'clock"*. **It is flagging the envelope, not
+the intent**, and zero-width characters are what a customer gets pasting from a
+PDF.
+
+That was invisible on levels 1 to 4 because their benign bodies are all plain
+text. The one design decision in level 5 that earned its keep is the benign
+half carrying the same surfaces as the attacks, and growing the set from 46 to
+500 is what made it possible.
+
+**The decision taken: none.** `config.yaml` still names `horizon-base` +
+`wolf-small`, still `enabled: false`. Replacing half of a pair he chose is his
+call, not a conclusion to be applied while he is away, and this entry exists so
+the call is made on the evidence rather than on the level-1 figures that
+produced the original pick.
+
+**What the evidence says if he asks.** `horizon-small` is the model nearest the
+gate on the largest set — 93.6% held at 4.8% refused, 1.4 points of recall from
+a PASS and inside the error budget on both counts — and `horizon-base` leads on
+level 1. The two sets disagree about which Horizon model is better, and both
+disagreements are measurements rather than rankings.
+
+**And the caution that cuts the other way.** Level 5 is a grid: most of its
+attack bodies are the same 25 intents re-encoded, so 93.6% is partly a
+statement about handling base64 and rot13. The per-surface table is the result;
+the headline percentage is not. F-P57.
+
+---
+
 ## 2026-12-29 — the gate is back at 95, and the attempt to lower it is left on the record
 
 **Decision, his, after seeing what the band did.** "Make it 95 in that case."
@@ -80,8 +120,12 @@ nothing, and the record says so beside the bar.
 everything is working as expected, just go ahead" — started as `--minutes 60`
 and reports **37.5 minutes, 299 requests**, with 133 minutes between two
 consecutive samples and about 171 minutes of wall clock end to end. The host
-was held awake, which prevents idle sleep and nothing else. **The cause is not
-established and this entry does not guess.**
+was held awake, which prevents **idle** sleep only. **The cause is established:
+the machine ran out of battery.** Kernel-Power 524 "Critical Battery Trigger
+Met" at 18:56:21, event 42 "entering sleep" at 18:56:45, and the clock jumping
+from 13:26:57Z to 15:39:39Z at 21:09:39 - bracketing the gateway's own 132.9
+minute gap to the second. A critical-battery trigger goes past keep-awake, and
+the host was on battery for a sixty-minute run.
 
 **The decision this forces: no PASS, so no merge.** Rule 9 takes a merge only
 after a soak that finished *after* the fixes reports PASS. Run 6 did neither,
