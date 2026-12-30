@@ -14,6 +14,53 @@ Three files, three jobs:
 
 ---
 
+# Today — 2026-12-30
+
+## ON HOLD — the work stops here, until a machine with a GPU
+
+Hemant paused the activity on 2026-12-30 and asked for the hold to be written
+down. Nothing is half-finished: the tree is clean, every commit is pushed, and
+no run is in flight.
+
+**Why it stops at SUSPECT and not at a PASS.** Soak C is the third honest hour
+and the best verdict of the three is still SUSPECT. The two things holding the
+verdict there are both speed on a CPU with no GPU — the kind that drifts, and
+the latency of the personal-data path. The reason given for the hold is that
+hardware with a GPU is being bought and the runs resume on it. That reason was
+spoken on a voice call on 2026-12-30, not typed, so it is recorded here as the
+reason given and not as a measurement.
+
+**What the move does not settle.** A PASS on a GPU machine says nothing about a
+machine without one. If this gateway is ever meant to run on CPU-only hardware,
+the SUSPECT verdicts measured on this laptop are the result for that case and
+they stand.
+
+**The five services are stopped.** Gateway 8000, Presidio 8001, recording cloud
+stub 8002, classifier sidecar 8003, ollama 11434 — all stopped on 2026-12-30 and
+checked by behaviour: no port answers, and no `python` or `ollama` process is
+left running. Each start command, with the environment it needs, is in the run
+settings blocks below.
+
+**With them stopped the suite is no longer green, and that is expected.**
+`pytest` in `llm-gateway` on 2026-12-30, services down: **467 passed, 17
+skipped, 3 failed, 1 xfailed**. The three failures are
+`tests/test_response_contract.py`, all three asserting a 200 and getting a 503
+whose body reads *"guard error (fail-closed): ollama unreachable at
+http://localhost:11434"*. With the services up the same suite was **487 passed,
+1 xfailed** earlier the same day. Start the services before reading a red suite
+as a defect.
+
+**State at the pause.** Branch `docs/plan-and-decisions`, last commit `307ec33`,
+pushed. No pull request opened. `main` untouched — rule 9 still blocks it, and
+it is his merge.
+
+**Open, and not started.** Plan row 0c, time-to-first-token with guard time as
+its own percentile. Row 6e, the kind that drifts (`pii` +29.8% in soak A,
+`ordinary` +29.1% in soak C). Step 2, the cascade. The red team on the held-out
+set, which he said he will run himself. Phase two, held by choice.
+
+---
+
 # Today — 2026-12-29
 
 Newest first.

@@ -12,6 +12,30 @@ marked *(reconstructed)* so the difference is visible.
 
 ---
 
+## 2026-12-30 — the work is held until a machine with a GPU, and nothing is loosened to pass
+
+**The decision.** Stop here rather than start a fourth hour on this laptop.
+Soak C is the third honest run and the best verdict of the three is SUSPECT;
+the two items keeping it there, the drifting kind and the personal-data path,
+are both speed on a CPU with no GPU. The reason given for the hold is that
+hardware with a GPU is being bought and the runs resume on it. Spoken on a
+voice call on 2026-12-30, not typed, so it is recorded as the reason given.
+
+**What was rejected.** Loosening the drift threshold so that a run reports PASS
+on this machine. A gate relaxed to produce a green verdict measures nothing,
+which is rule 11 in a different costume, so the SUSPECT verdicts stand as the
+result for CPU-only hardware.
+
+**What it leaves open.** A PASS on a GPU machine is evidence about that machine
+only. The open rows do not change: 0c, 6e, the cascade, the red team on the
+held-out set, and all of phase two.
+
+**State.** Five local services stopped and checked. Branch
+`docs/plan-and-decisions` at `307ec33`, pushed, no pull request. `main`
+untouched.
+
+---
+
 ## 2026-12-30 — three soaks, one variable each, and the classifier layer is affordable
 
 **What was run.** Soak A, the gateway with no classifier. Soak B, the same hour

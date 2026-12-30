@@ -1,5 +1,11 @@
 # Plan — MigrationGuard POC
 
+> **HELD as of 2026-12-30 — the plan does not advance on this machine.** Every
+> row below stands as written and none of it is cancelled. The runs resume on
+> hardware with a GPU; see `status.md`, today's entry, for the reason and for
+> the state at the pause. Soak C is the last measurement taken here, and `main`
+> is still blocked by rule 9.
+>
 > **The reply is capped, and it is the first latency win this machine has
 > produced.** Asking the on-prem model for four sentences, with a 192-token
 > backstop above the 184 the uncapped path actually generated, took the median

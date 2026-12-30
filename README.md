@@ -11,6 +11,13 @@ decision it made can be proved afterwards.
 python prove.py          # run every gate and write the evidence catalogue
 ```
 
+> **Held as of 2026-12-30.** Development is paused; the runs resume on hardware
+> with a GPU. The last measurement taken here is soak C, 2026-12-29/30 — the
+> classifier layer costs about 6% shed and refuses 69% of the held-out attacks
+> on the way in, and the verdict is still SUSPECT on drift. No soak has reported
+> PASS, so `main` carries none of this work. `status.md` holds the state at the
+> pause, `decisions.md` the reason.
+
 > **On the worked example.** The scenario below is a major US satellite
 > television operator migrating subscribers from satellite to streaming.
 > **Every figure comes from public third-party analysis — nothing internal,
